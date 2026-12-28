@@ -4,6 +4,7 @@ import '@fontsource-variable/fraunces'
 import { Sound } from '../audio/sound'
 import { Gfx, type RGB } from '../gfx/gfx'
 import { Bot, LEVELS } from '../core/bots'
+import { report, reportLeaving } from '../core/report'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
@@ -55,6 +56,7 @@ function start() {
   try {
     gfx = new Gfx($<HTMLCanvasElement>('view'), $<HTMLCanvasElement>('over'))
   } catch {
+    report('game_error', { error: 'No graphics' })
     $('sheet').innerHTML = '<section class="card"><h2>Opposition couldn’t start</h2><p>Check that WebGL 2 is enabled or try another browser.</p></section>'
     document.body.dataset.mode = 'home'
     return
@@ -82,6 +84,8 @@ function start() {
   /** Who the last online match was against. They may have left since. */
   let rival: { name: string; wins: number[] } | null = null
   let stopClock = () => {}
+  /** The kind of match, for the counts. Never who the other player is. */
+  const kind = () => (rival ? { against: 'player', way: typeof way === 'string' ? way : 'join' } : { against: 'ai', rival: LEVELS[saved.level].name })
   /** What this player asks of the online match besides moving, and whether that has yet to arrive there. */
   let ask: Ask = null
   let asking = false
@@ -348,6 +352,7 @@ function start() {
     rival = null
     way = to
     save()
+    if (!tries) report('player_searched', { way: typeof to === 'string' ? to : 'join' })
     let found = false
     const session: Session = new Session(saved.name, way, {
       change: () => {
@@ -375,6 +380,7 @@ function start() {
       end: (reason) => {
         if (online !== session) return
         const { duel } = session
+        report('online_ended', { reason, met: !!duel, unfinished: !!duel && duel.live.winner === null })
         quit()
         if (way === 'seek' && !duel) {
           // That one came to nothing. There may be others.
@@ -429,6 +435,7 @@ function start() {
     ending = 0
     ask = holder = null
     asking = staying = aside = ended = late = false
+    report('match_started', kind())
     show('play')
   }
   function rewatch() {
@@ -437,6 +444,7 @@ function start() {
     speed = 1
     $('speed').textContent = '1×'
     court.clear()
+    report('replay_watched', kind())
     show('replay')
   }
   /** Back to the result, with the match as it ended. */
@@ -671,6 +679,8 @@ function start() {
         if (online?.duel) online.wins[e.who]++
         else (e.who ? saved.lost : saved.won)[saved.level]++
         save()
+        const { score, tick, best } = online?.duel?.live ?? match
+        report('match_over', { ...kind(), won: !e.who, score: score[0], score_against: score[1], seconds: Math.round(tick * TICK), longest_rally: best, bursts, ...Object.fromEntries(Object.entries(shots).map(([shot, n]) => [`shots_${shot}`, n])) })
         ending = 1.1
         if (!e.who) sound.chime(4, 7, 0.45)
       }
@@ -755,6 +765,7 @@ function start() {
   $('view').addEventListener('webglcontextrestored', () => location.reload())
   if (new URLSearchParams(location.search).has('dev')) Object.assign(window, { op: { get match() { return match }, get tape() { return tape }, get mode() { return mode }, get online() { return online }, court, gfx, begin } })
 
+  reportLeaving(() => ({ screen: mode }))
   attract()
   show('home')
   requestAnimationFrame(frame)

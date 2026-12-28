@@ -52,7 +52,18 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 ## Counting visits and play
 
-[count.js](https://github.com/michaeldrotar/stay-put-games#count-visits-and-play) from stayputgames.com counts visits and play time without cookies, on the live site only. [`vercel.json`](vercel.json) passes `/ingest` on to PostHog, which keeps the counts. [`privacy/index.html`](privacy/index.html) tells players what is counted, so update it whenever that changes.
+[count.js](https://github.com/michaeldrotar/stay-put-games#count-visits-and-play) from stayputgames.com counts visits, play time, frame rate and errors without cookies, on the live site only. [`vercel.json`](vercel.json) passes `/ingest` on to PostHog, which keeps the counts. [`privacy/index.html`](privacy/index.html) tells players what is counted, so update it whenever that changes.
+
+The game adds these events through [`src/core/report.ts`](src/core/report.ts). Each also says how many seconds had been `played` since the page opened. Never send a name, a save or anything typed.
+
+| Event | When | Properties |
+| --- | --- | --- |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`seek`, `host` or `join`) |
+| `match_over` | Somebody wins | the same, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
+| `replay_watched` | A replay starts | the same as `match_started` |
+| `player_searched` | Looking for somebody online | `way` |
+| `online_ended` | An online game ends, unless this player left it | `reason`, `met` somebody, `unfinished` |
+| `game_left` | Leaving, from count.js | adds the `screen` |
 
 ## Rules
 
