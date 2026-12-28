@@ -1,5 +1,3 @@
-@import '@fontsource-variable/outfit';
-@import '@fontsource-variable/fraunces';
 @import './site.css';
 
 .privacy {
@@ -43,6 +41,12 @@
 #counting:active {
   transform: scale(0.96);
 }
+/* The button and what it says keep their place until the page knows them. */
 #counting[hidden] {
-  display: none;
+  display: inline-block;
+  visibility: hidden;
+}
+#counting-status:empty::before {
+  content: 'Counting is on for this site in this browser.';
+  visibility: hidden;
 }

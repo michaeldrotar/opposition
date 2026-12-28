@@ -1,3 +1,25 @@
+@import '@fontsource-variable/outfit';
+@import '@fontsource-variable/fraunces';
+
+/* What shows until the fonts arrive, made as wide and as tall as they are, so that nothing moves. */
+@font-face {
+  font-family: 'Fraunces stand-in';
+  font-weight: 100 900;
+  src: local('Arial'), local('Roboto');
+  size-adjust: 104.2%;
+  ascent-override: 94%;
+  descent-override: 24.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Outfit stand-in';
+  font-weight: 100 900;
+  src: local('Arial'), local('Roboto');
+  size-adjust: 98.1%;
+  ascent-override: 102%;
+  descent-override: 26.5%;
+  line-gap-override: 0%;
+}
 :root {
   color-scheme: dark;
   --bg: #04060d;
@@ -7,7 +29,7 @@
   --ice: #a9c8ff;
   --sun: #ffd9a0;
   --teal: #071d22;
-  --serif: 'Fraunces Variable', Georgia, serif;
+  --serif: 'Fraunces Variable', 'Fraunces stand-in', Georgia, serif;
 }
 * {
   box-sizing: border-box;
@@ -19,6 +41,7 @@ body {
   color: var(--ink);
   font:
     16px/1.5 'Outfit Variable',
+    'Outfit stand-in',
     system-ui,
     sans-serif;
   overflow-x: clip;
@@ -109,7 +132,7 @@ small {
   margin-bottom: 22px;
 }
 .top p {
-  max-width: 44ch;
+  max-width: 28.9em;
   font-size: 17px;
 }
 .top b {
