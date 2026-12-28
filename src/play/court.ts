@@ -153,11 +153,12 @@ export class Court {
       const y = -W + ((i + 0.5) * 2 * W) / 15
       g.line(X(0, y - 0.016), Y(0, y - 0.016), X(0, y + 0.016), Y(0, y + 0.016), 0.0025, WALL, 0.45)
     }
+    const big = this.tall ? 44 : 44 * clamp((f.right - f.left) / 700, 0.6)
     for (const i of [0, 1]) {
       const side = i ? 0.13 : -0.13
       const c = this.cheer[i]
       const [x, y] = this.tall ? [-W + 0.1, -side * 0.75] : [side, -W + 0.12]
-      g.text(`${m.score[i]}`, x, y, 44 + 14 * c, mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200)
+      g.text(`${m.score[i]}`, x, y, big * (1 + 0.3 * c), mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200)
     }
 
     for (const o of m.motes) {

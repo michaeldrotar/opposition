@@ -28,7 +28,7 @@ Records and settings are kept in the browser. Those from the game’s old addres
 | Burst | Click | Burst button, or tap with a second finger | Space |
 | Pause | Button | Button | Esc or P |
 
-Settings open from the start and pause screens. They turn the sound on or off. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
+Settings open from the gear in the menus and from the pause screen. They turn the sound on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
 
 `M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen.
 
@@ -44,9 +44,7 @@ Five minutes after a match without a rematch, the connection closes.
 
 Everybody gets a random name, such as Blue Hippopotamus.
 
-**Play anybody** brings together the next two people who choose it, whatever their level. Whoever waits can play a bot in the meantime, and goes over to the match as soon as it starts.
-
-To play a friend, one player chooses **Host a game** and tells the other their name. The other chooses **Join a game** and picks it from the list. The match starts by itself. Anyone can join a game on the list, and leaving frees the place.
+**Play online** lists everybody who is waiting for a match. Pick one, or choose **Host a game** to wait on the list yourself. Whoever waits can play a bot in the meantime, and goes over to the match as soon as somebody joins. To play a friend, one hosts and tells the other their name. Anyone can join a game on the list, and leaving frees the place.
 
 The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
 
@@ -58,7 +56,7 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`seek`, `host` or `join`) |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` or `join`) |
 | `match_over` | Somebody wins | the same, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_started` |
 | `player_searched` | Looking for somebody online | `way` |
