@@ -54,6 +54,23 @@ for (const [name, net] of Object.entries({
     }
   })
 
+it('starts at the same moment for both after the countdown', () => {
+  const [a, b] = [false, true].map((flip) => new Duel(1, flip, 3, 300))
+  const still = { to: 0, burst: false }
+  const run = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) {
+      a.step(still)
+      b.step(still)
+      b.receive(a.packet())
+      a.receive(b.packet())
+    }
+  }
+  run(299)
+  expect([a.rest, b.rest, a.live.tick, b.live.tick]).toEqual([1, 1, 0, 0])
+  run(61)
+  expect([a.rest, b.rest, a.live.tick, b.live.tick]).toEqual([0, 0, 61, 61])
+})
+
 it('waits for a player who has gone quiet, and goes on when they are back', () => {
   const a = new Duel(1, false)
   const b = new Duel(1, true)

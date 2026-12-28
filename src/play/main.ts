@@ -16,8 +16,8 @@ import { Court, YOU } from './court'
 import { Hands, type Means } from './hands'
 import './style.css'
 
-/** `home` leads to the bots and to the list of games `online`. `wait` is for somebody to join. `lost` is an online game that has come to an end. */
-type Mode = 'home' | 'bots' | 'online' | 'wait' | 'lost' | 'play' | 'pause' | 'over' | 'replay'
+/** `home` leads to the bots and to the list of games `online`. `wait` is for somebody to join. `found` counts down to an online match. `lost` is an online game that has come to an end. */
+type Mode = 'home' | 'bots' | 'online' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
 const MENUS: Mode[] = ['home', 'bots', 'online', 'wait', 'lost']
 interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[] }
 
@@ -49,7 +49,7 @@ const CONTROLS: Record<'touch' | 'desk', [what: string, how: string][]> = {
 const controls = (kind: keyof typeof CONTROLS) => CONTROLS[kind].map(([what, how]) => `<div><dt>${what}</dt><dd>${how}</dd></div>`).join('')
 
 $('ui').innerHTML = `
-  <header id="bar"><div id="who"></div><dl id="legend">${controls('desk')}</dl><p id="search" role="status"></p><div class="tools"><button id="mute" class="icon"></button><button id="gear" class="icon" aria-label="Settings" title="Settings">${ICON.gear}</button><button id="stop" class="icon" aria-label="Pause" title="Pause (Esc)">${ICON.pause}</button></div></header>
+  <header id="bar"><div id="who"></div><dl id="legend">${controls('desk')}</dl><p id="search" role="status"></p><time id="since"></time><div class="tools"><button id="mute" class="icon"></button><button id="gear" class="icon" aria-label="Settings" title="Settings">${ICON.gear}</button><button id="stop" class="icon" aria-label="Pause" title="Pause (Esc)">${ICON.pause}</button></div></header>
   <p id="hint" role="status"></p>
   <div id="count" role="status"></div>
   <button id="burst" aria-label="Burst"><i></i><span>Burst</span></button>
@@ -84,6 +84,10 @@ function start() {
   let online: Session | null = null
   /** For somebody to join, which goes on while playing a bot. */
   const waiting = () => !!online && typeof online.way === 'string' && !online.duel
+  /** When that began. */
+  let since = 0
+  /** What was on the screen when an opponent turned up. It stays there while the countdown begins. */
+  let before: Match | null = null
   /** How the last online game was entered. */
   let way: Way = 'host'
   /** Who the last online match was against. They may have left since. */
@@ -125,6 +129,8 @@ function start() {
   }
 
   const inMenu = () => MENUS.includes(mode)
+  /** An online match goes on in all of these. */
+  const inMatch = () => mode === 'found' || mode === 'play' || mode === 'pause'
   /** The settings are open, on top of the start screen or the pause screen. */
   let inSettings = false
   /** The browser's own way back goes back one screen as well, instead of out of the game. */
@@ -148,7 +154,7 @@ function start() {
     clearTimeout(settling)
     document.body.classList.toggle('settling', to === 'pause')
     if (to === 'pause') settling = window.setTimeout(settle, 500)
-    document.title = TITLE
+    document.title = to === 'found' ? `${rival!.name} is here · Opposition` : TITLE
     paint(true)
     shape()
     hint()
@@ -159,10 +165,12 @@ function start() {
     const l = LEVELS[saved.level]
     $('who').innerHTML = inMenu() ? '' : rival ? `${dot(rival.name)}<b>${rival.name}</b> <span id="ping"></span>` : `<i style="--c:${l.color}"></i><b>${l.name}</b> <span>${l.label}</span>`
     const found = online?.link.foe
-    const search = !waiting() || mode === 'wait' ? '' : found ? `${found.name} is here` : 'Waiting for a player…'
-    if ($('search').textContent !== search) $('search').textContent = search
+    const search = !waiting() || mode === 'wait' ? '' : `<button data-do="lobby">${found ? `${found.name} is here<span>. Connecting…</span>` : WAITS()}</button>`
+    if (searched !== search) $('search').innerHTML = searched = search
+    document.body.classList.toggle('waiting', !!search)
+    showTime()
     const sheet = $('sheet')
-    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, online: joining, wait: hosting, lost, pause, over: result }
+    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, online: joining, wait: hosting, found: arrival, lost, pause, over: result }
     const html = (inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
@@ -175,6 +183,17 @@ function start() {
     else (document.activeElement as HTMLElement | null)?.blur()
   }
 
+  let searched = ''
+  const WAITS = () => 'Waiting<span> for a player</span>'
+  /** Keep the time spent waiting right. */
+  function showTime() {
+    const s = Math.floor((performance.now() - since) / 1000)
+    const text = waiting() ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''
+    for (const el of document.querySelectorAll('time')) if (el.textContent !== text) el.textContent = text
+  }
+  /** On the screens of a match against a bot: the place in line is still there. */
+  const still = () => !waiting() ? '' : `
+      <div class="line"><i class="pulse"></i><p><b>${WAITS()}</b> <time></time><br>You’re still in line. Your match starts by itself.</p><button data-do="lobby">Back to waiting</button></div>`
   const dot = (name: string) => `<i class="dot" style="--c:${colorOf(name)}"></i>`
   const back = '<button data-do="back" class="back">' + ICON.back + 'Back</button>'
   const choice = (id: string, label: string, options: [does: string, text: string, on: boolean][]) => `
@@ -209,7 +228,7 @@ function start() {
       <p>One ball, two paddles, first to 7.</p>
       <div class="ways">
         <button data-do="bots" data-first>${ICON.bot}<b>Play against AI</b><small>Seven rivals, from newcomer to pro</small></button>
-        ${canMeet ? `<button data-do="online">${ICON.online}<b>Play online</b><small>Join somebody or host a game</small></button>` : ''}
+        ${canMeet ? `<button data-do="online">${ICON.online}<b>Play online</b><small>${waiting() ? 'You’re hosting. Go back to waiting' : 'Join somebody or host a game'}</small></button>` : ''}
       </div>
       <p class="more"><a href="/">About the game</a></p>
     </section>`
@@ -221,6 +240,12 @@ function start() {
         return `<button data-level="${i}" ${i === saved.level ? 'data-first' : ''} style="--c:${l.color};--s:${12 + i * 3}px"><i></i><b>${l.name} <span>${l.label}</span></b><small>${l.about}</small><em>${won + lost ? `${won}–${lost}` : ''}</em></button>`
       }).join('')}</div>
     </section>`
+  const meantime = '<div class="row"><button data-do="bots" data-first class="main">Play an AI while you wait</button><button data-do="stop">Stop waiting</button></div>'
+  const arrival = () => `
+    <section class="found"><h2>Match found</h2>
+      <p class="big"><span>${dot(saved.name)}${saved.name}</span> <small>against</small> <span>${dot(rival!.name)}${rival!.name}</span></p>
+      <p>Your match starts in</p><p id="starts" class="block"></p>
+    </section>`
   const hosting = () => {
     const foe = online?.link.foe
     return `
@@ -229,8 +254,8 @@ function start() {
       <p class="big">${foe ? dot(foe.name) + foe.name : dot(saved.name) + saved.name}</p>
       <p role="status">${foe ? 'Connecting. This takes a few seconds.' : 'That’s you. Anybody online can join, and the match starts by itself. To play a friend, tell them to choose “Play online” and pick your name.'}</p>
       ${foe ? '' : '<p class="address">opposition.stayputgames.com/play</p>'}
-      <div class="pulse"></div>
-      ${foe ? '' : '<div class="row"><button data-do="bots" data-first class="main">Play an AI while you wait</button></div>'}
+      <div class="so-far"><i class="pulse"></i>${foe ? '' : '<time></time>'}</div>
+      ${foe ? '' : meantime}
     </section>`
   }
   const joining = () => {
@@ -283,7 +308,7 @@ function start() {
     <section class="still"><h2 class="block">Paused</h2>
       <div class="then">
         ${!duel ? '' : `<p${duel.late ? ` class="ask">${STILL}` : `>${theirs ? `${foe} paused the match.` : `You have ${duel.pauses || 'no'} ${duel.pauses === 1 ? 'pause' : 'pauses'} left in this match.`}`}</p><p id="until"></p>`}
-        <div class="row"><button data-do="resume" ${theirs ? 'id="wait"' : 'data-first class="main"'}>Resume</button><button data-do="settings">Settings</button>${duel ? '<button data-do="home">Leave</button>' : '<button data-do="again">Start over</button><button data-do="bots">Change rival</button><button data-do="home">Main menu</button>'}</div>
+        <div class="row"><button data-do="resume" ${theirs ? 'id="wait"' : 'data-first class="main"'}>Resume</button><button data-do="settings">Settings</button>${duel ? '<button data-do="home">Leave</button>' : '<button data-do="again">Start over</button><button data-do="bots">Change rival</button><button data-do="home">Main menu</button>'}</div>${still()}
         ${duel?.late ? stay() : ''}
       </div>
     </section>`
@@ -321,7 +346,7 @@ function start() {
       <ul class="shots">${mine}</ul>
       <p>Longest rally: ${match.best} hits</p>
       ${rival ? `<p>Matches: you ${rival.wins[0]}, them ${rival.wins[1]}</p><p class="ask" role="status">${!online ? (why === 'idle' ? 'You are no longer connected.' : `${foe} has left.`) : online.invited && !online.asked ? `${foe} wants a rematch.` : ''}</p>` : ''}
-      <div class="row">${buttons}</div>
+      <div class="row">${buttons}</div>${still()}
     </section>`
   }
 
@@ -347,6 +372,7 @@ function start() {
     rival = null
     way = to
     save()
+    if (!tries) since = performance.now()
     if (!tries) report('player_searched', { way: typeof to === 'string' ? to : 'join' })
     let found = false
     const session: Session = new Session(saved.name, way, {
@@ -366,11 +392,11 @@ function start() {
         if (online !== session || !foe || !session.duel) return
         rival = { name: foe.name, wins: session.wins }
         stayAwake(true)
-        court.you = light(colorOf(saved.name))
-        court.foe = light(colorOf(foe.name) === colorOf(saved.name) ? '#ffffff' : colorOf(foe.name))
+        before = session.duel.rest ? match : null
         tape = session.duel.tape
         match = session.duel.shown()
-        ready()
+        if (before) ready('found')
+        else face()
       },
       end: (reason) => {
         if (online !== session) return
@@ -420,10 +446,21 @@ function start() {
     court.foe = hue(level)
     ready()
   }
+  /** Go to the court where the online match is played. */
+  function face() {
+    const [mine, theirs] = [saved.name, rival!.name].map(colorOf)
+    court.you = light(mine)
+    court.foe = light(theirs === mine ? '#ffffff' : theirs)
+    if (before) {
+      before = null
+      court.clear()
+      show('play')
+    } else ready()
+  }
   /** The match and its tape are set: start. */
-  function ready() {
+  function ready(to: Mode = 'play') {
     at = 0
-    court.clear()
+    if (to === 'play') court.clear()
     hands.rest()
     shots = {}
     bursts = 0
@@ -431,7 +468,7 @@ function start() {
     ask = holder = null
     asking = staying = aside = ended = late = false
     report('match_started', kind())
-    show('play')
+    show(to)
   }
   function rewatch() {
     match = tape.start()
@@ -487,12 +524,13 @@ function start() {
     late = duel.late
   }
   /** The online match is on the screen but at rest. */
-  const resting = () => (mode === 'play' || mode === 'pause') && !!online?.duel?.rest
+  const resting = () => inMatch() && !!online?.duel?.rest
   /** Count down to when it goes on. */
   function count() {
-    const text = mode === 'play' && resting() ? `${Math.ceil(online!.duel!.rest * TICK)}` : ''
-    if ($('count').textContent === text) return
-    $('count').textContent = text
+    const text = mode !== 'pause' && resting() ? `${Math.ceil(online!.duel!.rest * TICK)}` : ''
+    const el = document.getElementById('starts') ?? $('count')
+    if (el.textContent === text) return
+    el.textContent = text
     if (text) sound.note(3 - Number(text), { vol: 0.4, dur: 0.6 })
   }
 
@@ -503,12 +541,13 @@ function start() {
       if (holder === 1) ask = null
       if (mode !== 'home') step()
       paint(true)
-    } else if (mode === 'play') hold()
+    } else if (mode === 'found') step()
+    else if (mode === 'play') hold()
     else if (mode === 'replay') leave()
     else if (!rival && (mode === 'pause' || mode === 'over')) does.bots()
     else if (mode === 'bots' && waiting()) show('wait')
     else if (mode === 'pause') does.resume()
-    else if (mode === 'wait' || (mode === 'online' && online)) does.online()
+    else if (mode === 'online' && online) does.online()
     else if (mode !== 'home') does.home()
   }
 
@@ -528,10 +567,12 @@ function start() {
     again: () => begin(saved.level),
     next: () => begin(saved.level + 1),
     back: goBack,
-    home: () => { quit(); rival = null; if (!inMenu()) attract(); show('home') },
+    home: () => { if (!waiting()) quit(); rival = null; if (!inMenu()) attract(); show('home') },
     bots: () => { if (!waiting()) quit(); rival = null; if (!inMenu()) attract(); show('bots') },
     host: () => { goOnline('host'); show('wait') },
-    online: () => { quit(); rival = games = null; if (!inMenu()) attract(); show('online'); look() },
+    lobby: () => { if (mode === 'play') return hold(); if (!inMenu()) attract(); show('wait') },
+    stop: () => { quit(); does.online() },
+    online: () => { if (waiting()) return does.lobby(); quit(); rival = games = null; if (!inMenu()) attract(); show('online'); look() },
     stay: () => { staying = true },
     settings: () => { if (holder === 1) ask = 'pause'; inSettings = true; step(); paint(true) },
     glide: () => set({ stopOnLift: false }),
@@ -649,7 +690,7 @@ function start() {
     if (inMenu()) {
       match.step(bots[0].think(match), bots[1].think(match))
       if (match.winner !== null) attract()
-    } else if (online?.duel && (mode === 'play' || mode === 'pause')) {
+    } else if (online?.duel && inMatch()) {
       const { duel } = online
       const me = duel.live.p[0]
       if (!duel.stuck) {
@@ -704,7 +745,7 @@ function start() {
     const dt = Math.min(online?.duel ? 0.25 : 0.1, Math.max(0, now - last) / 1000)
     last = now
     online?.beat()
-    const duel = mode === 'play' || mode === 'pause' ? online?.duel : null
+    const duel = inMatch() ? online?.duel : null
     acc += going() ? dt * (mode === 'replay' ? speed : duel?.pace ?? 1) : 0
     const mark = mode
     while (acc >= TICK && mode === mark) {
@@ -715,8 +756,10 @@ function start() {
       heed(duel.events())
       match = duel.shown()
       follow(duel)
+      if (mode === 'found' && !duel.rest) face()
     }
     count()
+    showTime()
     if (mode === 'pause') tell()
     if (ending > 0 && (ending -= dt) <= 0 && (mode === 'play' || mode === 'pause')) show('over')
     if (mode === 'replay' && at >= tape.inputs.length && (ending = ending > 0 ? ending : 1.2) - dt <= 0) show('over')
@@ -738,8 +781,8 @@ function start() {
     court.cursor = mode === 'play' && hands.means === 'mouse' ? hands.target : null
     const k = match.winner !== null || resting() ? 1 : Math.min(1, acc / TICK)
     gfx.begin(now / 1000)
-    court.update(match, k, going() && !resting() ? dt : 0)
-    court.draw(gfx, match, k, inMenu() ? 0.85 : mode === 'over' || mode === 'pause' ? 0.35 : 1)
+    court.update(before ?? match, k, going() && !resting() ? dt : 0)
+    court.draw(gfx, before ?? match, k, inMenu() ? 0.85 : ['over', 'pause', 'found'].includes(mode) ? 0.35 : 1)
     gfx.end()
     if (document.body.classList.contains('touch')) $('burst').style.setProperty('--k', String(match.p[0].charge))
   }

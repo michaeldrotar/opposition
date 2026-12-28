@@ -26,7 +26,7 @@ const MOST = 180
 const SAME = 20
 
 const whole = (v: unknown): v is number => Number.isInteger(v)
-const VERSION = 1
+const VERSION = 2
 /** What a player wants besides moving. They send `pause` for as long as they pause the match, `resume` until the other's pause has ended, and `stay` once for each minute more. */
 export type Ask = 'pause' | 'resume' | 'stay' | null
 const ASKS: Ask[] = [null, 'pause', 'resume', 'stay']
@@ -46,6 +46,8 @@ const OWN = 20 * 60
 const EXTRA = 5 * MINUTE
 /** Ticks from the end of a pause until the match goes on. It has to be more than FAR, so that both players see the countdown. */
 const COUNTDOWN = 180
+/** Ticks from when two players have found each other until their first match starts, for them to see who it is and to leave what they were doing. */
+export const ARRIVAL = 300
 
 /** How far the inputs have been played, and the pause. A match at rest takes inputs without playing them. */
 class Course {
@@ -53,8 +55,6 @@ class Course {
   /** Who has paused the match. */
   holder: 0 | 1 | null = null
   held = 0
-  /** Ticks until the match goes on. It stays at its highest during a pause. */
-  rest = 0
   left = [PAUSES, PAUSES]
   /** Ticks left of the match's extra time, and until a pause that has begun to use it ends the match. */
   extra = EXTRA
@@ -62,11 +62,13 @@ class Course {
   /** Nobody came back from a pause in time. The match is over without a winner. */
   lapsed = false
   private last: [Ask, Ask] = [null, null]
+  /** `rest`: ticks until the match goes on. It stays at its highest during a pause. */
+  constructor(public rest: number) {}
   /** Whose pause the other ended. Until word of it reaches them they still send `pause`, which is not a new one. */
   private cut: 0 | 1 | null = null
 
   copy() {
-    const c = Object.assign(new Course(), this)
+    const c = Object.assign(new Course(0), this)
     c.left = [...this.left]
     return c
   }
@@ -126,8 +128,8 @@ export class Duel {
   split = false
   private mine: number[] = []
   private theirs: number[] = []
-  private sureAt = new Course()
-  private liveAt = new Course()
+  private sureAt: Course
+  private liveAt: Course
   private acked = 0
   /** Ticks that the other side has to wait for this one, evened out. */
   private ahead = 0
@@ -137,7 +139,10 @@ export class Duel {
   private checks = new Map<number, number>()
   private last: [number, number] = [0, 0]
 
-  constructor(seed: number, private flip: boolean, target = 7) {
+  /** `rest`: ticks until it starts. */
+  constructor(seed: number, private flip: boolean, target = 7, rest = 0) {
+    this.sureAt = new Course(rest)
+    this.liveAt = new Course(rest)
     this.tape = new Tape(seed, { target, flip, wait: 3 })
     this.sure = this.tape.start()
     this.live = this.sure.copy()
