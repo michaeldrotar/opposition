@@ -55,7 +55,7 @@ export class Link {
   /** Milliseconds there and back. */
   ping: number | null = null
   private seat!: Seat
-  private room: Room | null = null
+  room: Room | null = null
   /** The latest from the website about this game. */
   private news: RoomResponse | null = null
   private unfollow = () => {}
@@ -156,6 +156,7 @@ export class Link {
     this.room = room
     this.hosting = room.self === room.hostId
     this.beatAt = performance.now() + beatMs
+    this.on.change()
     this.unfollow = seat.follow((news) => {
       this.news = news
       this.lookAt = 0

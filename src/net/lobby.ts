@@ -1,7 +1,7 @@
 import { ConvexClient, ConvexHttpClient } from 'convex/browser'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import type { OpenGame, RoomResponse, Way } from './room'
+import type { Invitation, OpenGame, RoomResponse, Way } from './room'
 
 const { VITE_CONVEX_URL: url } = import.meta.env as { VITE_CONVEX_URL?: string }
 /** Without a database there is nowhere to find each other, and the game is against bots alone. */
@@ -39,6 +39,19 @@ export function followGames(on: (games: OpenGame[] | null) => void) {
   })
 }
 
+/** Which game a code leads to. `null` if none does. */
+export const findGame = (code: string) => client().query(games.invitation, { code })
+/** The same, now and on every change. `undefined` while the website cannot be reached. */
+export const followInvitation = (code: string, on: (game: Invitation | null | undefined) => void) =>
+  once(client().onUpdate(games.invitation, { code }, on, () => on(undefined)))
+
+/** The code of the last game hosted here. It stays the same if the game has to be put up again. */
+let code: string | undefined
+/** The next game gets another code. */
+export const dropCode = () => { code = undefined }
+/** The last place to be given up. Until then its game still has the code. */
+let left: Promise<unknown> = Promise.resolve()
+
 /** One player's place in a game, with a token that nobody else knows. */
 export class Seat {
   private token = crypto.randomUUID()
@@ -47,8 +60,10 @@ export class Seat {
 
   async take(way: Way): Promise<RoomResponse> {
     const { token, name } = this
-    const room = await (typeof way === 'object' ? client().mutation(games.join, { id: idOf(way.join), token, name }) : client().mutation(games[way], { token, name }))
+    if (typeof way === 'string') await left
+    const room = await (typeof way === 'object' ? client().mutation(games.join, { id: idOf(way.join), token, name }) : client().mutation(games.host, { token, name, code, ...(way === 'private' && { unlisted: true }) }))
     if ('id' in room) this.id = room.id
+    if ('code' in room) code = room.code
     return room
   }
   follow(on: (room: RoomResponse) => void) {
@@ -56,7 +71,11 @@ export class Seat {
   }
   signal(sdp?: string) { return client().mutation(games.signal, { id: idOf(this.id), token: this.token, sdp }) }
   beat() { return client().mutation(games.beat, { token: this.token }) }
-  leave() { return leaving().mutation(games.leave, { token: this.token }) }
+  leave() {
+    const done = leaving().mutation(games.leave, { token: this.token })
+    left = done.catch(() => {})
+    return done
+  }
   /** What the relay knows the player by. */
   get pass() { return this.token }
 }
