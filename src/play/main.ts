@@ -6,7 +6,8 @@ import { Gfx, type RGB } from '../gfx/gfx'
 import { Bot, LEVELS } from '../core/bots'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
 import { clock } from '../net/clock'
-import { openGames, type End } from '../net/link'
+import type { End } from '../net/link'
+import { canMeet, followGames } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
 import type { OpenGame } from '../net/room'
 import { Session } from '../net/session'
@@ -100,6 +101,7 @@ function start() {
   /** The browser's own way back goes back one screen as well, instead of out of the game. */
   const step = () => { if (!history.state?.inside) history.pushState({ inside: true }, '') }
   function show(to: Mode) {
+    if (to !== 'join') unfollow()
     mode = to
     inSettings = false
     document.body.dataset.mode = to
@@ -162,10 +164,10 @@ function start() {
       <p>One ball, two paddles, first to 7.</p>
       <div class="ways">
         <button data-do="bots" data-first>${ICON.bot}<b>Play against AI</b><small>Seven rivals, from newcomer to pro</small></button>
-        <button data-do="host">${ICON.host}<b>Host a game</b><small>Wait for a friend to join you</small></button>
-        <button data-do="join">${ICON.join}<b>Join a game</b><small>Pick somebody who is hosting</small></button>
+        ${canMeet ? `<button data-do="host">${ICON.host}<b>Host a game</b><small>Wait for a friend to join you</small></button>
+        <button data-do="join">${ICON.join}<b>Join a game</b><small>Pick somebody who is hosting</small></button>` : ''}
       </div>
-      <p class="name">Online you are ${dot(saved.name)}<b>${saved.name}</b> <button data-do="rename">New name</button></p>
+      ${canMeet ? `<p class="name">Online you are ${dot(saved.name)}<b>${saved.name}</b> <button data-do="rename">New name</button></p>` : ''}
       <dl class="keys"><dt>Move</dt><dd>Mouse, finger or arrow keys</dd><dt>Burst</dt><dd>Click, the Burst button or Space</dd></dl>
       <p class="more"><button data-do="settings">Settings</button><a href="/">See how the shots work</a></p>
     </section>`
@@ -252,6 +254,7 @@ function start() {
   let wanted = ''
   /** Leave the online game, if there is one. */
   function quit() {
+    unfollow()
     online?.leave()
     online = null
     stopClock()
@@ -299,25 +302,14 @@ function start() {
     })
   }
 
-  let looking = false
+  let unfollow = () => {}
   /** Keep the list of games up to date for as long as it is on the screen. */
-  async function look() {
-    if (looking) return
-    looking = true
-    while (mode === 'join' && !online) {
-      if (document.hidden) {
-        await new Promise((done) => document.addEventListener('visibilitychange', done, { once: true }))
-        continue
-      }
-      try {
-        const found = await openGames()
-        reached = true
-        if (!online) games = found
-      } catch { reached = false }
-      if (mode === 'join' && !online) paint()
-      await new Promise((done) => setTimeout(done, 1500))
-    }
-    looking = false
+  function look() {
+    unfollow = followGames((found) => {
+      reached = !!found
+      if (found) games = found.filter((g) => isName(g.name))
+      paint()
+    })
   }
 
   function begin(level: number) {
@@ -380,7 +372,7 @@ function start() {
     home: () => { quit(); rival = null; if (!inMenu()) attract(); show('home') },
     bots: () => { quit(); rival = null; if (!inMenu()) attract(); show('bots') },
     host: () => { goOnline(null); show('host') },
-    join: () => { quit(); games = null; show('join'); void look() },
+    join: () => { quit(); games = null; show('join'); look() },
     settings: () => { inSettings = true; step(); paint(true) },
     glide: () => set({ stopOnLift: false }),
     halt: () => set({ stopOnLift: true }),

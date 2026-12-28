@@ -1,91 +1,95 @@
-import { expect, it } from 'vitest'
-import { changeGame, findPlayer, leaseMs, newGame, openGames } from '../server/game.js'
-import type { Game } from '../server/game.js'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { api } from '../convex/_generated/api'
+import type { Id } from '../convex/_generated/dataModel'
+import { leaseMs, type Room } from '../src/net/room'
+import { database } from './convex'
 
+const { games } = api
 const host = '11111111-1111-4111-8111-111111111111'
 const guest = '22222222-2222-4222-8222-222222222222'
 const third = '33333333-3333-4333-8333-333333333333'
-const start = 1_000_000
 
-function ask(
-  game: Game | undefined,
-  token: string,
-  action: 'join' | 'poll' | 'leave' | 'signal',
-  { at = start, sdp }: { at?: number; sdp?: string } = {},
-) {
-  const seat = { token, id: game?.id ?? host }
-  const request =
-    action === 'join'
-      ? { ...seat, action, name: 'Red Otter' }
-      : { ...seat, action, sdp }
-  const result = changeGame(game, request, at)
-  return {
-    ...result,
-    game: result.game === undefined ? game : result.game ?? undefined,
+let db: ReturnType<typeof database>
+let id: Id<'games'>
+const join = (token: string) => db.mutation(games.join, { id, token, name: 'Red Otter' })
+const see = (token: string) => db.query(games.watch, { id, token })
+const list = () => db.query(games.list, {})
+/** Time goes by, in which only some of the players are still there. */
+async function pass(ms: number, ...here: string[]) {
+  for (let t = 0; t < ms; t += 10_000) {
+    for (const token of here) await db.mutation(games.beat, { token })
+    vi.advanceTimersByTime(10_000)
+    await db.finishInProgressScheduledFunctions()
   }
 }
 
-const open = () => newGame(host, 'Blue Hippopotamus', start)
+beforeEach(async () => {
+  vi.useFakeTimers()
+  db = database()
+  id = ((await db.mutation(games.host, { token: host, name: 'Blue Hippopotamus' })) as Room).id as Id<'games'>
+})
+afterEach(() => vi.useRealTimers())
 
-it('lists a game until somebody joins, and again once they leave', () => {
-  const alone = open()
-  const listed = [{ id: alone.id, name: 'Blue Hippopotamus' }]
-  expect(openGames([alone], start)).toEqual(listed)
-  const joined = ask(alone, guest, 'join').game!
-  expect(openGames([joined], start)).toEqual([])
-  const left = ask(joined, guest, 'leave').game!
-  expect(openGames([left], start)).toEqual(listed)
+it('lists a game until somebody joins, and again once they leave', async () => {
+  const listed = [{ id, name: 'Blue Hippopotamus' }]
+  expect(await list()).toEqual(listed)
+  await join(guest)
+  expect(await list()).toEqual([])
+  await db.mutation(games.leave, { token: guest })
+  expect(await list()).toEqual(listed)
 })
 
-it('takes a game off the list when its host leaves or goes silent', () => {
-  const game = open()
-  expect(ask(game, host, 'leave').game).toBeUndefined()
-  expect(openGames([game], start + leaseMs)).toEqual([])
-  expect(ask(game, guest, 'join', { at: start + leaseMs }).response).toEqual({
-    status: 'gone',
-  })
+it('takes a game off the list when its host leaves', async () => {
+  await db.mutation(games.leave, { token: host })
+  expect(await list()).toEqual([])
+  expect(await join(guest)).toEqual({ status: 'gone' })
 })
 
-it('shows both players each other and passes on what they need to connect', () => {
-  let { game } = ask(open(), guest, 'join')
-  game = ask(game, guest, 'signal', { sdp: 'v=0 offer' }).game
-  const seenByHost = ask(game, host, 'poll').response
-  expect(seenByHost).toMatchObject({
-    foe: { name: 'Red Otter', signal: { sdp: 'v=0 offer' } },
-  })
-  game = ask(game, host, 'signal').game
-  const seenByGuest = ask(game, guest, 'poll').response
-  expect(seenByGuest).toMatchObject({
-    foe: { name: 'Blue Hippopotamus', signal: { relay: true } },
-  })
-  expect(JSON.stringify([seenByHost, seenByGuest])).not.toMatch(
-    new RegExp(`${host}|${guest}`),
-  )
+it('keeps a game for as long as its host is there, and no longer', async () => {
+  await pass(leaseMs * 3, host)
+  expect(await list()).toHaveLength(1)
+  await pass(leaseMs + 10_000)
+  expect(await list()).toEqual([])
 })
 
-it('has room for two', () => {
-  const { game } = ask(open(), guest, 'join')
-  expect(ask(game, third, 'join').response).toEqual({ status: 'full' })
-  expect(ask(game, third, 'poll').response).toEqual({ status: 'gone' })
-  expect(ask(game, third, 'leave').response).toEqual({ status: 'gone' })
+it('shows both players each other and passes on what they need to connect', async () => {
+  await join(guest)
+  await db.mutation(games.signal, { id, token: guest, sdp: 'v=0 offer' })
+  await db.mutation(games.signal, { id, token: host })
+  const seen = [await see(host), await see(guest)]
+  expect(seen).toMatchObject([
+    { foe: { name: 'Red Otter', signal: { sdp: 'v=0 offer' } } },
+    { foe: { name: 'Blue Hippopotamus', signal: { relay: true } } },
+  ])
+  expect(JSON.stringify(seen)).not.toMatch(new RegExp(`${host}|${guest}`))
 })
 
-it('gives the place of a guest who went silent to the next', () => {
-  let { game } = ask(open(), guest, 'join')
-  game = ask(game, host, 'signal', { sdp: 'v=0 answer' }).game
-  game = ask(game, host, 'poll', { at: start + leaseMs - 1 }).game
-  const { response } = ask(game, third, 'join', { at: start + leaseMs })
-  expect(response).toMatchObject({ foe: { name: 'Blue Hippopotamus' } })
-  expect(response).not.toHaveProperty('foe.signal.sdp')
+it('has room for two', async () => {
+  await join(guest)
+  expect(await join(third)).toEqual({ status: 'full' })
+  expect(await see(third)).toEqual({ status: 'gone' })
+  await db.mutation(games.signal, { id, token: third, sdp: 'v=0 intruder' })
+  await db.mutation(games.leave, { token: third })
+  expect(await see(host)).toMatchObject({ foe: { name: 'Red Otter' } })
+  expect(await see(host)).not.toHaveProperty('foe.signal')
 })
 
-it('finds which game a player is in for the relay', () => {
-  const { game } = ask(open(), guest, 'join')
-  const found = findPlayer([open(), game!], guest, start)
-  expect(found).toEqual({
-    room: game!.id,
-    id: game!.guest!.id,
-    hostId: game!.host.id,
-  })
-  expect(findPlayer([game!], third, start)).toBeUndefined()
+it('gives the place of a guest who went silent to the next', async () => {
+  await join(guest)
+  await db.mutation(games.signal, { id, token: host, sdp: 'v=0 answer' })
+  await pass(leaseMs + 10_000, host)
+  const room = await join(third)
+  expect(room).toMatchObject({ foe: { name: 'Blue Hippopotamus' } })
+  expect(room).not.toHaveProperty('foe.signal')
+  expect(await see(guest)).toEqual({ status: 'gone' })
+})
+
+it('only takes names from the game', async () => {
+  await expect(db.mutation(games.host, { token: third, name: 'Rude Otter' })).rejects.toThrow()
+})
+
+it('tells the relay which game a player is in', async () => {
+  const { self, hostId } = (await join(guest)) as Room
+  expect(await db.query(games.seat, { token: guest })).toEqual({ room: id, id: self, hostId })
+  expect(await db.query(games.seat, { token: third })).toBeNull()
 })

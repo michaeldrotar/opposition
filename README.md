@@ -7,11 +7,12 @@ A paddle duel with stamina, spin and one burst of speed, from the Parallax unive
 ```sh
 npm install
 npm run dev    # http://localhost:5292, and /play for the demo
+npx convex dev # in a second terminal, to play online
 ```
 
-`npm run build` writes the front page and the demo to `dist`. `npm start` previews that build at the local address above, without online games. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [opposition.stayputgames.com](https://opposition.stayputgames.com) every night.
+`npm run build` writes the front page and the demo to `dist`. `npm start` previews that build at the local address above. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [opposition.stayputgames.com](https://opposition.stayputgames.com), database included, every night.
 
-Under `npm run dev`, open games are kept in memory, so two browser windows can play each other. The relays only work on the website.
+The first time, `npx convex dev` offers to run a database on your own computer, without an account. It keeps the address in `.env.local`. Then two browser windows can play each other. The relays only work on the website. Without a database there are only bots.
 
 The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), are copies of [Parallax](https://github.com/michaeldrotar/parallax)’s.
 
@@ -64,7 +65,11 @@ Everybody gets a random name, such as Blue Hippopotamus. One player chooses **Ho
 
 [`src/net/duel.ts`](src/net/duel.ts) holds the netcode. Both browsers play the same match from the same seed and send each other only inputs. Each goes on with a guess at the other's, and when the real ones arrive it goes back and plays from there again. Neither side has an advantage: whoever runs ahead slows down slightly. Points count once both players' inputs are known. Each player is on the left, or at the bottom of a tall screen, in their own view.
 
-[`src/net/link.ts`](src/net/link.ts) connects the two over WebRTC, with [`api/games.ts`](api/games.ts) to list the games and pass on the connection details. If the browsers can’t reach each other directly, they try a Cloudflare TURN relay, and then [`api/relay.ts`](api/relay.ts) over a WebSocket. `/api/ice` gives out the TURN credentials. [`vercel.json`](vercel.json) points it at [stay-put-games](https://github.com/michaeldrotar/stay-put-games#relay-passes), which holds the key. Open games are rows in the `opposition_games` table of the `michaeldrotar-postgres` database in Vercel, which disappear 30 seconds after a host goes silent. After changing the rules, people with the old version open can't play people with the new one until they reload. The game tells them so.
+[`src/net/link.ts`](src/net/link.ts) connects the two over WebRTC, with [`convex/games.ts`](convex/games.ts) to list the games and pass on the connection details. If the browsers can’t reach each other directly, they try a Cloudflare TURN relay, and then [`api/relay.ts`](api/relay.ts) over a WebSocket. That relay only works once both players are on the same server, so they reconnect until they are. `/api/ice` gives out the TURN credentials. [`vercel.json`](vercel.json) points it at [stay-put-games](https://github.com/michaeldrotar/stay-put-games#relay-passes), which holds the key.
+
+[Convex](https://convex.dev) holds the open games, which disappear when the host leaves or has been silent for 50 seconds. It tells the browsers when something changes, so they never ask over and over: its free allowance is shared with [Margin of Error](https://github.com/michaeldrotar/margin-of-error). A match takes up to about 50 of the million calls a month. Vercel needs `CONVEX_DEPLOY_KEY` to update the database and `VITE_CONVEX_URL` for the relay, both for the production site only.
+
+After changing the rules, people with the old version open can't play people with the new one until they reload. The game tells them so.
 
 Add `?dev` to the demo's address for `op` in the console, which holds the match, its tape, the online session and the renderer.
 
