@@ -1,10 +1,44 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { POST } from '../api/games'
-import { Link, openGames } from '../src/net/link'
+import { Link } from '../src/net/link'
+import { followGames } from '../src/net/lobby'
+import type { OpenGame } from '../src/net/room'
+import { database } from './convex'
+
+let db: ReturnType<typeof database>
+/** How often the database has been asked for something, or has told somebody something new. */
+let asked = 0
+/** Convex's client, on a database in memory. It hears of a change within a tenth of a second. */
+vi.mock('convex/browser', () => {
+  type Call = Parameters<typeof db.query>
+  class Client {
+    mutation(...[what, args]: Parameters<typeof db.mutation>) {
+      asked++
+      return db.mutation(what, args)
+    }
+    onUpdate(what: Call[0], args: Call[1], on: (news: unknown) => void) {
+      let last = ''
+      const look = async () => {
+        const news = await db.query(what, args)
+        if (JSON.stringify(news) === last) return
+        last = JSON.stringify(news)
+        asked++
+        on(news)
+      }
+      const timer = setInterval(look, 100)
+      let stopped = false
+      return () => {
+        if (stopped) throw new Error('Already stopped')
+        stopped = true
+        clearInterval(timer)
+      }
+    }
+    subscribeToConnectionState() { return () => {} }
+  }
+  return { ConvexClient: Client, ConvexHttpClient: Client }
+})
 
 /** Two browsers on one network. While `cut`, nothing gets from one to the other. */
 let cut = false
-let asked = 0
 let offered: FakeRtc
 class FakeChannel {
   readyState = 'connecting'
@@ -41,24 +75,20 @@ let answering: FakeRtc
 beforeEach(() => {
   vi.useFakeTimers()
   cut = false
-  asked = 0
+  db = database()
   vi.stubGlobal('addEventListener', () => {})
   vi.stubGlobal('removeEventListener', () => {})
-  vi.stubGlobal('window', { location: { href: 'http://localhost/' }, setTimeout, clearTimeout })
+  vi.stubGlobal('window', { location: { href: 'http://localhost/' }, setTimeout, clearTimeout, setInterval, clearInterval })
   vi.stubGlobal('WebSocket', class { static OPEN = 1; close() {} })
   vi.stubGlobal('RTCPeerConnection', FakeRtc)
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    if (url !== '/api/games') return Response.json({ iceServers: [] })
-    asked++
-    return POST(new Request('http://localhost/api/games', { method: 'POST', body: init.body }))
-  })
+  vi.stubGlobal('fetch', async () => Response.json({ iceServers: [] }))
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
-it('rarely asks the website during a match, but at once when the other player goes quiet', async () => {
+it('brings two players together, rarely asks the website during a match, and tries the relay when the other player goes quiet', async () => {
   const on = { change() {}, packet() {}, end() {} }
   const links = [new Link('Blue Hippopotamus', on)]
   const wait = async (ms: number) => {
@@ -67,16 +97,18 @@ it('rarely asks the website during a match, but at once when the other player go
       await vi.advanceTimersByTimeAsync(20)
     }
   }
-  await wait(100)
-  const [game] = await openGames()
-  links.push(new Link('Red Otter', on, game.id))
+  let games: OpenGame[] | null = null
+  followGames((found) => { games = found })
+  // The database in memory takes real time to start.
+  await vi.waitUntil(async () => { await wait(20); return games?.length }, 10_000)
+  links.push(new Link('Red Otter', on, games![0].id))
   await wait(8000)
   expect(links.map((l) => l.open)).toEqual([true, true])
 
   asked = 0
   await wait(180_000)
   expect(asked).toBeLessThanOrEqual(20)
-  expect(await openGames()).toEqual([])
+  expect(games).toEqual([])
 
   cut = true
   await wait(8000)

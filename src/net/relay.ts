@@ -1,5 +1,7 @@
 const refreshMs = 270_000
 const maxBuffered = 32_000
+/** Two players only meet if the website puts them on the same server. After this long without a word, try again. */
+const apartMs = 3500
 
 export function connectRelay(
   token: string,
@@ -10,6 +12,7 @@ export function connectRelay(
   let retry: number
   let renewal: number
   let stopped = false
+  let heard = 0
 
   function connect() {
     if (stopped || pending) return
@@ -31,12 +34,14 @@ export function connectRelay(
         window.clearTimeout(timeout)
         const previous = active
         active = socket
+        heard = Date.now()
         pending = undefined
         window.clearTimeout(renewal)
         renewal = window.setTimeout(connect, refreshMs)
         previous?.close()
       }
       if (active === socket && typeof message?.from === 'string') {
+        heard = Date.now()
         receive(message.from, message.packet)
       }
     }
@@ -53,6 +58,9 @@ export function connectRelay(
   }
 
   connect()
+  const watch = window.setInterval(() => {
+    if (active && Date.now() - heard > apartMs) connect()
+  }, 500)
   return {
     send(data: string) {
       if (
@@ -64,6 +72,7 @@ export function connectRelay(
     },
     close() {
       stopped = true
+      window.clearInterval(watch)
       window.clearTimeout(retry)
       window.clearTimeout(renewal)
       active?.close()

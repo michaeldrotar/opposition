@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "api", "server", "scripts", "tests", "vite.config.ts"]
+  "include": ["src", "api", "convex", "scripts", "tests", "vite.config.ts"]
 }
