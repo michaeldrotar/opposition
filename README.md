@@ -9,7 +9,7 @@ npm install
 npm run dev    # http://localhost:5292, and /play for the demo
 ```
 
-`npm run build` writes the front page and the demo to `dist`. `npm start` previews that build at the local address above, without online games. Pushing to `main` updates [opposition.stayputgames.com](https://opposition.stayputgames.com).
+`npm run build` writes the front page and the demo to `dist`. `npm start` previews that build at the local address above, without online games. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [opposition.stayputgames.com](https://opposition.stayputgames.com) every night.
 
 Under `npm run dev`, open games are kept in memory, so two browser windows can play each other. The relays only work on the website.
 

@@ -84,7 +84,8 @@ async function record() {
         performance.now = () => now
         Math.random = () => (dice = (dice * 48271) % 2147483647) / 2147483647
         window.requestAnimationFrame = (f) => { next = f; return 1 }
-        window.frame = () => { now += 1000 / 60; const f = next; next = null; f(now) }
+        // Chance starts again at every frame, because loading the page uses it up at its own pace.
+        window.frame = () => { now += 1000 / 60; dice = 1 + Math.round(now); const f = next; next = null; f(now) }
       }`)
       await p.goto(`${server.resolvedUrls!.local[0]}play?dev`)
       await p.addStyleTag({ content: '#ui{display:none!important}' })
