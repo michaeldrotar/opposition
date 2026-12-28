@@ -1,7 +1,5 @@
 import '../moved'
 
-import '@fontsource-variable/outfit'
-import '@fontsource-variable/fraunces'
 import { Bot, LEVELS } from '../core/bots'
 import { FACE, HALF, Match, randoms, shoot, SHOTS, TICK, trace, W, type Ball, type MatchEvent, type ShotKind } from '../core/sim'
 import { GLYPH } from './pictures'
