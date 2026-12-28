@@ -15,6 +15,7 @@
     "@fontsource-variable/fraunces": "^6.0.0",
     "@fontsource-variable/outfit": "^6.0.0",
     "convex": "^1.52.0",
+    "standardwebhooks": "^1.4.2",
     "ws": "^8.23.4",
     "zod": "^4.6.7"
   },

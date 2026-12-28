@@ -5,9 +5,11 @@ import { Sound } from '../audio/sound'
 import { Gfx, type RGB } from '../gfx/gfx'
 import { Bot, LEVELS } from '../core/bots'
 import { report, reportLeaving } from '../core/report'
+import { MEETINGS, PLACEMENT } from '../core/rank'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
+import { account, ACCOUNT_PAGE, followAccount, signIn } from '../net/account'
 import { canMeet, dropCode, findGame, followGames, followInvitation } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
 import { toCode, type Invitation, type OpenGame, type Way } from '../net/room'
@@ -16,9 +18,9 @@ import { Court, YOU } from './court'
 import { Hands, type Means } from './hands'
 import './style.css'
 
-/** `home` leads to the bots and to the list of games `online`. `invite` is where a friend's link leads. `wait` is for somebody to join. `found` counts down to an online match. `lost` is an online game that has come to an end. */
-type Mode = 'home' | 'bots' | 'online' | 'invite' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
-const MENUS: Mode[] = ['home', 'bots', 'online', 'invite', 'wait', 'lost']
+/** `home` leads to the bots and to the list of games `online`. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is for an opponent. `found` counts down to an online match. `lost` is an online game that has come to an end. */
+type Mode = 'home' | 'bots' | 'online' | 'invite' | 'account' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
+const MENUS: Mode[] = ['home', 'bots', 'online', 'invite', 'account', 'wait', 'lost']
 interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[] }
 
 const TITLE = 'Opposition · Play the demo'
@@ -36,6 +38,7 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
   bot: '<svg viewBox="0 0 24 24"><path d="M5 9h14v10H5zM12 9V5M9 13.500v1.500M15 13.500v1.500M2.500 12.500v3M21.500 12.500v3"/><circle cx="12" cy="4" r="1"/></svg>',
   online: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a5.700 5.700 0 0 0 0 8M16 8a5.700 5.700 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg>',
+  rank: '<svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v5M8 20h8"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><path d="M18.4 10.3L21.2 10.5L21.2 13.5L18.4 13.7L17.7 15.3L19.5 17.5L17.5 19.5L15.3 17.7L13.7 18.4L13.5 21.2L10.5 21.2L10.3 18.4L8.7 17.7L6.5 19.5L4.5 17.5L6.3 15.3L5.6 13.7L2.8 13.5L2.8 10.5L5.6 10.3L6.3 8.7L4.5 6.5L6.5 4.5L8.7 6.3L10.3 5.6L10.5 2.8L13.5 2.8L13.7 5.6L15.3 6.3L17.5 4.5L19.5 6.5L17.7 8.7z"/><circle cx="12" cy="12" r="2.800"/></svg>',
   sound: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></svg>',
@@ -82,7 +85,7 @@ function start() {
   let ending = 0
   /** The online game this player is in, if any. */
   let online: Session | null = null
-  /** For somebody to join, which goes on while playing a bot. */
+  /** For an opponent, which goes on while playing a bot. */
   const waiting = () => !!online && typeof online.way === 'string' && !online.duel
   /** When that began. */
   let since = 0
@@ -91,7 +94,7 @@ function start() {
   /** How the last online game was entered. */
   let way: Way = 'host'
   /** Who the last online match was against. They may have left since. */
-  let rival: { name: string; wins: number[] } | null = null
+  let rival: { name: string; wins: number[]; session: Session } | null = null
   let stopClock = () => {}
   /** The kind of match, for the counts. Never who the other player is. */
   const kind = () => (rival ? { against: 'player', way: typeof way === 'string' ? way : 'join' } : { against: 'ai', rival: LEVELS[saved.level].name })
@@ -171,7 +174,7 @@ function start() {
     document.body.classList.toggle('waiting', !!search)
     showTime()
     const sheet = $('sheet')
-    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, online: joining, invite: invited, wait: hosting, found: arrival, lost, pause, over: result }
+    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, online: joining, invite: invited, account: joinUp, wait: way === 'rank' ? seeking : hosting, found: arrival, lost, pause, over: result }
     const html = (inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
@@ -192,7 +195,7 @@ function start() {
   }
 
   let searched = ''
-  const WAITS = () => `Waiting<span> for ${way === 'private' ? 'your friend' : 'a player'}</span>`
+  const WAITS = () => `Waiting<span> for ${way === 'rank' ? 'a ranked match' : way === 'private' ? 'your friend' : 'a player'}</span>`
   /** Keep the time spent waiting right. */
   function showTime() {
     const s = Math.floor((performance.now() - since) / 1000)
@@ -236,9 +239,10 @@ function start() {
       <p>One ball, two paddles, first to 7.</p>
       <div class="ways">
         <button data-do="bots" data-first>${ICON.bot}<b>Play against AI</b><small>Seven rivals, from newcomer to pro</small></button>
-        ${canMeet ? `<button data-do="online">${ICON.online}<b>Play online</b><small>${waiting() ? 'You’re hosting. Go back to waiting' : 'Join somebody or host a game'}</small></button>` : ''}
+        ${canMeet ? `<button data-do="online">${ICON.online}<b>Play online</b><small>${!waiting() ? 'Join somebody or host a game' : way === 'rank' ? 'This stops the search for a ranked match' : 'You’re hosting. Go back to waiting'}</small></button>
+        <button data-do="rank">${ICON.rank}<b>Play ranked</b><small>${waiting() ? (way === 'rank' ? 'You’re in line. Go back to waiting' : 'This stops hosting') : account === 'out' ? 'Climb the leaderboard with an account' : 'Climb the leaderboard'}</small></button>` : ''}
       </div>
-      <p class="more"><a href="/">About the game</a></p>
+      <p class="more">${canMeet ? '<a href="/leaderboard">Leaderboard</a>' : ''}${account === 'in' ? `<a href="${ACCOUNT_PAGE}">Account</a>` : ''}<a href="/">About the game</a></p>
     </section>`
   const rivals = () => `
     <section class="card menu">${back}
@@ -252,12 +256,42 @@ function start() {
   const arrival = () => `
     <section class="found"><h2>Match found</h2>
       <p class="big"><span>${dot(saved.name)}${saved.name}</span> <small>against</small> <span>${dot(rival!.name)}${rival!.name}</span></p>
-      <p>Your match starts in</p><p id="starts" class="block"></p>
+      <p>${online?.link.room?.ranked ? 'Your ranked match' : 'Your match'} starts in</p><p id="starts" class="block"></p>
     </section>`
   const linkTo = (code: string) => `${location.origin}/play?join=${code}`
   const canShare = !!navigator.share && matchMedia('(pointer: coarse)').matches
   /** Whether the link was copied just now. `false` if the browser would not. */
   let copied: boolean | null = null
+  /** Sign-in could not be reached. */
+  let shut = false
+  const PUBLIC = 'Ranked matches are public. Your name, results and replays can be watched and featured.'
+  const joinUp = () => account === 'wait' ? `
+    <section class="card">${back}
+      <h2>Signing you in</h2>
+      <div class="pulse"></div>
+    </section>` : `
+    <section class="card">${back}
+      <h2>Climb the leaderboard</h2>
+      <p>Find a match against somebody at your level, win points and earn your league. You need a Stay Put Games account for that. Everything else works without one.</p>
+      <p class="note">${PUBLIC}</p>
+      <p class="ask" role="status">${shut ? 'Sign-in can’t be reached right now. Try again in a minute.' : ''}</p>
+      <div class="row"><button data-do="signIn" data-first class="main">Sign in or create an account</button><button data-do="online">Play online instead</button></div>
+    </section>`
+  const seeking = () => {
+    const { foe = null, widened = false } = online?.link ?? {}
+    const wait = 'You can play an AI in the meantime.'
+    const text = foe ? 'Connecting. This takes a few seconds.'
+      : widened ? `Nobody at your level is looking right now, so you’ll play whoever turns up. Losing to somebody much better costs very little. ${wait}`
+      : `Looking for somebody at your level. ${wait}`
+    return `
+    <section class="card">${back}
+      <h2>${foe ? 'Found somebody' : 'Looking for an opponent'}</h2>
+      <p class="big">${foe ? dot(foe.name) + foe.name : dot(saved.name) + saved.name}</p>
+      <p role="status">${text}</p>${foe ? '' : `<p class="note">${PUBLIC}</p>`}
+      <div class="so-far"><i class="pulse"></i>${foe ? '' : '<time></time>'}</div>
+      ${foe ? '' : meantime}
+    </section>`
+  }
   const hosting = () => {
     const foe = online?.link.foe
     const code = online?.link.room?.code
@@ -323,6 +357,7 @@ function start() {
   const ENDS: Record<Ending, [string, string]> = {
     gone: ['That game is over', 'The host has left. Pick another game or host your own.'],
     full: ['Somebody was faster', 'That game already has two players.'],
+    account: ['You’re signed out', 'Ranked matches need an account.'],
     busy: ['It’s busy', 'Too many games are open right now. Try again in a minute.'],
     left: ['They left', 'The other player has left the game.'],
     lost: ['Connection lost', 'Nothing has been heard from the other player for a while.'],
@@ -331,27 +366,41 @@ function start() {
     lapsed: ['The match has ended', 'It was paused for too long, so nobody wins.'],
     split: ['Different versions', 'The two of you have different versions of the game. Reload the page on both sides.'],
   }
-  const more = '<button data-do="online" data-first class="main">Play somebody else</button>'
+  /** What a ranked match did to this player's place. */
+  const verdict = () => {
+    const ranked = rival?.session.ranked
+    if (!ranked) return ''
+    const { counts, verdict } = ranked
+    const { rating, league, placing } = verdict?.you ?? {}
+    const text = !counts ? `This match didn’t count. You two had already met ${MEETINGS} times today.`
+      : !verdict ? 'Checking the result…'
+      : placing !== undefined ? `Placement match ${PLACEMENT - placing} of ${PLACEMENT}`
+      : `<b>${verdict.change < 0 ? '−' : '+'}${Math.abs(verdict.change)}</b> Your rating is ${rating}, ${league}.`
+    const how = mode === 'lost' && counts && verdict ? (verdict.won ? 'You win. ' : 'This counts as a defeat. ') : ''
+    return `<p class="verdict" role="status">${how}${text}</p>`
+  }
+  const more = () => (way === 'rank' ? '<button data-do="rank" data-first class="main">Find another match</button>' : '<button data-do="online" data-first class="main">Play somebody else</button>')
   const lost = () => `
     <section class="card">${back}
-      <h2>${why === 'left' && rival ? `${rival.name} left` : ENDS[why][0]}</h2><p>${ENDS[why][1]}</p>
-      <div class="row">${more}</div>
+      <h2>${why === 'left' && rival ? `${rival.name} left` : ENDS[why][0]}</h2><p>${ENDS[why][1]}</p>${verdict()}
+      <div class="row">${more()}</div>
     </section>`
   const STILL = 'Are you still there?'
+  const warning = () => (online?.ranked?.counts ? ' Leaving counts as a defeat.' : '')
   const stay = () => `<div class="row">${online?.duel?.canStay ? '<button data-do="stay" class="main">I need more time</button>' : '<button aria-disabled="true">No more time left</button>'}</div>`
   const pause = () => {
     const duel = online?.duel
     const foe = rival?.name
     if (duel && aside) return `
     <section class="card"><h2>The ball is still in play</h2>
-      <p>You have used your ${PAUSES} pauses for this match.</p>
+      <p>You have used your ${PAUSES} pauses for this match.${warning()}</p>
       <div class="row"><button data-do="resume" data-first class="main">Keep playing</button><button data-do="settings">Settings</button><button data-do="home">Leave</button></div>
     </section>`
     const theirs = duel?.holder === 1
     return `
     <section class="still"><h2 class="block">Paused</h2>
       <div class="then">
-        ${!duel ? '' : `<p${duel.late ? ` class="ask">${STILL}` : `>${theirs ? `${foe} paused the match.` : `You have ${duel.pauses || 'no'} ${duel.pauses === 1 ? 'pause' : 'pauses'} left in this match.`}`}</p><p id="until"></p>`}
+        ${!duel ? '' : `<p${duel.late ? ` class="ask">${STILL}` : `>${theirs ? `${foe} paused the match.` : `You have ${duel.pauses || 'no'} ${duel.pauses === 1 ? 'pause' : 'pauses'} left in this match.`}${warning()}`}</p><p id="until"></p>`}
         <div class="row"><button data-do="resume" ${theirs ? 'id="wait"' : 'data-first class="main"'}>Resume</button><button data-do="settings">Settings</button>${duel ? '<button data-do="home">Leave</button>' : '<button data-do="again">Start over</button><button data-do="bots">Change rival</button><button data-do="home">Main menu</button>'}</div>${still()}
         ${duel?.late ? stay() : ''}
       </div>
@@ -365,7 +414,7 @@ function start() {
     const own = Math.ceil(duel.ownFor * TICK)
     const end = duel.endsIn === null ? null : Math.ceil(duel.endsIn * TICK)
     const say = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text }
-    say(until, end !== null ? `The match ends in ${Math.floor(end / 60)}:${String(end % 60).padStart(2, '0')}.` : duel.holder === 1 ? 'A countdown starts before it goes on.' : own ? `${rival?.name} can resume in ${own} s.` : `${rival?.name} can resume now too.`)
+    say(until, end !== null ? `The match ends in ${Math.floor(end / 60)}:${String(end % 60).padStart(2, '0')}${online?.ranked?.counts ? ', and you both lose' : ''}.` : duel.holder === 1 ? 'A countdown starts before it goes on.' : own ? `${rival?.name} can resume in ${own} s.` : `${rival?.name} can resume now too.`)
     const wait = document.getElementById('wait')
     if (!wait) return
     say(wait, own ? `Resume in ${own} s` : 'Resume')
@@ -380,16 +429,17 @@ function start() {
     const mine = (Object.keys(SHOTS) as ShotKind[]).filter((k) => shots[k]).map((k) => `<li class="${k}">${SHOTS[k].name} <b>${shots[k]}</b></li>`).join('')
     const title = foe ? (won ? `You beat ${foe}` : `${foe} wins`) : won ? (next ? `You beat ${l.name}` : 'You beat the pro') : `${l.name} wins`
     const buttons = rival && !online
-      ? `${more}<button data-do="replay">Watch replay</button><button data-do="home">Main menu</button>`
+      ? `${more()}<button data-do="replay">Watch replay</button><button data-do="home">Main menu</button>`
       : rival && online
-      ? `<button data-do="rematch" data-first class="main" ${online.asked ? 'aria-disabled="true"' : ''}>${online.asked ? 'Waiting for them…' : 'Rematch'}</button><button data-do="replay">Watch replay</button><button data-do="home">Leave</button>`
+      ? online.ranked ? `${more()}<button data-do="replay">Watch replay</button><button data-do="home">Main menu</button>` : `<button data-do="rematch" data-first class="main" ${online.asked ? 'aria-disabled="true"' : ''}>${online.asked ? 'Waiting for them…' : 'Rematch'}</button><button data-do="replay">Watch replay</button><button data-do="home">Leave</button>`
       : `${won && next ? `<button data-do="next" data-first class="main">Face ${next.name}</button><button data-do="again">Rematch</button>` : '<button data-do="again" data-first class="main">Rematch</button>'}<button data-do="replay">Watch replay</button><button data-do="bots">Change rival</button><button data-do="home">Main menu</button>`
     return `
     <section class="card"><h2>${title}</h2>
       <p class="score">${match.score[0]}<span>:</span>${match.score[1]}</p>
       <ul class="shots">${mine}</ul>
       <p>Longest rally: ${match.best} hits</p>
-      ${rival ? `<p>Matches: you ${rival.wins[0]}, them ${rival.wins[1]}</p><p class="ask" role="status">${!online ? (why === 'idle' ? 'You are no longer connected.' : `${foe} has left.`) : online.invited && !online.asked ? `${foe} wants a rematch.` : ''}</p>` : ''}
+      ${verdict()}
+      ${rival && !rival.session.ranked ? `<p>Matches: you ${rival.wins[0]}, them ${rival.wins[1]}</p><p class="ask" role="status">${!online ? (why === 'idle' ? 'You are no longer connected.' : `${foe} has left.`) : online.invited && !online.asked ? `${foe} wants a rematch.` : ''}</p>` : ''}
       <div class="row">${buttons}</div>${still()}
     </section>`
   }
@@ -426,6 +476,7 @@ function start() {
     let found = false
     const session: Session = new Session(saved.name, way, {
       change: () => {
+        if (rival?.session === session && (mode === 'over' || mode === 'lost')) return paint()
         if (online !== session) return
         // Whoever waits may be looking at something else by now.
         if (waiting()) {
@@ -439,7 +490,7 @@ function start() {
       begin: () => {
         const { foe } = session.link
         if (online !== session || !foe || !session.duel) return
-        rival = { name: foe.name, wins: session.wins }
+        rival = { name: foe.name, wins: session.wins, session }
         stayAwake(true)
         before = session.duel.rest ? match : null
         tape = session.duel.tape
@@ -452,6 +503,10 @@ function start() {
         const { duel } = session
         report('online_ended', { reason, met: !!duel, unfinished: !!duel && duel.live.winner === null })
         quit()
+        if (reason === 'account') {
+          shut = true
+          return show('account')
+        }
         if (typeof way === 'string' && !duel) {
           // That one came to nothing. There may be others.
           if (tries < 3) return goOnline(way, tries + 1)
@@ -633,8 +688,23 @@ function start() {
       if (code) void navigator.share({ title: 'Opposition', text: 'Play me at Opposition!', url: linkTo(code) }).catch(() => {})
     },
     lobby: () => { if (mode === 'play') return hold(); if (!inMenu()) attract(); show('wait') },
-    stop: () => { quit(); does.online() },
-    online: () => { if (waiting()) return does.lobby(); quit(); rival = games = null; wrong = ''; if (!inMenu()) attract(); show('online'); look() },
+    stop: () => { quit(); if (way === 'rank') does.home(); else does.online() },
+    online: () => { if (waiting() && way !== 'rank') return does.lobby(); quit(); rival = games = null; wrong = ''; if (!inMenu()) attract(); show('online'); look() },
+    rank: () => {
+      if (waiting() && way === 'rank') return does.lobby()
+      if (account === 'in') goOnline('rank')
+      else quit()
+      rival = null
+      if (!inMenu()) attract()
+      shut = false
+      show(account === 'in' ? 'wait' : 'account')
+    },
+    signIn: () => {
+      // The page may load again on the way, and then goes on from here.
+      history.replaceState(history.state, '', '?ranked')
+      shut = false
+      signIn().catch(() => { shut = true }).then(() => paint())
+    },
     stay: () => { staying = true },
     settings: () => { if (holder === 1) ask = 'pause'; inSettings = true; step(); paint(true) },
     glide: () => set({ stopOnLift: false }),
@@ -715,7 +785,7 @@ function start() {
   function hint() {
     let text = ''
     if (mode === 'play' && resting() && !online?.duel?.stuck) text = ended ? `${rival?.name} resumed. Get ready…` : 'Get ready…'
-    else if (mode === 'play' && online?.duel && match.winner === null && (online.duel.stuck || match.tick < 170)) text = online.duel.stuck ? `Waiting for ${online.link.foe?.name}…` : `You play ${online.link.foe?.name}. First to 7.`
+    else if (mode === 'play' && online?.duel && match.winner === null && (online.duel.stuck || match.tick < 170)) text = online.duel.stuck ? `Waiting for ${online.link.foe?.name}…` : `You play ${online.link.foe?.name}. First to 7.${online.ranked?.counts ? ' This one is ranked.' : ''}`
     else if (mode === 'play' && match.winner === null) {
       const tired = LESSONS[4]
       if (tired.when()) text = tired.say[hands.means]
@@ -877,8 +947,19 @@ function start() {
   reportLeaving(() => ({ screen: mode }))
   attract()
   show('home')
-  const { search } = location
-  const code = canMeet && toCode(search)
+  const { search: asked } = location
+  if (canMeet) {
+    void followAccount(() => {
+      if (mode === 'account' && account === 'in') does.rank()
+      else paint()
+    })
+    // From the leaderboard, or back from signing in.
+    if (new URLSearchParams(asked).has('ranked')) {
+      history.replaceState(history.state, '', location.pathname)
+      does.rank()
+    }
+  }
+  const code = canMeet && toCode(asked)
   if (code) {
     // The address keeps the code while the invitation is open, for whoever opens it in another browser from here.
     history.replaceState(null, '', location.pathname)

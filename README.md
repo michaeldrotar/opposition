@@ -12,7 +12,7 @@ npx convex dev # in a second terminal, to play online
 
 `npm run build` writes the front page and the demo to `dist`. `npm start` previews that build at the local address above. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [opposition.stayputgames.com](https://opposition.stayputgames.com), database included, every night.
 
-The first time, `npx convex dev` offers to run a database on your own computer, without an account. It keeps the address in `.env.local`. Then two browser windows can play each other. The relays only work on the website. Without a database there are only bots.
+The first time, `npx convex dev` offers to run a database on your own computer, without an account. It keeps the address in `.env.local`, and then asks for `CLERK_JWT_ISSUER_DOMAIN`, which [Ranked matches](#ranked-matches) explains. Then two browser windows can play each other. The relays only work on the website. Without a database there are only bots.
 
 The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), are copies of [Parallax](https://github.com/michaeldrotar/parallax)’s.
 
@@ -48,6 +48,25 @@ Everybody gets a random name, such as Blue Hippopotamus.
 
 The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
 
+## Ranked matches
+
+**Play ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the leagues and the limits.
+
+- For the first 30 seconds only somebody with a similar rating will do. After that the game says so and takes anybody else who is looking. Losing to a much better player costs very little: 2 points if they are 400 ahead, instead of 12 against an equal.
+- The database picks the seed once both players are connected.
+- Both browsers keep signing everything that both players have done. At the end, each sends the match with the other's signature on it, and [`convex/ranked.ts`](convex/ranked.ts) plays it again to see who won. So nobody can invent a result, change a move afterwards or hide a defeat.
+- Whoever leaves loses. If the connection breaks and one player has nothing to say about it, that player loses. If both say that the other is gone, both lose. Both also lose if a pause runs out.
+- Each player has their own step: how far one match can move their rating. It starts at 64 in every season, because little is known about them yet, and goes down to 24 over their first 10 matches. So the two players of a match can win and lose different amounts. Between equals each gets or loses half their step.
+- The same two players can only change each other's rating three times a day.
+- A season is a quarter of a year, and the first one runs until the end of March 2027. In a new one the leaderboard starts empty, everybody plays five placement matches again, and their rating starts halfway between the last one and 1000. The database keeps past seasons.
+- This doesn't stop somebody from letting a program play for them, or from losing on purpose. The inputs of every ranked match are kept for 30 days, to look into it.
+
+[`src/net/account.ts`](src/net/account.ts) loads the studio's sign-in, and [`convex/auth.config.ts`](convex/auth.config.ts) lets the database trust it. That needs `CLERK_JWT_ISSUER_DOMAIN`: `https://clerk.stayputgames.com` for the live database, and for a local one `npx convex env set CLERK_JWT_ISSUER_DOMAIN https://usable-bengal-4902.clerk.accounts.dev`. To sign in locally, also run the studio site and start the game with `VITE_ACCOUNT` set to its `/account` address.
+
+When somebody deletes their account, Clerk calls `/clerk-events` at the database's `.convex.site` address, and [`convex/accounts.ts`](convex/accounts.ts) deletes everything kept with it. That needs a [Clerk webhook](https://dashboard.clerk.com/~/webhooks) for `user.deleted`, and its secret as `CLERK_WEBHOOK_SIGNING_SECRET` in the database.
+
+Raise `RULES` in [`src/core/sim.ts`](src/core/sim.ts) whenever the same inputs would play out differently. Only players with the same rules meet.
+
 ## Counting visits and play
 
 [count.js](https://github.com/michaeldrotar/stay-put-games#count-visits-and-play) from stayputgames.com counts visits, play time, frame rate and errors without cookies, on the live site only. [`vercel.json`](vercel.json) passes `/ingest` on to PostHog, which keeps the counts. [`privacy/index.html`](privacy/index.html) tells players what is counted, so update it whenever that changes.
@@ -56,11 +75,11 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private` or `join`) |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private`, `rank` or `join`) |
 | `match_over` | Somebody wins | the same, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_started` |
 | `player_searched` | Looking for somebody online | `way` |
-| `online_ended` | An online game ends, unless this player left it | `reason`, `met` somebody, `unfinished` |
+| `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished` |
 | `game_left` | Leaving, from count.js | adds the `screen` |
 
 ## Rules

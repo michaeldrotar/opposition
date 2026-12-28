@@ -1,0 +1,49 @@
+@import './privacy.css';
+
+#ranking {
+  width: 100%;
+  margin: 24px 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+caption {
+  padding-bottom: 8px;
+  color: var(--dim);
+  text-align: left;
+}
+th,
+td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+thead th {
+  color: var(--dim);
+  font-weight: 400;
+}
+tbody th {
+  font-weight: 500;
+}
+tbody th i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.you {
+  background: rgba(140, 160, 230, 0.14);
+}
+@media (max-width: 560px) {
+  /* Won and lost are the first to go. */
+  th:nth-child(n + 5),
+  td:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+.privacy a.play {
+  color: #1a1206;
+}
+.privacy p:has(> .play) { margin-top: 24px; }

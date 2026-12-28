@@ -1,10 +1,14 @@
 import { ARRIVAL, Duel, type DuelPacket } from './duel'
 import { Link, type End } from './link'
-import type { Way } from './room'
+import type { Verdict, Way } from './room'
+import { Witness } from './witness'
 
 /** `split`: the two have different versions. `idle`: nobody wanted another match for a while. `lapsed`: nobody came back from a pause. */
 export type Ending = End | 'split' | 'idle' | 'lapsed'
 
+/** How long to wait for the other player to be ready, and for their signature on the end. */
+const PATIENCE = 15_000
+const LAST_WORD = 6000
 const whole = (v: unknown): v is number => Number.isInteger(v)
 
 /** How long a finished match stays connected for a rematch. */
@@ -25,6 +29,12 @@ export class Session {
   private sendAt = 0
   /** When this match was over. */
   private overAt = Infinity
+  /** A ranked match is on its way or being played: what the website says about it. */
+  ranked: { counts: boolean; verdict?: Verdict } | null = null
+  private witness: Witness | null = null
+  private told = false
+  private reported = false
+  private since = 0
 
   constructor(name: string, readonly way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }) {
     this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : why), packet: (p) => this.receive(p) }, way)
@@ -41,12 +51,14 @@ export class Session {
     const lapsed = this.duel?.lapsed
     if (lapsed || (this.duel && this.duel.sure.winner !== null)) this.overAt = Math.min(this.overAt, now)
     if (now - this.overAt > (lapsed ? FAREWELL : LINGER)) {
-      this.leave()
+      // Nobody has left a match that ran out of pause.
+      this.link.part(!!lapsed)
       return this.on.end(lapsed ? 'lapsed' : 'idle')
     }
+    if (this.link.open && this.link.room?.ranked) this.rank(now)
     if (!this.link.open || now < this.sendAt) return
     this.sendAt = now + (this.link.path === 'Via server' ? 60 : 30)
-    this.link.send({ type: this.link.hosting ? 'snapshot' : 'inputs', round: this.round, want: this.want, seed: this.seed, ...this.duel?.packet() })
+    this.link.send({ type: this.link.hosting ? 'snapshot' : 'inputs', round: this.round, want: this.want, seed: this.seed, ...this.duel?.packet(), seal: this.witness?.seal })
   }
 
   again() {
@@ -56,9 +68,44 @@ export class Session {
   }
   leave() { this.link.leave() }
 
+  /** The website starts a ranked match once both players are there, and hears from them how it ended. */
+  private rank(now: number) {
+    const { seat, room, hosting } = this.link
+    const { foeKey, match } = room!.ranked!
+    if (!this.told) {
+      this.told = true
+      this.since = now
+      void seat.ready().catch(() => { this.told = false })
+    }
+    if (!match) return now - this.since > PATIENCE ? this.link.end('failed') : undefined
+    if (!this.ranked) {
+      this.ranked = { counts: true }
+      // Also after either player has left, until there is a result.
+      const unfollow = seat.followMatch(match, (news) => {
+        if (!news) return
+        this.ranked = news
+        if (news.verdict) unfollow()
+        if (!this.duel) {
+          this.begin(news.seed)
+          this.witness = new Witness(match, seat.keys!, foeKey, !hosting, this.duel!)
+        }
+        this.on.change()
+      })
+    }
+    const { witness, duel } = this
+    if (!witness || !duel) return
+    void witness.beat()
+    if (duel.sure.winner === null || this.reported) return void (this.since = now)
+    const { finished } = witness
+    if (finished) {
+      this.reported = this.link.settled = true
+      void seat.report(match, finished.film, finished.signature).catch(() => { this.reported = false })
+    } else if (now - this.since > LAST_WORD && !this.ranked.verdict) this.link.end('left')
+  }
+
   /** The host starts a match once both want one, and the guest follows. */
   private agree() {
-    if (this.link.hosting && this.asked && this.invited) this.begin(crypto.getRandomValues(new Uint32Array(1))[0] | 0)
+    if (this.link.hosting && !this.link.room?.ranked && this.asked && this.invited) this.begin(crypto.getRandomValues(new Uint32Array(1))[0] | 0)
   }
   private begin(seed: number) {
     this.round++
@@ -76,11 +123,12 @@ export class Session {
       this.agree()
       this.on.change()
     }
-    if (!this.link.hosting && this.asked && p.round === this.round + 1 && whole(p.seed)) this.begin(p.seed)
+    if (!this.link.hosting && !this.link.room?.ranked && this.asked && p.round === this.round + 1 && whole(p.seed)) this.begin(p.seed)
     if (p.round !== this.round || !this.duel) return
     this.duel.receive(p as unknown as DuelPacket)
+    this.witness?.receive(p.seal)
     if (this.duel.split) {
-      this.leave()
+      this.link.part(true)
       this.on.end('split')
     }
   }

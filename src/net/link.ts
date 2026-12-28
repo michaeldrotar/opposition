@@ -1,11 +1,11 @@
 import { connectRelay } from './relay'
 import { Seat } from './lobby'
 import { isName } from './names'
-import { beatMs, type Room, type RoomResponse, type Way } from './room'
+import { beatMs, pickyMs, type Room, type RoomResponse, type Way } from './room'
 
 export type Path = 'Direct' | 'Relayed' | 'Via server'
-/** `gone`: that game is no longer there. `full`: somebody else joined first. `busy`: too many open games. `left`: the other player left. `lost`: the connection broke. `failed`: none could be made. */
-export type End = 'gone' | 'full' | 'busy' | 'left' | 'lost' | 'failed'
+/** `gone`: that game is no longer there. `full`: somebody else joined first. `busy`: too many open games. `account`: only for those who are signed in. `left`: the other player left. `lost`: the connection broke. `failed`: none could be made. */
+export type End = 'gone' | 'full' | 'busy' | 'account' | 'left' | 'lost' | 'failed'
 export interface Listener {
   /** Somebody came or went, or the connection opened. */
   change: () => void
@@ -52,16 +52,21 @@ export class Link {
   open = false
   path: Path | null = null
   hosting = false
+  /** A ranked match has been played to the end, so that nobody can break it off any more. */
+  settled = false
   /** Milliseconds there and back. */
   ping: number | null = null
-  private seat!: Seat
+  seat!: Seat
   room: Room | null = null
+  /** Nobody at the same level was there, so anybody will do. */
+  widened = false
   /** The latest from the website about this game. */
   private news: RoomResponse | null = null
   private unfollow = () => {}
   private ended = false
   private busy = false
   private lookAt = 0
+  private widenAt = 0
   private beatAt = 0
   private pingAt = 0
   private heard = 0
@@ -110,10 +115,12 @@ export class Link {
   }
 
   /** Give the place up. */
-  leave = () => {
+  leave = () => this.part(false)
+  /** `lost`: not by choice. */
+  part(lost: boolean) {
     if (this.ended) return
     this.say('bye')
-    if (this.room) void this.seat.leave().catch(() => {})
+    if (this.room) void this.seat.leave(this.room.ranked?.match, lost).catch(() => {})
     this.close()
   }
   private say(word: string) {
@@ -128,9 +135,9 @@ export class Link {
     const { rtc, relay } = this
     setTimeout(() => { rtc?.close(); relay?.close() }, 200)
   }
-  private end(why: End) {
+  end(why: End) {
     if (this.ended) return
-    this.leave()
+    this.part(true)
     this.on.end(why)
   }
 
@@ -153,14 +160,29 @@ export class Link {
       return
     }
     if (!room || 'status' in room) return this.end(room?.status ?? 'failed')
+    this.beatAt = performance.now() + beatMs
+    this.widenAt = performance.now() + pickyMs
+    this.widened = false
+    this.settle(room)
+  }
+  private settle(room: Room) {
     this.room = room
     this.hosting = room.self === room.hostId
-    this.beatAt = performance.now() + beatMs
     this.on.change()
-    this.unfollow = seat.follow((news) => {
+    this.unfollow()
+    this.unfollow = this.seat.follow((news) => {
       this.news = news
       this.lookAt = 0
     })
+  }
+
+  private async widen() {
+    this.widenAt = performance.now() + 5000
+    const room = await this.seat.widen().catch(() => null)
+    if (this.ended || !room || 'status' in room) return
+    this.widened = true
+    this.news = room
+    this.settle(room)
   }
 
   /** Act on what the website said last, and on how the connection is doing. */
@@ -168,7 +190,8 @@ export class Link {
     const { news } = this
     if (!news) return
     if ('status' in news) {
-      // The match goes on without the website for as long as the players hear each other.
+      // The match goes on without the website for as long as the players hear each other. A ranked one has been broken off.
+      if (this.room?.ranked?.match && !this.settled) return this.end('left')
       if (this.open) return this.quiet > 2500 ? this.end('left') : undefined
       if (!this.hosting) return this.end('gone')
       // The page was asleep for so long that the game was taken off the list. Put it back.
@@ -178,14 +201,17 @@ export class Link {
       this.on.change()
       return this.enter()
     }
-    this.room = news
     if (news.foe?.id !== this.foe?.id) {
+      if (this.room?.ranked?.match && !this.settled) return this.end('left')
+      this.room = news
       if (this.open) return this.quiet > 2500 ? this.end('left') : undefined
       this.reset()
       this.foe = news.foe && isName(news.foe.name) ? { id: news.foe.id, name: news.foe.name } : null
       this.since = performance.now()
       this.on.change()
     }
+    this.room = news
+    if (news.picky && performance.now() >= this.widenAt) return this.widen()
     if (this.foe) await this.connect(news)
   }
 
