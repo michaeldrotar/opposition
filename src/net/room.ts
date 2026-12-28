@@ -5,10 +5,22 @@ export interface Room {
   id: string
   self: string
   hostId: string
+  /** What the host can give to a friend. */
+  code?: string
   foe?: { id: string; name: string; signal?: Signal }
 }
-/** How to get into a game: join one from the list, host one there, or play whoever is looking for a match. */
-export type Way = { join: string } | 'host' | 'seek'
+/** A game that a code leads to. */
+export interface Invitation { id: string; name: string; open: boolean }
+/** Without vowels, so that a code is never a word, and nothing that looks like something else. */
+export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
+export const CODE_LENGTH = 5
+/** The code in what somebody typed or pasted, which can be a whole link. */
+export function toCode(text: string) {
+  const code = (/[?&]join=([^&#\s]*)/.exec(text)?.[1] ?? text).toUpperCase().replace(/[\s-]/g, '')
+  return code.length === CODE_LENGTH && [...code].every((c) => CODE_LETTERS.includes(c)) ? code : null
+}
+/** How to get into a game: join one, host one that is on the list, or host one that is not. */
+export type Way = { join: string } | 'host' | 'private'
 /** `gone`: the game is over or its host has left. `full`: somebody else was first. `busy`: too many games. */
 export type RoomResponse = Room | { status: 'gone' | 'full' | 'busy' }
 export const signalLimit = 24_000

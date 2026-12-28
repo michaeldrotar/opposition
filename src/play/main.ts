@@ -8,17 +8,17 @@ import { report, reportLeaving } from '../core/report'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
-import { canMeet, followGames } from '../net/lobby'
+import { canMeet, dropCode, findGame, followGames, followInvitation } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
-import type { OpenGame, Way } from '../net/room'
+import { toCode, type Invitation, type OpenGame, type Way } from '../net/room'
 import { Session, type Ending } from '../net/session'
 import { Court, YOU } from './court'
 import { Hands, type Means } from './hands'
 import './style.css'
 
-/** `home` leads to the bots and to the list of games `online`. `wait` is for somebody to join. `found` counts down to an online match. `lost` is an online game that has come to an end. */
-type Mode = 'home' | 'bots' | 'online' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
-const MENUS: Mode[] = ['home', 'bots', 'online', 'wait', 'lost']
+/** `home` leads to the bots and to the list of games `online`. `invite` is where a friend's link leads. `wait` is for somebody to join. `found` counts down to an online match. `lost` is an online game that has come to an end. */
+type Mode = 'home' | 'bots' | 'online' | 'invite' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
+const MENUS: Mode[] = ['home', 'bots', 'online', 'invite', 'wait', 'lost']
 interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[] }
 
 const TITLE = 'Opposition · Play the demo'
@@ -142,7 +142,8 @@ function start() {
     $('sheet').querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true, focusVisible: hands.means === 'keys' } as FocusOptions)
   }
   function show(to: Mode) {
-    if (to !== 'online') unfollow()
+    if (to !== 'online' && to !== 'invite') unfollow()
+    if (mode === 'invite') history.replaceState(history.state, '', location.pathname)
     mode = to
     inSettings = false
     document.body.dataset.mode = to
@@ -170,21 +171,28 @@ function start() {
     document.body.classList.toggle('waiting', !!search)
     showTime()
     const sheet = $('sheet')
-    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, online: joining, wait: hosting, found: arrival, lost, pause, over: result }
+    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, online: joining, invite: invited, wait: hosting, found: arrival, lost, pause, over: result }
     const html = (inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
     const focus = (document.activeElement as HTMLElement | null)?.dataset
     const at = fresh ? null : focus?.do ? `[data-do="${focus.do}"]` : focus?.join ? `[data-join="${focus.join}"]` : null
     const top = sheet.scrollTop
+    const typing = document.activeElement?.id === 'code'
+    const typed = document.querySelector<HTMLInputElement>('#code')
     sheet.innerHTML = html
     if (!fresh) sheet.scrollTop = top
+    const input = document.querySelector<HTMLInputElement>('#code')
+    if (typed && input && !fresh) {
+      input.value = typed.value
+      if (typing) return input.focus({ preventScroll: true })
+    }
     if (html) ((at && sheet.querySelector<HTMLElement>(at)) || (sheet.querySelector<HTMLElement>('[data-first]') ?? sheet)).focus({ preventScroll: mode === 'bots' || !fresh, focusVisible: hands.means === 'keys' } as FocusOptions)
     else (document.activeElement as HTMLElement | null)?.blur()
   }
 
   let searched = ''
-  const WAITS = () => 'Waiting<span> for a player</span>'
+  const WAITS = () => `Waiting<span> for ${way === 'private' ? 'your friend' : 'a player'}</span>`
   /** Keep the time spent waiting right. */
   function showTime() {
     const s = Math.floor((performance.now() - since) / 1000)
@@ -246,14 +254,20 @@ function start() {
       <p class="big"><span>${dot(saved.name)}${saved.name}</span> <small>against</small> <span>${dot(rival!.name)}${rival!.name}</span></p>
       <p>Your match starts in</p><p id="starts" class="block"></p>
     </section>`
+  const linkTo = (code: string) => `${location.origin}/play?join=${code}`
+  const canShare = !!navigator.share && matchMedia('(pointer: coarse)').matches
+  /** Whether the link was copied just now. `false` if the browser would not. */
+  let copied: boolean | null = null
   const hosting = () => {
     const foe = online?.link.foe
+    const code = online?.link.room?.code
     return `
     <section class="card">${back}
-      <h2>${foe ? 'Somebody is here' : 'Waiting for a player'}</h2>
+      <h2>${foe ? 'Somebody is here' : way === 'private' ? 'Waiting for your friend' : 'Waiting for a player'}</h2>
       <p class="big">${foe ? dot(foe.name) + foe.name : dot(saved.name) + saved.name}</p>
-      <p role="status">${foe ? 'Connecting. This takes a few seconds.' : 'That’s you. Anybody online can join, and the match starts by itself. To play a friend, tell them to choose “Play online” and pick your name.'}</p>
-      ${foe ? '' : '<p class="address">opposition.stayputgames.com/play</p>'}
+      <p role="status">${foe ? 'Connecting. This takes a few seconds.' : `${way === 'private' ? 'Only somebody with your link or code can join.' : 'Anybody online can join. Your link or code brings a friend straight here.'} The match starts by itself.`}</p>
+      ${foe || !code ? '' : `<div class="code"><b aria-label="Your code: ${[...code].join(' ')}">${code}</b><button data-do="copy">${copied ? 'Link copied' : 'Copy link'}</button>${canShare ? '<button data-do="share">Send link</button>' : ''}</div>${copied === false ? `<p class="address">${linkTo(code)}</p>` : ''}
+      <p class="note">With the code, they choose “Play online” and type it in.</p>`}
       <div class="so-far"><i class="pulse"></i>${foe ? '' : '<time></time>'}</div>
       ${foe ? '' : meantime}
     </section>`
@@ -263,7 +277,7 @@ function start() {
     if (to) return `
     <section class="card">${back}
       <h2>Joining</h2>
-      <p class="big">${games?.filter((g) => g.id === wanted).map((g) => dot(g.name) + g.name)[0] ?? ''}</p>
+      <p class="big">${dot(wanted)}${wanted}</p>
       <p role="status">Connecting. This takes a few seconds.</p>
       <div class="pulse"></div>
     </section>`
@@ -273,7 +287,37 @@ function start() {
       <h2>Play online</h2>
       <p role="status">${!reached ? 'The list can’t be reached. Trying again…' : !games ? 'Looking for games…' : some ? 'These players are waiting for somebody.' : 'Nobody is waiting right now. Host a game, and play an AI until somebody joins.'}</p>
       <div class="ranks">${(games ?? []).map((g, i) => `<button data-join="${g.id}" ${i ? '' : 'data-first'} style="--c:${colorOf(g.name)};--s:20px"><i></i><b>${g.name}</b><small>Waiting for somebody to play</small></button>`).join('')}</div>
-      <div class="row"><button data-do="host" ${some ? '' : 'data-first class="main"'}>Host a game</button></div>
+      <h3>Host a game</h3>
+      <div class="ways pair">
+        <button data-do="host" ${some ? '' : 'data-first'}><b>Public</b><small>Anybody online can join</small></button>
+        <button data-do="private"><b>Private</b><small>Only with your link or code</small></button>
+      </div>
+      <h3><label for="code">Join with a code</label></h3>
+      <form id="enter"><input id="code" placeholder="Five letters" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button>Join</button></form>
+      <p class="ask" role="status">${wrong}</p>
+    </section>`
+  }
+  /** What was wrong with the code that was typed in. */
+  let wrong = ''
+  async function enter(text: string) {
+    const code = toCode(text)
+    const game = code ? await findGame(code).catch(() => undefined) : null
+    if (mode !== 'online' || online) return
+    if (game?.open) return joinGame(game.id, game.name)
+    wrong = !code ? 'A code has five letters.' : game === undefined ? 'The game can’t be looked up. Try again in a minute.' : game ? 'That game already has two players.' : 'No game has that code right now.'
+    paint()
+    document.querySelector('.ask')?.scrollIntoView({ block: 'nearest' })
+  }
+  /** Where a friend's link leads: `null` if nowhere any more, and `undefined` until that is known. */
+  let invitation: Invitation | null | undefined
+  const invited = () => {
+    const name = invitation?.name
+    return `
+    <section class="card">
+      <h2>${invitation?.open ? 'You’re invited' : invitation ? 'Somebody was faster' : invitation === null ? 'That game is over' : 'Looking for your game'}</h2>
+      ${invitation?.open ? `<p class="big">${dot(name!)}${name}</p><p role="status">wants to play Opposition with you: a paddle duel, first to 7.</p>` : `<p role="status">${invitation ? `${name}’s game already has two players.` : invitation === null ? 'Your friend has left it. Ask them for a new link.' : 'This takes a moment.'}</p>`}
+      <div class="row">${invitation?.open ? '<button data-do="accept" data-first class="main">Join the match</button>' : ''}<button data-do="home" ${invitation?.open ? '' : 'data-first'}>Main menu</button></div>
+      ${invitation?.open ? `<h3>Controls</h3><dl class="keys">${controls(hands.means === 'touch' ? 'touch' : 'desk')}</dl>` : ''}
     </section>`
   }
   const ENDS: Record<Ending, [string, string]> = {
@@ -350,8 +394,13 @@ function start() {
     </section>`
   }
 
-  /** The id of the game that was picked from the list. */
+  /** Who hosts the game that was picked. */
   let wanted = ''
+  function joinGame(id: string, name: string) {
+    wanted = name
+    goOnline({ join: id })
+    show('online')
+  }
   /** Leave the online game, if there is one. */
   function quit() {
     unfollow()
@@ -569,10 +618,22 @@ function start() {
     back: goBack,
     home: () => { if (!waiting()) quit(); rival = null; if (!inMenu()) attract(); show('home') },
     bots: () => { if (!waiting()) quit(); rival = null; if (!inMenu()) attract(); show('bots') },
-    host: () => { goOnline('host'); show('wait') },
+    host: () => { dropCode(); goOnline('host'); show('wait') },
+    private: () => { dropCode(); goOnline('private'); show('wait') },
+    accept: () => { if (invitation) joinGame(invitation.id, invitation.name) },
+    copy: () => {
+      const code = online?.link.room?.code
+      if (!code) return
+      navigator.clipboard.writeText(linkTo(code)).then(() => { copied = true }, () => { copied = false }).then(() => paint())
+      setTimeout(() => { if (copied) { copied = null; paint() } }, 2500)
+    },
+    share: () => {
+      const code = online?.link.room?.code
+      if (code) void navigator.share({ title: 'Opposition', text: 'Play me at Opposition!', url: linkTo(code) }).catch(() => {})
+    },
     lobby: () => { if (mode === 'play') return hold(); if (!inMenu()) attract(); show('wait') },
     stop: () => { quit(); does.online() },
-    online: () => { if (waiting()) return does.lobby(); quit(); rival = games = null; if (!inMenu()) attract(); show('online'); look() },
+    online: () => { if (waiting()) return does.lobby(); quit(); rival = games = null; wrong = ''; if (!inMenu()) attract(); show('online'); look() },
     stay: () => { staying = true },
     settings: () => { if (holder === 1) ask = 'pause'; inSettings = true; step(); paint(true) },
     glide: () => set({ stopOnLift: false }),
@@ -597,8 +658,12 @@ function start() {
     const b = (e.target as Element).closest('button')
     if (!b) return
     if (b.dataset.level) begin(+b.dataset.level)
-    else if (b.dataset.join) { wanted = b.dataset.join; goOnline({ join: wanted }); show('online') }
+    else if (b.dataset.join) joinGame(b.dataset.join, b.querySelector('b')!.textContent!)
     else if (b.dataset.do) does[b.dataset.do]()
+  })
+  $('ui').addEventListener('submit', (e) => {
+    e.preventDefault()
+    void enter($<HTMLInputElement>('code').value)
   })
   $('stop').onclick = () => mode === 'play' && hold()
   $('burst').addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'play') hands.burst() })
@@ -612,7 +677,7 @@ function start() {
   $('mute').onclick = () => { set({ sound: !saved.sound }); $('mute').blur() }
 
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown'].includes(e.code))) return
     if (e.code === 'KeyM') return $('mute').click()
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (e.repeat) return
@@ -628,7 +693,7 @@ function start() {
     // In menus the arrows go from button to button.
     const step = ['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(e.code) ? 1 : ['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code) ? -1 : 0
     if (!step) return
-    const all = [...document.querySelectorAll<HTMLElement>(mode === 'replay' ? '#film button' : '#sheet button, #sheet a')]
+    const all = [...document.querySelectorAll<HTMLElement>(mode === 'replay' ? '#film button' : '#sheet :is(button, a, input)')]
     const i = all.indexOf(document.activeElement as HTMLElement)
     all[(i < 0 ? (step > 0 ? 0 : -1) + all.length : i + step + all.length) % all.length]?.focus()
     e.preventDefault()
@@ -811,6 +876,18 @@ function start() {
   reportLeaving(() => ({ screen: mode }))
   attract()
   show('home')
+  const { search } = location
+  const code = canMeet && toCode(search)
+  if (code) {
+    // The address keeps the code while the invitation is open, for whoever opens it in another browser from here.
+    history.replaceState(null, '', location.pathname)
+    history.pushState({ inside: true }, '', `?join=${code}`)
+    show('invite')
+    unfollow = followInvitation(code, (game) => {
+      invitation = game
+      if (!online) paint()
+    })
+  }
   requestAnimationFrame(frame)
 }
 start()

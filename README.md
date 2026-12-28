@@ -44,7 +44,7 @@ Five minutes after a match without a rematch, the connection closes.
 
 Everybody gets a random name, such as Blue Hippopotamus.
 
-**Play online** lists everybody who is waiting for a match. Pick one, or choose **Host a game** to wait on the list yourself. Whoever waits can play a bot in the meantime, with a badge that shows they are still in line and leads back. When somebody joins, both players see who it is and count down five seconds to the match. To play a friend, one hosts and tells the other their name. Anyone can join a game on the list, and leaving frees the place.
+**Play online** lists everybody who is waiting for a match. Pick one, or host a game: **Public** puts it on the list, and **Private** leaves it off. Either has a five-letter code to type in and a link to send, which opens straight on the invitation. Whoever waits can play a bot in the meantime, with a badge that shows they are still in line and leads back. When somebody joins, both players see who it is and count down five seconds to the match. Leaving frees the place.
 
 The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
 
@@ -56,7 +56,7 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` or `join`) |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private` or `join`) |
 | `match_over` | Somebody wins | the same, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_started` |
 | `player_searched` | Looking for somebody online | `way` |

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { leaseMs, type Room } from '../src/net/room'
+import { leaseMs, toCode, type Room } from '../src/net/room'
 import { database } from './convex'
 
 const { games } = api
@@ -37,6 +37,29 @@ it('lists a game until somebody joins, and again once they leave', async () => {
   expect(await list()).toEqual([])
   await db.mutation(games.leave, { token: guest })
   expect(await list()).toEqual(listed)
+})
+
+it('leads a friend to a game that is not on the list', async () => {
+  const { id, code } = (await db.mutation(games.host, { token: third, name: 'Teal Falcon', unlisted: true })) as Room
+  expect(await list()).toHaveLength(1)
+  const invitation = () => db.query(games.invitation, { code: code! })
+  expect(await invitation()).toEqual({ id, name: 'Teal Falcon', open: true })
+  expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).not.toHaveProperty('code')
+  expect(await invitation()).toMatchObject({ open: false })
+  await db.mutation(games.leave, { token: third })
+  expect(await invitation()).toBeNull()
+})
+
+it('keeps the code of a game that is put up again, unless somebody else has it', async () => {
+  const again = async (code: string, token: string) => ((await db.mutation(games.host, { token, name: 'Teal Falcon', code })) as Room).code
+  const { code } = (await see(host)) as Room
+  expect(await again(code!, third)).not.toBe(code)
+  await db.mutation(games.leave, { token: host })
+  expect(await again(code!, host)).toBe(code)
+})
+
+it('reads a code from what somebody types or pastes', () => {
+  expect(['KMRTV', ' kmr-tv ', 'https://opposition.stayputgames.com/play?join=KMRTV', 'KMRT', 'HELLO'].map(toCode)).toEqual(['KMRTV', 'KMRTV', 'KMRTV', null, null])
 })
 
 it('takes a game off the list when its host leaves', async () => {
