@@ -10,8 +10,8 @@ export const member = v.object({
 })
 
 export default defineSchema({
-  /** A game is `open` until somebody joins, and again if they leave. */
-  games: defineTable({ host: member, guest: v.optional(member), open: v.boolean() }).index('by_open', ['open']),
+  /** A game is `open` until somebody joins, and again if they leave. One with `anyone` is not on the list: its host plays whoever looks for a match next. */
+  games: defineTable({ host: member, guest: v.optional(member), open: v.boolean(), anyone: v.optional(v.literal(true)) }).index('by_open', ['open', 'anyone']),
   /** When each player was last heard. Kept apart from the game, so that a sign of life does not send the game to everybody watching it. */
   seats: defineTable({ game: v.id('games'), token: v.string(), seen: v.number() }).index('by_token', ['token']).index('by_game', ['game']),
 })

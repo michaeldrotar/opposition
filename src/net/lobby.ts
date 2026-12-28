@@ -1,7 +1,7 @@
 import { ConvexClient, ConvexHttpClient } from 'convex/browser'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import type { OpenGame, RoomResponse } from './room'
+import type { OpenGame, RoomResponse, Way } from './room'
 
 const { VITE_CONVEX_URL: url } = import.meta.env as { VITE_CONVEX_URL?: string }
 /** Without a database there is nowhere to find each other, and the game is against bots alone. */
@@ -45,10 +45,9 @@ export class Seat {
   private id = ''
   constructor(private name: string) {}
 
-  /** Join a game, or host one. */
-  async take(joining: string | null): Promise<RoomResponse> {
+  async take(way: Way): Promise<RoomResponse> {
     const { token, name } = this
-    const room = await (joining === null ? client().mutation(games.host, { token, name }) : client().mutation(games.join, { id: idOf(joining), token, name }))
+    const room = await (typeof way === 'object' ? client().mutation(games.join, { id: idOf(way.join), token, name }) : client().mutation(games[way], { token, name }))
     if ('id' in room) this.id = room.id
     return room
   }

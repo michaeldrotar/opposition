@@ -7,6 +7,8 @@ export interface Room {
   hostId: string
   foe?: { id: string; name: string; signal?: Signal }
 }
+/** How to get into a game: join one from the list, host one there, or play whoever is looking for a match. */
+export type Way = { join: string } | 'host' | 'seek'
 /** `gone`: the game is over or its host has left. `full`: somebody else was first. `busy`: too many games. */
 export type RoomResponse = Room | { status: 'gone' | 'full' | 'busy' }
 export const signalLimit = 24_000

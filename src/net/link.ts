@@ -1,7 +1,7 @@
 import { connectRelay } from './relay'
 import { Seat } from './lobby'
 import { isName } from './names'
-import { beatMs, type Room, type RoomResponse } from './room'
+import { beatMs, type Room, type RoomResponse, type Way } from './room'
 
 export type Path = 'Direct' | 'Relayed' | 'Via server'
 /** `gone`: that game is no longer there. `full`: somebody else joined first. `busy`: too many open games. `left`: the other player left. `lost`: the connection broke. `failed`: none could be made. */
@@ -42,7 +42,7 @@ const gathered = (rtc: RTCPeerConnection) =>
   })
 
 /**
- * A place in an online game: hosts one or joins one, connects to the other player's
+ * A place in an online game: hosts one, joins one or looks for one, connects to the other player's
  * browser, and falls back to the website's relay if that does not work. Call `beat`
  * often, also while the page is hidden.
  */
@@ -51,6 +51,7 @@ export class Link {
   /** Packets are getting through. */
   open = false
   path: Path | null = null
+  hosting = false
   /** Milliseconds there and back. */
   ping: number | null = null
   private seat!: Seat
@@ -71,12 +72,11 @@ export class Link {
   private relayTold = false
   private ice = iceServers()
 
-  constructor(private name: string, private on: Listener, private joining: string | null = null) {
+  constructor(private name: string, private on: Listener, private way: Way) {
     addEventListener('pagehide', this.leave)
     void this.enter()
   }
 
-  get hosting() { return this.joining === null }
   /** Milliseconds since the other side was last heard. */
   get quiet() { return this.open ? performance.now() - this.heard : 0 }
 
@@ -146,7 +146,7 @@ export class Link {
   /** Take a place in the game, and hear from the website whenever something changes there. */
   private async enter() {
     const seat = (this.seat = new Seat(this.name))
-    const room = await seat.take(this.joining).catch(() => null)
+    const room = await seat.take(this.way).catch(() => null)
     if (this.ended) {
       // It was given up while the request was on its way.
       if (room && 'id' in room) void seat.leave().catch(() => {})
@@ -154,6 +154,7 @@ export class Link {
     }
     if (!room || 'status' in room) return this.end(room?.status ?? 'failed')
     this.room = room
+    this.hosting = room.self === room.hostId
     this.beatAt = performance.now() + beatMs
     this.unfollow = seat.follow((news) => {
       this.news = news
