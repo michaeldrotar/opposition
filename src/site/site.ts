@@ -136,17 +136,40 @@ class Stage {
   }
 }
 
-// Two bots play a match, by the rules of the game.
-const PAIR = [4, 3]
+const reel = $<HTMLVideoElement>('reel')
+const reelLabel = () => ($('play').textContent = reel.paused ? 'Play video' : 'Pause video')
+reel.onplay = reel.onpause = reelLabel
+$('play').onclick = () => { if (reel.paused) void reel.play().catch(reelLabel); else reel.pause() }
+if (still) {
+  reel.autoplay = false
+  reel.pause()
+}
+reelLabel()
+
+// Two bots play a whole match, by the rules of the game. It starts with two pros.
+const pair = [6, 6]
 const show = new Stage($<HTMLCanvasElement>('match'))
-let game = new Match(4242)
-let bots = PAIR.map((l, i) => new Bot(LEVELS[l], i as 0 | 1, 7 + i))
+let game: Match
+let bots: Bot[]
 const trails = new Map<Ball, Point[]>()
 let says: { text: string; x: number; y: number; c: string; t: number }[] = []
 const flash = [0, 0]
 let on = !still
 let over = 0
-PAIR.forEach((l, i) => { $(`n${i}`).textContent = LEVELS[l].name; $(`l${i}`).textContent = LEVELS[l].label })
+function begin() {
+  game = new Match(Math.floor(Math.random() * 1e9))
+  bots = pair.map((l, i) => new Bot(LEVELS[l], i as 0 | 1, game.seed + i))
+  over = 0
+  says = []
+  trails.clear()
+  pair.forEach((l, i) => {
+    $(`n${i}`).textContent = LEVELS[l].name
+    $(`l${i}`).textContent = LEVELS[l].label
+    $(`s${i}`).style.background = LEVELS[l].color
+  })
+  // Without motion, show a moment of play instead of the wait for the serve.
+  if (!on) for (let i = 0; i < 60 * 6; i++) step()
+}
 
 function note(e: MatchEvent) {
   if (e.type === 'hit') {
@@ -163,8 +186,7 @@ function step() {
   flash[1] *= 0.92
   if (over > 0) {
     if ((over -= TICK) > 0) return
-    game = new Match(Math.floor(Math.random() * 1e9))
-    bots = PAIR.map((l, i) => new Bot(LEVELS[l], i as 0 | 1, game.seed + i))
+    begin()
   }
   game.step(bots[0].think(game), bots[1].think(game))
   game.events.splice(0).forEach(note)
@@ -192,7 +214,7 @@ function drawMatch() {
     g.restore()
     g.globalAlpha = 1
   }
-  game.p.forEach((p, i) => show.paddle(i ? 0.985 : -0.985, p.y, i ? '#ffe2b4' : '#b9d2ff', p.dash > 0, flash[i]))
+  game.p.forEach((p, i) => show.paddle(i ? 0.985 : -0.985, p.y, LEVELS[pair[i]].color, p.dash > 0, flash[i]))
   for (const b of game.balls) {
     if (game.wait <= 0 && b.dir < 0) {
       const path: Point[] = []
@@ -204,18 +226,39 @@ function drawMatch() {
     show.ball(b.x, b.y, COLOR[b.kind])
   }
   for (const s of says) show.say(s.text, clamp(s.x, -0.82, 0.82), clamp(s.y - 0.06 - s.t * 0.05, -0.52, 0.55), s.c, 1 - ease(0.8, 1.3, s.t))
-  if (game.winner !== null) show.say(`${LEVELS[PAIR[game.winner]].name} wins`, 0, 0, '#ffffff')
+  if (game.winner !== null) show.say(pair[0] === pair[1] ? `${game.winner ? 'Right' : 'Left'} wins` : `${LEVELS[pair[game.winner]].name} wins`, 0, 0, '#ffffff')
   $('score').textContent = game.score.join(' : ')
+  const secs = Math.floor(game.tick * TICK)
+  $('clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
   game.p.forEach((p, i) => {
     $(`s${i}`).style.width = `${p.stamina * 100}%`
     $(`s${i}`).style.opacity = p.tired ? '.4' : '1'
     $(`c${i}`).style.width = `${p.charge * 100}%`
   })
 }
-const label = () => ($('play').textContent = on ? 'Pause' : 'Play')
-$('play').onclick = () => { on = !on; label() }
+const label = () => ($('go').textContent = on ? 'Pause match' : 'Play match')
+$('go').onclick = () => { on = !on; label() }
 label()
-for (let i = 0; i < 60 * 6; i++) step()
+/** The levels to choose from, the best at the top. */
+for (const side of [0, 1]) {
+  const list = $(`side${side}`)
+  list.innerHTML = LEVELS.map((l, i) => `<button data-l="${i}" style="--c:${l.color}"><i></i><b>${l.label}</b></button>`).reverse().join('')
+  const mark = () => { for (const b of list.children) b.setAttribute('aria-pressed', String(Number((b as HTMLElement).dataset.l) === pair[side])) }
+  list.onclick = (e) => {
+    const b = (e.target as Element).closest('button')
+    if (!b) return
+    pair[side] = Number(b.dataset.l)
+    mark()
+    on = !still || on
+    label()
+    begin()
+    drawMatch()
+    // On a phone, the match can be off the screen by now.
+    document.querySelector('.hud')!.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+  }
+  mark()
+}
+begin()
 
 // The shot board: pick a shot and see it fly, beside the line that it seems to follow.
 const board = new Stage($<HTMLCanvasElement>('lab'))
@@ -289,7 +332,7 @@ function drawBoard(whole: boolean) {
   if (t >= LEAD + lands.t + 1.6) time = 0
 }
 
-const seen: Record<string, boolean> = { match: true, lab: true }
+const seen: Record<string, boolean> = { match: false, lab: false }
 const watch = new IntersectionObserver((list) => list.forEach((e) => (seen[e.target.id] = e.isIntersecting)))
 const sizes = new ResizeObserver(() => { show.size(); board.size(); drawMatch(); drawBoard(still) })
 for (const id of ['match', 'lab']) { watch.observe($(id)); sizes.observe($(id)) }

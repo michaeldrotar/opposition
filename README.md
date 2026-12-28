@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows how the shots work and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online.
+A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online.
 
 ## Run
 
@@ -16,7 +16,7 @@ The first time, `npx convex dev` offers to run a database on your own computer, 
 
 The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), are copies of [Parallax](https://github.com/michaeldrotar/parallax)’s.
 
-To record the demo video again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. [`scripts/media.ts`](scripts/media.ts) picks the shots.
+To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. The front page plays `pros.mp4`. [`scripts/media.ts`](scripts/media.ts) picks the shots.
 
 Records and settings are kept in the browser. Those from the game’s old address, michaeldrotar.com/opposition, arrive through [`src/moved.ts`](src/moved.ts).
 
