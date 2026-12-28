@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/api/ice",
-      "destination": "https://www.michaeldrotar.com/api/friend-play/ice"
+      "destination": "https://www.stayputgames.com/api/ice"
     },
     {
       "source": "/ingest/(.*)",
