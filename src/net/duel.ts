@@ -26,13 +26,92 @@ const MOST = 180
 const SAME = 20
 
 const whole = (v: unknown): v is number => Number.isInteger(v)
-const pack = (i: Input) => (i.to + 1000) * 2 + Number(i.burst)
-const unpack = (n: number): Input => ({ to: (n >> 1) - 1000, burst: !!(n & 1) })
+const VERSION = 1
+/** What a player wants besides moving. They send `pause` for as long as they pause the match, `resume` until the other's pause has ended, and `stay` once for each minute more. */
+export type Ask = 'pause' | 'resume' | 'stay' | null
+const ASKS: Ask[] = [null, 'pause', 'resume', 'stay']
+const keeps = (ask: Ask) => ask === 'pause' || ask === 'stay'
+/** An input is less than this. What the player asks is added on top, as many times this. */
+const ASK = 4002
+const pack = (i: Input, ask: Ask) => (i.to + 1000) * 2 + Number(i.burst) + ASKS.indexOf(ask) * ASK
+const unpack = (n: number): Input => ({ to: ((n % ASK) >> 1) - 1000, burst: !!(n & 1) })
+const asked = (n: number) => ASKS[Math.floor(n / ASK)]
 
-/** Whatever it says about one player, the other says about the other. */
+/** Pauses that each player has in a match. */
+export const PAUSES = 3
+const MINUTE = 60 * 60
+/** Ticks that a pause belongs to whoever took it. After that, the other player can end it as well. */
+const OWN = 20 * 60
+/** Ticks that both players together can add to the first minute of each pause in a match. */
+const EXTRA = 5 * MINUTE
+/** Ticks from the end of a pause until the match goes on. It has to be more than FAR, so that both players see the countdown. */
+const COUNTDOWN = 180
+
+/** How far the inputs have been played, and the pause. A match at rest takes inputs without playing them. */
+class Course {
+  tick = 0
+  /** Who has paused the match. */
+  holder: 0 | 1 | null = null
+  held = 0
+  /** Ticks until the match goes on. It stays at its highest during a pause. */
+  rest = 0
+  left = [PAUSES, PAUSES]
+  /** Ticks left of the match's extra time, and until a pause that has begun to use it ends the match. */
+  extra = EXTRA
+  until = 0
+  /** Nobody came back from a pause in time. The match is over without a winner. */
+  lapsed = false
+  private last: [Ask, Ask] = [null, null]
+  /** Whose pause the other ended. Until word of it reaches them they still send `pause`, which is not a new one. */
+  private cut: 0 | 1 | null = null
+
+  copy() {
+    const c = Object.assign(new Course(), this)
+    c.left = [...this.left]
+    return c
+  }
+  /** The pause has lasted so long that the players are asked whether they are still there. */
+  get late() { return this.holder !== null && this.held >= MINUTE }
+
+  /** Take one input of each. `first` has the pause if both want it at once. True if the match rests. */
+  take(asks: [Ask, Ask], first: 0 | 1) {
+    this.tick++
+    if (this.lapsed) return true
+    const { holder, last } = this
+    this.last = asks
+    if (holder !== null) {
+      this.held++
+      if (this.held === MINUTE) this.until = Math.min(MINUTE, this.extra)
+      else if (this.late) {
+        this.until--
+        this.extra--
+      }
+      for (const who of [0, 1]) if (this.late && asks[who] === 'stay' && last[who] !== 'stay') this.until = Math.min(this.until + MINUTE, this.extra)
+      if (!keeps(asks[holder])) this.holder = null
+      else if (this.held >= OWN && asks[1 - holder] === 'resume') {
+        this.cut = holder
+        this.holder = null
+      } else if (this.late && this.until <= 0) return (this.lapsed = true)
+    }
+    if (this.cut !== null && !keeps(asks[this.cut])) this.cut = null
+    if (this.holder === null) {
+      const next = (first ? [1, 0] as const : [0, 1] as const).find((who) => asks[who] === 'pause' && who !== this.cut && this.left[who])
+      if (next === undefined) this.rest = Math.max(0, this.rest - 1)
+      else {
+        this.holder = next
+        this.held = 0
+        this.rest = COUNTDOWN
+        this.left[next]--
+      }
+    }
+    return this.rest > 0
+  }
+}
+
+/** Whatever it says about one player, the other says about the other. It starts from the version of the packets, so that two versions do not match. */
 const digest = (m: Match, flip: boolean) => {
   const [a, b] = flip ? [1, 0] : [0, 1]
-  let n = m.score[a] * 31 + m.score[b] * 37 + m.rally * 41 + m.balls.length * 43
+  let n = VERSION + m.score[a] * 31 + m.score[b] * 37 + m.rally * 41 + m.balls.length * 43
   for (const v of [m.p[a].y, m.p[b].y * 3, m.p[a].stamina * 5, ...m.balls.map((o) => o.y * 7)]) n = (n * 33 + Math.round((v + 9) * 1e6)) % 1e9
   return n
 }
@@ -47,6 +126,8 @@ export class Duel {
   split = false
   private mine: number[] = []
   private theirs: number[] = []
+  private sureAt = new Course()
+  private liveAt = new Course()
   private acked = 0
   /** Ticks that the other side has to wait for this one, evened out. */
   private ahead = 0
@@ -67,10 +148,32 @@ export class Duel {
   /** How fast to play: whoever is ahead slows down a little until both are at the same tick. */
   get pace() { return 1 - Math.max(0, Math.min(0.2, (this.ahead - 0.7) * 0.04)) }
 
+  /** Ticks until the match goes on, or 0 while it is being played. It stays at its highest during a pause. */
+  get rest() { return this.liveAt.rest }
+  /** Who has paused the match: this player is 0 and the other 1. */
+  get holder() { return this.liveAt.holder }
+  /** Pauses that this player has left. */
+  get pauses() { return this.liveAt.left[0] }
+  /** This player can pause now. */
+  get canPause() { return this.holder === null && this.pauses > 0 }
+  /** Ticks until whoever did not pause can end the pause. */
+  get ownFor() { return Math.max(0, OWN - this.liveAt.held) }
+  /** The pause has lasted so long that the players are asked whether they are still there. */
+  get late() { return this.liveAt.late }
+  /** Ticks until the pause ends the match, once that is certain unless somebody acts. */
+  get endsIn() {
+    const { late, until, extra, held } = this.liveAt
+    return late ? until : extra <= MINUTE ? MINUTE - held + extra : null
+  }
+  /** There is more time to ask for. */
+  get canStay() { return this.liveAt.until < this.liveAt.extra }
+  /** Nobody came back from a pause in time. The match is over without a winner. */
+  get lapsed() { return this.sureAt.lapsed }
+
   /** Play one tick with this player's input. */
-  step(input: Input) {
-    if (this.sure.winner !== null || this.stuck) return
-    this.mine.push(pack(input))
+  step(input: Input, ask: Ask = null) {
+    if (this.sure.winner !== null || this.lapsed || this.stuck) return
+    this.mine.push(pack(input, ask))
     this.settle()
     this.forward()
     this.fade()
@@ -83,7 +186,7 @@ export class Duel {
 
   receive(p: DuelPacket) {
     const { from, inputs, have, lead, check } = p
-    if (!whole(from) || !whole(have) || !whole(lead) || !Array.isArray(inputs) || inputs.length > MOST || !inputs.every((n) => whole(n) && n >= 0 && n < 4002)) return
+    if (!whole(from) || !whole(have) || !whole(lead) || !Array.isArray(inputs) || inputs.length > MOST || !inputs.every((n) => whole(n) && n >= 0 && n < ASKS.length * ASK)) return
     if (have <= this.mine.length) this.acked = Math.max(this.acked, have)
     if (Array.isArray(check)) {
       const own = this.checks.get(check[0])
@@ -95,7 +198,7 @@ export class Duel {
     this.ahead += ((this.mine.length - this.theirs.length - lead) / 2 - this.ahead) * 0.15
     const before = this.live
     this.settle()
-    this.live = this.sure.copy()
+    this.rewind()
     this.forward()
     this.soften(before)
   }
@@ -122,8 +225,10 @@ export class Duel {
 
   /** Play what is known for certain. */
   private settle() {
-    while (this.sure.winner === null && this.sure.tick < Math.min(this.mine.length, this.theirs.length)) {
-      const i = this.sure.tick
+    const at = this.sureAt
+    while (this.sure.winner === null && at.tick < Math.min(this.mine.length, this.theirs.length)) {
+      const i = at.tick
+      if (at.take([asked(this.mine[i]), asked(this.theirs[i])], this.flip ? 1 : 0)) continue
       this.tape.record(this.sure, unpack(this.mine[i]), unpack(this.theirs[i]))
       this.tell(this.sure, true)
       if (this.sure.tick % 30 === 0) {
@@ -134,14 +239,22 @@ export class Duel {
     }
   }
 
-  /** Guess from there to now: the other player goes on to where they were going. */
+  private rewind() {
+    this.live = this.sure.copy()
+    this.liveAt = this.sureAt.copy()
+  }
+
+  /** Guess from there to now: the other player goes on to where they were going, and asks for the same. */
   private forward() {
-    if (this.live.tick < this.sure.tick || this.sure.winner !== null) this.live = this.sure.copy()
+    if (this.liveAt.tick < this.sureAt.tick || this.sure.winner !== null) this.rewind()
     if (this.sure.winner !== null) return
-    const guess = { to: this.theirs.length ? unpack(this.theirs[this.theirs.length - 1]).to : 0, burst: false }
-    while (this.live.tick < this.mine.length) {
-      const i = this.live.tick
-      this.live.step(unpack(this.mine[i]), i < this.theirs.length ? unpack(this.theirs[i]) : guess)
+    const at = this.liveAt
+    const guess = this.theirs.length ? this.theirs[this.theirs.length - 1] & ~1 : pack({ to: 0, burst: false }, null)
+    while (at.tick < this.mine.length) {
+      const i = at.tick
+      const foe = i < this.theirs.length ? this.theirs[i] : guess
+      if (at.take([asked(this.mine[i]), asked(foe)], this.flip ? 1 : 0)) continue
+      this.live.step(unpack(this.mine[i]), unpack(foe))
       this.tell(this.live, false)
     }
   }
@@ -161,7 +274,7 @@ export class Duel {
   }
 
   private soften(before: Match) {
-    if (before.tick !== this.live.tick) return
+    if (this.sure.winner !== null) return
     const cap = (v: number) => (Math.abs(v) > 0.4 ? 0 : v)
     this.off.foe = cap(this.off.foe + before.p[1].y - this.live.p[1].y)
     const next = new Map<number, [number, number]>()
