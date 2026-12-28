@@ -1,0 +1,600 @@
+import '../moved'
+import '@fontsource-variable/outfit'
+import '@fontsource-variable/fraunces'
+import { Sound } from '../audio/sound'
+import { Gfx, type RGB } from '../gfx/gfx'
+import { Bot, LEVELS } from '../core/bots'
+import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
+import { clock } from '../net/clock'
+import { openGames, type End } from '../net/link'
+import { colorOf, isName, randomName } from '../net/names'
+import type { OpenGame } from '../net/room'
+import { Session } from '../net/session'
+import { Court, YOU } from './court'
+import { Hands, type Means } from './hands'
+import './style.css'
+
+/** `home` leads to the bots, to hosting and to joining. `lost` is an online game that has come to an end. */
+type Mode = 'home' | 'bots' | 'host' | 'join' | 'lost' | 'play' | 'pause' | 'over' | 'replay'
+const MENUS: Mode[] = ['home', 'bots', 'host', 'join', 'lost']
+interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[] }
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, taught: [] })
+const saved: Saved = (() => {
+  try { return { ...blank(), ...JSON.parse(localStorage.getItem('opposition') ?? '{}') } } catch { return blank() }
+})()
+if (!isName(saved.name)) saved.name = randomName()
+const save = () => { try { localStorage.setItem('opposition', JSON.stringify(saved)) } catch { /* A private window forgets. */ } }
+/** The renderer works in linear light. */
+const light = (hex: string): RGB => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as unknown as RGB
+
+const ICON = {
+  back: '<svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
+  bot: '<svg viewBox="0 0 24 24"><path d="M5 9h14v10H5zM12 9V5M9 13.500v1.500M15 13.500v1.500M2.500 12.500v3M21.500 12.500v3"/><circle cx="12" cy="4" r="1"/></svg>',
+  host: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a5.700 5.700 0 0 0 0 8M16 8a5.700 5.700 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg>',
+  join: '<svg viewBox="0 0 24 24"><path d="M13 4h6v16h-6M4 12h10M10.500 8l4 4-4 4"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
+  sound: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></svg>',
+  mute: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500V5.500L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></svg>',
+}
+
+$('ui').innerHTML = `
+  <header id="bar"><div id="who"></div><div class="tools"><button id="mute" class="icon"></button><button id="stop" class="icon" aria-label="Pause" title="Pause (Esc)">${ICON.pause}</button></div></header>
+  <p id="hint" role="status"></p>
+  <button id="burst" aria-label="Burst"><i></i><span>Burst</span></button>
+  <div id="film"><span>Replay</span><button data-do="speed" id="speed">1×</button><button data-do="skip">Next point</button><button data-do="leave">Done</button></div>
+  <main id="sheet" tabindex="-1"></main>`
+
+function start() {
+  let gfx: Gfx
+  try {
+    gfx = new Gfx($<HTMLCanvasElement>('view'), $<HTMLCanvasElement>('over'))
+  } catch {
+    $('sheet').innerHTML = '<section class="card"><h2>Opposition couldn’t start</h2><p>Check that WebGL 2 is enabled or try another browser.</p></section>'
+    document.body.dataset.mode = 'home'
+    return
+  }
+  const sound = new Sound()
+  const court = new Court(sound)
+  let mode: Mode = 'home'
+  let match = new Match(1)
+  let tape = new Tape(1)
+  let bots: Bot[] = []
+  /** How far a replay has got. */
+  let at = 0
+  let speed = 1
+  let acc = 0
+  let shots: Partial<Record<ShotKind, number>> = {}
+  let bursts = 0
+  /** Set at the end of a match, to let the last point be seen. */
+  let ending = 0
+  /** The online game this player is in, if any. */
+  let online: Session | null = null
+  /** Who the last online match was against. They may have left since. */
+  let rival: { name: string; wins: number[] } | null = null
+  let stopClock = () => {}
+  let why: End | 'split' = 'left'
+  /** Who is hosting, as far as is known. */
+  let games: OpenGame[] | null = null
+  let reached = true
+
+  const hands = new Hands($('view'), (x, y) => court.across(gfx, x, y), () => mode === 'play')
+  hands.onChange = () => { shape(); hint() }
+
+  const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] | 0
+  const hue = (level: number) => light(LEVELS[level].color)
+
+  /** Two bots play behind the menu. */
+  function attract() {
+    match = new Match(seed())
+    bots = [new Bot(LEVELS[5], 0, seed()), new Bot(LEVELS[4], 1, seed())]
+    court.you = YOU
+    court.foe = hue(1)
+    court.clear()
+  }
+
+  const inMenu = () => MENUS.includes(mode)
+  /** The settings are open, on top of the start screen or the pause screen. */
+  let inSettings = false
+  /** The browser's own way back goes back one screen as well, instead of out of the game. */
+  const step = () => { if (!history.state?.inside) history.pushState({ inside: true }, '') }
+  function show(to: Mode) {
+    mode = to
+    inSettings = false
+    document.body.dataset.mode = to
+    acc = 0
+    court.marker = !inMenu()
+    if (to !== 'play') court.cursor = null
+    if (to !== 'home') step()
+    document.title = 'Opposition · Play the demo'
+    paint(true)
+    shape()
+    hint()
+  }
+  /** Fill in the screen. An update keeps the button in focus, and leaves alone what has not changed. */
+  let painted = ''
+  function paint(fresh = false) {
+    const l = LEVELS[saved.level]
+    $('who').innerHTML = inMenu() ? '' : rival ? `${dot(rival.name)}<b>${rival.name}</b> <span id="ping"></span>` : `<i style="--c:${l.color}"></i><b>${l.name}</b> <span>${l.label}</span>`
+    const sheet = $('sheet')
+    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, host: hosting, join: joining, lost, pause, over: result }
+    const html = (inSettings ? settings : screens[mode])?.() ?? ''
+    if (!fresh && html === painted) return
+    painted = html
+    const focus = (document.activeElement as HTMLElement | null)?.dataset
+    const at = fresh ? null : focus?.do ? `[data-do="${focus.do}"]` : focus?.join ? `[data-join="${focus.join}"]` : null
+    const top = sheet.scrollTop
+    sheet.innerHTML = html
+    if (!fresh) sheet.scrollTop = top
+    if (html) ((at && sheet.querySelector<HTMLElement>(at)) || (sheet.querySelector<HTMLElement>('[data-first]') ?? sheet)).focus({ preventScroll: mode === 'bots' || !fresh, focusVisible: hands.means === 'keys' } as FocusOptions)
+    else (document.activeElement as HTMLElement | null)?.blur()
+  }
+
+  const dot = (name: string) => `<i class="dot" style="--c:${colorOf(name)}"></i>`
+  const back = '<button data-do="back" class="back">' + ICON.back + 'Back</button>'
+  const choice = (id: string, label: string, options: [does: string, text: string, on: boolean][]) => `
+      <div class="choice" role="group" aria-labelledby="${id}"><span id="${id}">${label}</span>
+        <div>${options.map(([does, text, on]) => `<button data-do="${does}" aria-pressed="${on}">${text}</button>`).join('')}</div>
+      </div>`
+  const settings = () => {
+    const touch = hands.means === 'touch' || matchMedia('(any-pointer: coarse)').matches
+    return `
+    <section class="card">${back}
+      <h2>Settings</h2>${mode === 'pause' && online ? '<p>The ball is still in play.</p>' : ''}
+      ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Burst button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
+      ${choice('sound', 'Sound', [['loud', 'On', saved.sound], ['quiet', 'Off', !saved.sound]])}
+    </section>`
+  }
+  /** Change a setting, use it at once and keep it. */
+  function set(change: Partial<Saved>) {
+    Object.assign(saved, change)
+    save()
+    hands.stopOnLift = saved.stopOnLift
+    document.body.classList.toggle('lefty', saved.burstLeft)
+    hush()
+    paint()
+  }
+  const home = () => `
+    <section class="card menu">
+      <p class="from">From the Parallax universe</p>
+      <h1>Opposition</h1>
+      <p>One ball, two paddles, first to 7.</p>
+      <div class="ways">
+        <button data-do="bots" data-first>${ICON.bot}<b>Play against AI</b><small>Seven rivals, from newcomer to pro</small></button>
+        <button data-do="host">${ICON.host}<b>Host a game</b><small>Wait for a friend to join you</small></button>
+        <button data-do="join">${ICON.join}<b>Join a game</b><small>Pick somebody who is hosting</small></button>
+      </div>
+      <p class="name">Online you are ${dot(saved.name)}<b>${saved.name}</b> <button data-do="rename">New name</button></p>
+      <dl class="keys"><dt>Move</dt><dd>Mouse, finger or arrow keys</dd><dt>Burst</dt><dd>Click, the Burst button or Space</dd></dl>
+      <p class="more"><button data-do="settings">Settings</button><a href="/">See how the shots work</a></p>
+    </section>`
+  const rivals = () => `
+    <section class="card menu">${back}
+      <h2>Choose your rival</h2>
+      <div class="ranks">${LEVELS.map((l, i) => {
+        const won = saved.won[i], lost = saved.lost[i]
+        return `<button data-level="${i}" ${i === saved.level ? 'data-first' : ''} style="--c:${l.color};--s:${12 + i * 3}px"><i></i><b>${l.name} <span>${l.label}</span></b><small>${l.about}</small><em>${won + lost ? `${won}–${lost}` : ''}</em></button>`
+      }).join('')}</div>
+    </section>`
+  const hosting = () => {
+    const foe = online?.link.foe
+    return `
+    <section class="card">${back}
+      <h2>${foe ? 'Somebody is here' : 'Waiting for a friend'}</h2>
+      <p class="big">${dot(saved.name)}${saved.name}</p>
+      <p role="status">${foe ? `${foe.name} is joining…` : 'That’s you. Tell your friend to choose “Join a game” and pick your name. The match starts by itself.'}</p>
+      ${foe ? '' : '<p class="address">opposition.stayputgames.com/play</p>'}
+      <div class="pulse"></div>
+    </section>`
+  }
+  const joining = () => {
+    const to = online?.link
+    if (to) return `
+    <section class="card">${back}
+      <h2>Joining</h2>
+      <p class="big">${games?.filter((g) => g.id === wanted).map((g) => dot(g.name) + g.name)[0] ?? ''}</p>
+      <p role="status">Connecting. This takes a few seconds.</p>
+      <div class="pulse"></div>
+    </section>`
+    return `
+    <section class="card">${back}
+      <h2>Join a game</h2>
+      <p role="status">${!reached ? 'The list can’t be reached. Trying again…' : !games ? 'Looking for games…' : games.length ? 'Who do you want to play?' : 'Nobody is hosting right now. Games show up here as soon as somebody does.'}</p>
+      <div class="ranks">${(games ?? []).map((g, i) => `<button data-join="${g.id}" ${i ? '' : 'data-first'} style="--c:${colorOf(g.name)};--s:20px"><i></i><b>${g.name}</b><small>Waiting for somebody to play</small></button>`).join('')}</div>
+      <div class="row"><button data-do="host">Host a game instead</button></div>
+    </section>`
+  }
+  const ENDS: Record<End | 'split', [string, string]> = {
+    gone: ['That game is over', 'The host has left. Pick another game or host your own.'],
+    full: ['Somebody was faster', 'That game already has two players.'],
+    busy: ['It’s busy', 'Too many games are open right now. Try again in a minute.'],
+    left: ['They left', 'The other player has left the game.'],
+    lost: ['Connection lost', 'Nothing has been heard from the other player for a while.'],
+    failed: ['Couldn’t connect', 'The two of you couldn’t be connected. Try again, or try another network.'],
+    split: ['Different versions', 'The two of you have different versions of the game. Reload the page on both sides.'],
+  }
+  const lost = () => `
+    <section class="card">${back}
+      <h2>${why === 'left' && rival ? `${rival.name} left` : ENDS[why][0]}</h2><p>${ENDS[why][1]}</p>
+      <div class="row"><button data-do="host" data-first class="main">Host a game</button><button data-do="join">Join a game</button></div>
+    </section>`
+  const pause = () => online ? `
+    <section class="card"><h2>Leave the match?</h2><p>The ball is still in play.</p>
+      <div class="row"><button data-do="resume" data-first class="main">Keep playing</button><button data-do="settings">Settings</button><button data-do="home">Leave</button></div>
+    </section>` : `
+    <section class="card"><h2>Paused</h2>
+      <div class="row"><button data-do="resume" data-first class="main">Resume</button><button data-do="settings">Settings</button><button data-do="again">Start over</button><button data-do="bots">Change rival</button><button data-do="home">Main menu</button></div>
+    </section>`
+  const result = () => {
+    const won = match.winner === 0
+    const l = LEVELS[saved.level]
+    const next = LEVELS[saved.level + 1]
+    const foe = rival?.name
+    const mine = (Object.keys(SHOTS) as ShotKind[]).filter((k) => shots[k]).map((k) => `<li class="${k}">${SHOTS[k].name} <b>${shots[k]}</b></li>`).join('')
+    const title = foe ? (won ? `You beat ${foe}` : `${foe} wins`) : won ? (next ? `You beat ${l.name}` : 'You beat the pro') : `${l.name} wins`
+    const buttons = rival && !online
+      ? '<button data-do="replay" data-first class="main">Watch replay</button><button data-do="home">Main menu</button>'
+      : online
+      ? `<button data-do="rematch" data-first class="main" ${online.asked ? 'aria-disabled="true"' : ''}>${online.asked ? 'Waiting for them…' : 'Rematch'}</button><button data-do="replay">Watch replay</button><button data-do="home">Leave</button>`
+      : `${won && next ? `<button data-do="next" data-first class="main">Face ${next.name}</button><button data-do="again">Rematch</button>` : '<button data-do="again" data-first class="main">Rematch</button>'}<button data-do="replay">Watch replay</button><button data-do="bots">Change rival</button><button data-do="home">Main menu</button>`
+    return `
+    <section class="card"><h2>${title}</h2>
+      <p class="score">${match.score[0]}<span>:</span>${match.score[1]}</p>
+      <ul class="shots">${mine}</ul>
+      <p>Longest rally: ${match.best} hits</p>
+      ${rival ? `<p>Matches: you ${rival.wins[0]}, them ${rival.wins[1]}</p><p class="ask" role="status">${!online ? `${foe} has left.` : online.invited && !online.asked ? `${foe} wants a rematch.` : ''}</p>` : ''}
+      <div class="row">${buttons}</div>
+    </section>`
+  }
+
+  /** The id of the game that was picked from the list. */
+  let wanted = ''
+  /** Leave the online game, if there is one. */
+  function quit() {
+    online?.leave()
+    online = null
+    stopClock()
+    stopClock = () => {}
+  }
+  function goOnline(id: string | null) {
+    quit()
+    rival = null
+    save()
+    const session: Session = new Session(saved.name, {
+      change: () => {
+        if (online !== session) return
+        // A host may be looking at something else by now.
+        if (mode === 'host') {
+          document.title = session.link.foe ? `${session.link.foe.name} is here · Opposition` : 'Opposition · Play the demo'
+          if (session.link.foe && !session.link.open) sound.chime(5, 4, 0.5)
+        }
+        paint()
+      },
+      begin: () => {
+        const { foe } = session.link
+        if (online !== session || !foe || !session.duel) return
+        rival = { name: foe.name, wins: session.wins }
+        court.you = light(colorOf(saved.name))
+        court.foe = light(colorOf(foe.name) === colorOf(saved.name) ? '#ffffff' : colorOf(foe.name))
+        tape = session.duel.tape
+        match = session.duel.shown()
+        ready()
+      },
+      end: (reason) => {
+        if (online !== session) return
+        quit()
+        why = reason
+        // A match that has been played to the end stays on the screen.
+        if (rival && match.winner !== null && !inMenu()) return paint()
+        attract()
+        show('lost')
+      },
+    }, id)
+    online = session
+    stopClock = clock(() => {
+      session.beat()
+      // Frames stop while the page is hidden. The match does not.
+      if (performance.now() - last > 60) advance(performance.now())
+    })
+  }
+
+  let looking = false
+  /** Keep the list of games up to date for as long as it is on the screen. */
+  async function look() {
+    if (looking) return
+    looking = true
+    while (mode === 'join' && !online) {
+      if (document.hidden) {
+        await new Promise((done) => document.addEventListener('visibilitychange', done, { once: true }))
+        continue
+      }
+      try {
+        const found = await openGames()
+        reached = true
+        if (!online) games = found
+      } catch { reached = false }
+      if (mode === 'join' && !online) paint()
+      await new Promise((done) => setTimeout(done, 1500))
+    }
+    looking = false
+  }
+
+  function begin(level: number) {
+    rival = null
+    saved.level = level
+    save()
+    const s = seed()
+    tape = new Tape(s)
+    match = tape.start()
+    bots = [new Bot(LEVELS[level], 1, seed())]
+    court.you = YOU
+    court.foe = hue(level)
+    ready()
+  }
+  /** The match and its tape are set: start. */
+  function ready() {
+    at = 0
+    court.clear()
+    hands.rest()
+    shots = {}
+    bursts = 0
+    ending = 0
+    show('play')
+  }
+  function rewatch() {
+    match = tape.start()
+    at = 0
+    speed = 1
+    $('speed').textContent = '1×'
+    court.clear()
+    show('replay')
+  }
+  /** Back to the result, with the match as it ended. */
+  function leave() {
+    while (at < tape.inputs.length) match.step(...tape.inputs[at++])
+    match.events.length = 0
+    court.clear()
+    show('over')
+  }
+
+  /** One screen back. */
+  function goBack() {
+    if (inSettings) {
+      inSettings = false
+      if (mode !== 'home') step()
+      paint(true)
+    } else if (mode === 'play') show('pause')
+    else if (mode === 'replay') leave()
+    else if (!rival && (mode === 'pause' || mode === 'over')) does.bots()
+    else if (mode === 'pause') show('play')
+    else if (mode === 'join' && online) does.join()
+    else if (mode !== 'home') does.home()
+  }
+
+  const does: Record<string, () => void> = {
+    resume: () => show('play'),
+    again: () => begin(saved.level),
+    next: () => begin(saved.level + 1),
+    back: goBack,
+    home: () => { quit(); rival = null; if (!inMenu()) attract(); show('home') },
+    bots: () => { quit(); rival = null; if (!inMenu()) attract(); show('bots') },
+    host: () => { goOnline(null); show('host') },
+    join: () => { quit(); games = null; show('join'); void look() },
+    settings: () => { inSettings = true; step(); paint(true) },
+    glide: () => set({ stopOnLift: false }),
+    halt: () => set({ stopOnLift: true }),
+    left: () => set({ burstLeft: true }),
+    right: () => set({ burstLeft: false }),
+    loud: () => set({ sound: true }),
+    quiet: () => set({ sound: false }),
+    rename: () => { saved.name = randomName(); save(); paint() },
+    rematch: () => { if (!online?.asked) online?.again() },
+    replay: rewatch,
+    leave,
+    speed: () => { speed = speed === 4 ? 1 : speed * 2; $('speed').textContent = `${speed}×` },
+    skip: () => {
+      const n = match.score[0] + match.score[1]
+      while (at < tape.inputs.length && match.score[0] + match.score[1] === n) match.step(...tape.inputs[at++])
+      match.events.length = 0
+      court.clear()
+    },
+  }
+  $('ui').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest('button')
+    if (!b) return
+    if (b.dataset.level) begin(+b.dataset.level)
+    else if (b.dataset.join) { wanted = b.dataset.join; goOnline(wanted); show('join') }
+    else if (b.dataset.do) does[b.dataset.do]()
+  })
+  $('stop').onclick = () => mode === 'play' && show('pause')
+  $('burst').addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'play') hands.burst() })
+  const hush = () => {
+    sound.volume(saved.sound ? 0.7 : 0, saved.sound ? 0.45 : 0)
+    $('mute').innerHTML = saved.sound ? ICON.sound : ICON.mute
+    $('mute').setAttribute('aria-label', saved.sound ? 'Mute' : 'Unmute')
+    $('mute').title = `${saved.sound ? 'Mute' : 'Unmute'} (M)`
+  }
+  $('mute').onclick = () => { set({ sound: !saved.sound }); $('mute').blur() }
+
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.code === 'KeyM') return $('mute').click()
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.repeat) return
+      if (inSettings && e.code === 'Escape') goBack()
+      else if (mode === 'pause') show('play')
+      else if (mode === 'play' || e.code === 'Escape') goBack()
+      return
+    }
+    if (mode === 'play') {
+      if (hands.key(e.code, true, e.repeat)) e.preventDefault()
+      return
+    }
+    // In menus the arrows go from button to button.
+    const step = ['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(e.code) ? 1 : ['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code) ? -1 : 0
+    if (!step) return
+    const all = [...document.querySelectorAll<HTMLElement>(mode === 'replay' ? '#film button' : '#sheet button')]
+    const i = all.indexOf(document.activeElement as HTMLElement)
+    all[(i < 0 ? (step > 0 ? 0 : -1) + all.length : i + step + all.length) % all.length]?.focus()
+    e.preventDefault()
+  })
+  addEventListener('popstate', () => { if (!history.state?.inside) goBack() })
+  addEventListener('keyup', (e) => hands.key(e.code, false))
+
+  /** What to say to somebody who is new, one thing at a time, each until they have done it. */
+  const LESSONS: { id: string; when: () => boolean; done: () => boolean; say: Record<Means, string> }[] = [
+    { id: 'move', when: () => true, done: () => total() >= 2, say: { mouse: 'Move the mouse to meet the ball.', touch: 'Drag anywhere to meet the ball.', keys: 'Hold an arrow key to meet the ball.' } },
+    { id: 'mote', when: () => match.motes.some((m) => m.age > -1), done: () => seen, say: { mouse: 'Send the ball through the light for a power-up.', touch: 'Send the ball through the light for a power-up.', keys: 'Send the ball through the light for a power-up.' } },
+    { id: 'spin', when: () => true, done: () => total() - (shots.set ?? 0) >= 2, say: { mouse: 'Keep moving as you hit the ball and it bends.', touch: 'Keep moving as you hit the ball and it bends.', keys: 'Keep moving as you hit the ball and it bends.' } },
+    { id: 'burst', when: () => match.p[0].charge >= 1, done: () => bursts >= 2, say: { mouse: 'Move and click just as the ball arrives. A burst makes the shot stronger.', touch: 'Tap Burst just as the ball arrives. It makes the shot stronger.', keys: 'Move and press Space just as the ball arrives. A burst makes the shot stronger.' } },
+    { id: 'rest', when: () => match.p[0].tired, done: () => false, say: { mouse: 'You’re out of breath. Stand still to recover.', touch: 'You’re out of breath. Stand still to recover.', keys: 'You’re out of breath. Stand still to recover.' } },
+  ]
+  let seen = false
+  const total = () => Object.values(shots).reduce((a, b) => a + b, 0)
+  function hint() {
+    let text = ''
+    if (mode === 'play' && online?.duel && match.winner === null && (online.duel.stuck || match.tick < 170)) text = online.duel.stuck ? `Waiting for ${online.link.foe?.name}…` : `You play ${online.link.foe?.name}. First to 7.`
+    else if (mode === 'play' && match.winner === null) {
+      const tired = LESSONS[4]
+      if (tired.when()) text = tired.say[hands.means]
+      else
+        for (const l of LESSONS) {
+          if (saved.taught.includes(l.id)) continue
+          if (l.done()) {
+            saved.taught.push(l.id)
+            save()
+          } else if (l.when()) {
+            text = l.say[hands.means]
+            break
+          }
+        }
+    }
+    if ($('hint').textContent !== text) $('hint').textContent = text
+  }
+
+  /** The part of the screen that the court may fill. */
+  function shape() {
+    gfx.resize()
+    const { w, h } = gfx
+    const touch = hands.means === 'touch' && (mode === 'play' || mode === 'pause')
+    document.body.classList.toggle('touch', touch)
+    const top = inMenu() ? 0 : 52
+    const upright = h > w
+    const aside = touch && !upright ? 104 : 0
+    gfx.free = { left: saved.burstLeft ? aside : 0, top, right: w - (saved.burstLeft ? 0 : aside), bottom: h - (inMenu() ? 0 : touch && upright ? 128 : 44) }
+  }
+
+  /** One tick of whatever is going on. */
+  function tick() {
+    if (inMenu()) {
+      match.step(bots[0].think(match), bots[1].think(match))
+      if (match.winner !== null) attract()
+    } else if (online?.duel && (mode === 'play' || mode === 'pause')) {
+      const { duel } = online
+      const me = duel.live.p[0]
+      duel.step(mode === 'play' ? hands.read(me) : { to: Math.round(me.y * 1000), burst: false })
+      return heed(duel.events())
+    } else if (mode === 'play' && !rival) {
+      const b = bots[0].think(match)
+      tape.record(match, hands.read(match.p[0]), b)
+    } else if (mode === 'replay') {
+      if (at < tape.inputs.length) match.step(...tape.inputs[at++])
+    } else return
+    heed(match.events.splice(0))
+  }
+  function heed(events: MatchEvent[]) {
+    if (!events.length) return
+    if (mode === 'play' || mode === 'pause') note(events)
+    court.hear(match, events, inMenu())
+  }
+  function note(events: MatchEvent[]) {
+    for (const e of events) {
+      if (e.type === 'hit' && !e.who) shots[e.kind] = (shots[e.kind] ?? 0) + 1
+      if (e.type === 'burst' && !e.who) bursts++
+      if (e.type === 'mote') seen = true
+      if (e.type === 'over') {
+        if (online) online.wins[e.who]++
+        else (e.who ? saved.lost : saved.won)[saved.level]++
+        save()
+        ending = 1.1
+        if (!e.who) sound.chime(4, 7, 0.45)
+      }
+    }
+  }
+
+  /** How long the other player's moves take to get here and back. */
+  function lag() {
+    const el = document.getElementById('ping')
+    if (!el || !online) return
+    const { ping, path } = online.link
+    const text = ping === null ? '' : `${Math.round(ping)} ms · ${path ?? 'Direct'}`
+    if (el.textContent !== text) el.textContent = text
+    el.className = ping === null || ping < 80 ? '' : ping < 160 ? 'so' : 'bad'
+  }
+
+  let last = performance.now()
+  let slow = 0
+  /** Play on to `now`. */
+  function advance(now: number) {
+    const dt = Math.min(online ? 0.25 : 0.1, Math.max(0, now - last) / 1000)
+    last = now
+    online?.beat()
+    const duel = mode === 'play' || mode === 'pause' ? online?.duel : null
+    acc += going() ? dt * (mode === 'replay' ? speed : duel?.pace ?? 1) : 0
+    const mark = mode
+    while (acc >= TICK && mode === mark) {
+      acc -= TICK
+      tick()
+    }
+    if (duel && online?.duel === duel) {
+      heed(duel.events())
+      match = duel.shown()
+    }
+    if (ending > 0 && (ending -= dt) <= 0 && (mode === 'play' || mode === 'pause')) show('over')
+    if (mode === 'replay' && at >= tape.inputs.length && (ending = ending > 0 ? ending : 1.2) - dt <= 0) show('over')
+    return dt
+  }
+  const going = () => mode !== 'over' && (mode !== 'pause' || !!online)
+  function frame(now: number) {
+    requestAnimationFrame(frame)
+    const dt = advance(now)
+    if (going()) hint()
+    lag()
+    // A computer that cannot keep up gets a softer picture instead of a slower game.
+    slow = dt > 1 / 38 ? slow + 1 : Math.max(0, slow - 0.5)
+    if (slow > 60 && gfx.quality > 0.5) {
+      gfx.quality -= 0.25
+      slow = 0
+    }
+    shape()
+    court.cursor = mode === 'play' && hands.means === 'mouse' ? hands.target : null
+    const k = match.winner !== null ? 1 : Math.min(1, acc / TICK)
+    gfx.begin(now / 1000)
+    court.update(match, k, going() ? dt : 0)
+    court.draw(gfx, match, k, inMenu() ? 0.5 : mode === 'over' || mode === 'pause' ? 0.35 : 1)
+    gfx.end()
+    if (document.body.classList.contains('touch')) $('burst').style.setProperty('--k', String(match.p[0].charge))
+  }
+
+  set({})
+  sound.play(3)
+  for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true)
+  const away = () => {
+    // An online match waits for nobody.
+    if (online) return
+    sound.suspend(true)
+    if (mode === 'play' && match.winner === null) show('pause')
+  }
+  addEventListener('blur', away)
+  document.addEventListener('visibilitychange', () => (document.hidden ? away() : sound.suspend(false)))
+  addEventListener('focus', () => sound.suspend(false))
+  $('view').addEventListener('webglcontextlost', (e) => e.preventDefault())
+  $('view').addEventListener('webglcontextrestored', () => location.reload())
+  if (new URLSearchParams(location.search).has('dev')) Object.assign(window, { op: { get match() { return match }, get tape() { return tape }, get mode() { return mode }, get online() { return online }, court, gfx, begin } })
+
+  attract()
+  show('home')
+  requestAnimationFrame(frame)
+}
+start()

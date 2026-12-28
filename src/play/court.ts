@@ -1,0 +1,229 @@
+import type { Gfx, RGB } from '../gfx/gfx'
+import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
+import type { Sound } from '../audio/sound'
+import { FACE, HALF, trace, W, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, SHOTS } from '../core/sim'
+
+export const YOU: RGB = [0.42, 0.66, 1]
+const WHITE: RGB = [1, 1, 1]
+const WALL: RGB = [0.34, 0.55, 0.95]
+export const SHOT: Record<ShotKind, RGB> = { set: [0.8, 0.87, 1], curl: [0.12, 1, 0.6], cut: [0.5, 0.3, 1], comet: [1, 0.46, 0.08], stall: [1, 0.24, 0.55] }
+const MOTE: Record<MoteKind, RGB> = { quicken: [0.3, 1, 0.75], split: [0.7, 0.45, 1], charge: [1, 0.62, 0.15] }
+const TOLD: Record<MoteKind, string> = { quicken: 'Quicken · faster shots', split: 'Split · extra ball', charge: 'Charge · burst ready' }
+
+/** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1].x: portrait. uP[2], uP[3]: the ends. */
+const NEBULA = `void main(){
+  vec2 w = world(); if (uP[1].x > .5) w = vec2(-w.y, w.x);
+  float in_ = smoothstep(.6,.58,abs(w.y)) * smoothstep(1.01,.985,abs(w.x));
+  float n = fbm(vec2(w.x*2.2 - uT*.06, w.y*3.) + fbm(w*3. + uT*.05)*1.6);
+  float band = pow(n, 4.2) * 1.9 + .012;
+  vec3 tint = mix(uP[0].rgb, uP[3].rgb * .6, smoothstep(-.2, 1.1, w.x));
+  vec3 c = tint * (band + pow(abs(w.y)/.6, 6.) * .14) * uP[0].a * in_;
+  c += uP[2].rgb * uP[2].a * exp(-pow((w.x + 1.) * 2.4, 2.)) * in_ * .16;
+  c += uP[3].rgb * uP[3].a * exp(-pow((w.x - 1.) * 2.4, 2.)) * in_ * .16;
+  o = vec4(c, 0.);
+}`
+
+/** Draws a match and plays its sounds. It only reads the match, so a replay looks exactly like the game did. */
+export class Court {
+  tall = false
+  /** Show where balls coming at the player look as if they will land. */
+  marker = true
+  /** Where the pointer is, if it is what steers. */
+  cursor: number | null = null
+  you: RGB = YOU
+  foe: RGB = [1, 0.7, 0.32]
+  private dust = new Particles(700)
+  private trails = new Map<number, Trail>()
+  private ripples: { x: number; side: number; t: number }[] = []
+  private says: { text: string; x: number; y: number; c: RGB; t: number; size: number }[] = []
+  private flash = [0, 0]
+  private cheer = [0, 0]
+  private heat = 0.1
+
+  constructor(private sound: Sound) {}
+
+  X(x: number, y: number) { return this.tall ? y : x }
+  Y(x: number, y: number) { return this.tall ? -x : y }
+  /** Across the court, from a point on the screen. */
+  across(g: Gfx, px: number, py: number) {
+    const p = g.toWorld(px, py)
+    return this.tall ? p.x : p.y
+  }
+
+  clear() {
+    this.trails.clear()
+    this.says = []
+    this.dust.list = []
+  }
+
+  private say(text: string, x: number, y: number, c: RGB, size = 16) {
+    this.says.push({ text, x: clamp(x, -0.8, 0.8), y: clamp(y, -0.5, 0.5), c, t: 0, size })
+  }
+
+  /** React to what happened in the last ticks. */
+  hear(m: Match, events: MatchEvent[], quiet = false) {
+    const s = this.sound
+    for (const e of events) {
+      if (e.type === 'serve' || e.type === 'over') continue
+      const x = 'x' in e ? e.x : e.who ? FACE : -FACE
+      const wx = this.X(x, e.y)
+      const wy = this.Y(x, e.y)
+      const pan = (this.tall ? e.y : x) * 0.7
+      if (e.type === 'hit') {
+        const c = e.kind === 'set' ? (e.who ? this.foe : this.you) : SHOT[e.kind]
+        const strong = e.kind === 'comet' || e.kind === 'stall'
+        const away = (this.tall ? -Math.PI / 2 : 0) + (e.who ? Math.PI : 0)
+        this.dust.burst(wx, wy, strong ? 46 : 16, strong ? 0.9 : 0.5, 0.004, c, 0.9, away - 1.1, 2.2)
+        this.flash[e.who] = strong ? 1.8 : 1
+        this.say(SHOTS[e.kind].name, x * 0.84, e.y - 0.05, mix(SHOT[e.kind], WHITE, 0.25), strong ? 22 : 16)
+        if (quiet) continue
+        s.reply(e.who === 0, Math.min(4, Math.floor(e.rally / 6)), { vol: e.who ? 0.32 : 0.5, pan })
+        if (strong) {
+          s.thud(0.35)
+          s.note(e.kind === 'comet' ? 9 : 6, { vol: 0.3, pan, dur: 0.9, type: 'triangle' })
+        }
+      } else if (e.type === 'wall') {
+        this.ripples.push({ x: e.x, side: Math.sign(e.y), t: 0 })
+        if (!quiet) s.note(-3, { vol: 0.16, pan, dur: 0.7 })
+      } else if (e.type === 'mote') {
+        this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
+        this.say(TOLD[e.kind], e.x, e.y - 0.08, MOTE[e.kind])
+        if (!quiet) s.chime(7, 3, 0.35)
+      } else if (e.type === 'burst') {
+        this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
+        if (!quiet) s.note(-5, { vol: 0.3, dur: 0.5, type: 'triangle' })
+      } else {
+        this.cheer[e.who] = 1
+        this.dust.burst(this.X(Math.sign(e.x), e.y), this.Y(Math.sign(e.x), e.y), 60, 1.1, 0.005, e.who ? this.foe : this.you, 1.2)
+        if (!quiet) e.who ? s.thud(0.3) : s.chime(5, 3, 0.35)
+      }
+    }
+    s.heat = quiet ? 0.2 : 0.3 + 0.6 * clamp(m.rally / 14)
+  }
+
+  update(m: Match, k: number, dt: number) {
+    this.dust.update(dt)
+    for (const r of this.ripples) r.t += dt
+    this.ripples = this.ripples.filter((r) => r.t < 1.2)
+    for (const s of this.says) s.t += dt
+    this.says = this.says.filter((s) => s.t < 1.1)
+    for (const i of [0, 1]) {
+      this.flash[i] = near(this.flash[i], 0, 4, dt)
+      this.cheer[i] = near(this.cheer[i], 0, 1.5, dt)
+    }
+    this.heat = near(this.heat, 0.16 + 0.75 * clamp(m.rally / 16), 1.2, dt)
+    for (const id of this.trails.keys()) if (!m.balls.some((b) => b.id === id)) this.trails.delete(id)
+    if (!dt || m.wait > 0) return
+    for (const b of m.balls) {
+      let t = this.trails.get(b.id)
+      if (!t) this.trails.set(b.id, (t = new Trail(26)))
+      const x = b.px + (b.x - b.px) * k
+      const y = b.py + (b.y - b.py) * k
+      t.push(this.X(x, y), this.Y(x, y))
+    }
+  }
+
+  /** `k` is how far between the last two ticks to draw. */
+  draw(g: Gfx, m: Match, k: number, dim = 1) {
+    const X = (x: number, y: number) => this.X(x, y)
+    const Y = (x: number, y: number) => this.Y(x, y)
+    const f = g.free
+    this.tall = f.bottom - f.top > (f.right - f.left) * 0.95
+    if (this.tall) g.fit(0.66, 1.14)
+    else g.fit(1.14, 0.66)
+    g.bloom = 0.6
+    g.shade(SPACE, [[0.08, 0.144, 0.32, 0.5 * dim], [0.6]])
+    g.alpha = dim
+    g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim]])
+
+    const N = 56
+    for (const s of [-1, 1])
+      for (let i = 0, px = 0, py = 0; i <= N; i++) {
+        const x = -1 + (2 * i) / N
+        let lift = 0
+        for (const r of this.ripples) if (r.side === s) lift += Math.exp(-r.t * 3.5) * Math.exp(-((Math.abs(x - r.x) - r.t * 0.7) ** 2) * 90)
+        const y = s * (W + lift * 0.022)
+        const wx = X(x, y)
+        const wy = Y(x, y)
+        if (i) g.strip(px, py, wx, wy, 0.002 + lift * 0.002, WALL, 0.8 + lift * 2, 0.035, 0.3 + lift)
+        px = wx
+        py = wy
+      }
+    for (let i = 0; i < 15; i++) {
+      const y = -W + ((i + 0.5) * 2 * W) / 15
+      g.line(X(0, y - 0.016), Y(0, y - 0.016), X(0, y + 0.016), Y(0, y + 0.016), 0.0025, WALL, 0.45)
+    }
+    for (const i of [0, 1]) {
+      const side = i ? 0.13 : -0.13
+      const c = this.cheer[i]
+      const [x, y] = this.tall ? [-W + 0.1, -side * 0.75] : [side, -W + 0.12]
+      g.text(`${m.score[i]}`, x, y, 44 + 14 * c, mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200)
+    }
+
+    for (const o of m.motes) {
+      const early = o.age < 0
+      const a = early ? 0.22 : ease(clamp(o.age * 3)) * clamp((14 - o.age) / 2) * 0.78 + 0.22 * clamp((14 - o.age) / 2)
+      const c = MOTE[o.kind]
+      const x = X(o.x, o.y)
+      const y = Y(o.x, o.y) + Math.sin(g.t * 1.3 + o.y * 9) * 0.004
+      g.ring(x, y, 0.042 + 0.003 * Math.sin(g.t * 2.4), 0.0022, c, a, early ? 0 : 0.05, 0.5)
+      if (o.kind === 'quicken') for (const d of [-0.012, 0.008]) { g.line(x + d - 0.006, y - 0.014, x + d + 0.008, y, 0.0024, c, a); g.line(x + d + 0.008, y, x + d - 0.006, y + 0.014, 0.0024, c, a) }
+      if (o.kind === 'split') for (const d of [-1, 1]) g.disc(x + d * 0.013, y, 0.008, c, a, 0.03)
+      if (o.kind === 'charge') g.poly(x, y, 0.018, 4, g.t * 0.8, scale(c, 1.4), a, 0, 0.04)
+    }
+
+    // Where a ball looks as if it will land. Spin is what makes this wrong, and it corrects itself only as the ball comes in.
+    if (this.marker && m.wait <= 0)
+      for (const b of m.balls) {
+        if (b.dir > 0) continue
+        const path: [number, number][] = []
+        const l = trace(b, true, path)
+        path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), 0.0024, this.you, 0.14 + 0.36 * (i / path.length)) })
+        g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.026, 0.0016, this.you, 0.75)
+      }
+
+    for (const b of m.balls) {
+      const x = b.px + (b.x - b.px) * k
+      const y = b.py + (b.y - b.py) * k
+      const c = SHOT[b.kind]
+      if (m.wait > 0) {
+        g.ring(X(x, y), Y(x, y), 0.02 + 0.07 * clamp(m.wait), 0.0016, WALL, 0.8 * (1 - clamp(m.wait)))
+        // Which way it is about to go.
+        for (let i = 1; i <= 3; i++) g.disc(X(b.dir * (0.03 + i * 0.03), 0), Y(b.dir * (0.03 + i * 0.03), 0), 0.004, WALL, 0.7 - i * 0.15)
+      }
+      const strong = b.kind === 'comet' || b.kind === 'stall'
+      this.trails.get(b.id)?.draw(g, strong ? 0.015 : 0.011, c, strong ? 0.9 : 0.6)
+      g.disc(X(x, y), Y(x, y), 0.0135, scale(mix(c, WHITE, 0.55), 1.5), 1, strong ? 0.15 : 0.1, 0.5)
+    }
+
+    m.p.forEach((p, i) => this.paddle(g, p, i, k))
+    if (this.cursor !== null) {
+      const t = clamp(this.cursor, -W, W)
+      g.line(X(-FACE - 0.05, t - 0.012), Y(-FACE - 0.05, t - 0.012), X(-FACE - 0.05, t + 0.012), Y(-FACE - 0.05, t + 0.012), 0.002, this.you, 0.7)
+    }
+    this.dust.draw(g)
+    for (const s of this.says) g.text(s.text, X(s.x, s.y), Y(s.x, s.y) - s.t * 0.05, s.size, s.c, 1 - ease(clamp((s.t - 0.6) / 0.5)), 'center', 500)
+    g.alpha = 1
+  }
+
+  /** Lit from within by the stamina it has left, with its burst in a small ring behind it. */
+  private paddle(g: Gfx, p: Player, i: number, k: number) {
+    const u = (i ? 1 : -1) * (FACE + 0.018)
+    const y = p.py + (p.y - p.py) * k
+    const c = i ? this.foe : this.you
+    const flash = this.flash[i]
+    const body = p.tired ? ([0.7, 0.16, 0.12] as RGB) : c
+    const a = p.tired ? 0.55 + 0.25 * Math.sin(g.t * 5) : 1
+    const bar = (v: number, half: number, r: number, c: RGB, a: number, glow: number, gs: number) => g.line(this.X(u, v - half), this.Y(u, v - half), this.X(u, v + half), this.Y(u, v + half), r, c, a, glow, gs)
+    if (p.dash > 0) for (const n of [1, 2, 3]) bar(y - p.lean * n * 0.05, HALF, 0.01, [1, 0.5, 0.12], 0.3 / n, 0.05, 0.4)
+    const len = HALF - 0.0125
+    bar(y, len, 0.0125, scale(body, 0.34), 1, 0.05 + flash * 0.08, (0.3 + flash) * a)
+    if (p.stamina > 0.02) bar(y, len * p.stamina, 0.0075, scale(mix(p.hot > 0 ? [1, 0.6, 0.2] : body, WHITE, 0.35 + flash * 0.3), 1.1 + flash), a, 0.05, 0.5)
+    const x = this.X(u * 1.075, y)
+    const z = this.Y(u * 1.075, y)
+    const ready = p.charge >= 1
+    g.ring(x, z, 0.018, 0.0014, [1, 0.6, 0.2], 0.25)
+    g.arc(x, z, 0.018, 0.003, -Math.PI / 2, TAU * p.charge, [1, 0.6, 0.2], ready ? 1 : 0.6, ready ? 0.03 : 0)
+    if (ready) g.disc(x, z, 0.0075 + 0.001 * Math.sin(g.t * 4), [1.6, 0.95, 0.35], 1, 0.03)
+  }
+}

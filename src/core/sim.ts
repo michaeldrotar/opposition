@@ -1,0 +1,336 @@
+/**
+ * One match. The same seed and the same inputs always play out the same way, in
+ * every browser: that is what makes a replay a list of inputs. So nothing in here
+ * may use Math.random, the clock, or a Math function that browsers round
+ * differently (sin, cos, exp, hypot, pow).
+ *
+ * `x` runs from player 0 (−1) to player 1 (+1); `y` runs across, from −W to W.
+ */
+export const TICK = 1 / 60
+export const W = 0.6
+export const FACE = 0.96
+export const HALF = 0.1
+/** How far a paddle's middle can go. */
+export const LIM = W - 0.02 - HALF
+export const WALK = 0.46
+export const DASH = 2.3
+/** How far a rested paddle can walk before it tires. */
+const REACH = 0.6
+/** Seconds after a burst in which a hit still counts as boosted. */
+const HOT = 0.15
+const REACHED = HALF + 0.022
+const BASE = 0.95
+const WALL = W - 0.02
+
+export type ShotKind = 'set' | 'curl' | 'cut' | 'comet' | 'stall'
+export type MoteKind = 'quicken' | 'split' | 'charge'
+export const MOTES: MoteKind[] = ['quicken', 'split', 'charge']
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+/** `bend` turns the flight towards the paddle's movement. `pace` is the speed at `q`, from 0 at the hitter to 1 at the receiver. */
+export const SHOTS: Record<ShotKind, { name: string; bend: number; pace: (q: number) => number }> = {
+  set: { name: 'Set', bend: 0, pace: () => 1 },
+  curl: { name: 'Curl', bend: 0.42, pace: () => 1 },
+  cut: { name: 'Cut', bend: -0.12, pace: (q) => 1.05 - 0.55 * smooth(0.2, 0.7, q) },
+  comet: { name: 'Comet', bend: 0.5, pace: () => 1.85 },
+  stall: { name: 'Stall', bend: -0.2, pace: (q) => 1.85 - 1.5 * smooth(0.42, 0.6, q) + 0.75 * smooth(0.72, 0.85, q) },
+}
+
+export interface Ball {
+  /** Changes with every hit, and is the same for both players of an online match. */
+  id: number
+  x: number; y: number; dx: number; dy: number
+  dir: 1 | -1
+  kind: ShotKind
+  bend: number
+  quick: number
+  /** Where it was a tick ago, for drawing between ticks. */
+  px: number; py: number
+}
+export interface Mote { kind: MoteKind; x: number; y: number; age: number }
+export interface Player {
+  y: number; py: number; vel: number
+  stamina: number; tired: boolean
+  /** The burst is ready at 1. */
+  charge: number
+  /** Seconds of burst left, then seconds in which a hit still counts as boosted. */
+  dash: number; hot: number; lean: 1 | -1
+  /** Seconds a burst still waits for a direction. */
+  armed: number
+  held: boolean
+  /** Hits that Quicken still speeds up. */
+  quick: number
+  past: number[]
+}
+/** `to` is where the paddle should go, in thousandths of the court. */
+export interface Input { to: number; burst: boolean }
+
+export type MatchEvent =
+  | { type: 'hit'; who: 0 | 1; kind: ShotKind; x: number; y: number; rally: number }
+  | { type: 'wall'; x: number; y: number }
+  | { type: 'mote'; who: 0 | 1; kind: MoteKind; x: number; y: number }
+  | { type: 'point'; who: 0 | 1; x: number; y: number }
+  | { type: 'burst'; who: 0 | 1; y: number }
+  | { type: 'serve' }
+  | { type: 'over'; who: 0 | 1 }
+
+/** The next number from a row of dice, whose place is a single integer. */
+const advance = (dice: number) => (dice + 0x6d2b79f5) | 0
+const roll = (dice: number) => {
+  let t = Math.imul(dice ^ (dice >>> 15), 1 | dice)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+export function randoms(seed: number) {
+  let dice = seed | 0
+  return () => roll((dice = advance(dice)))
+}
+
+/** Sine and cosine for angles below a quarter turn. */
+const sin = (a: number) => { const s = a * a; return a * (1 - (s / 6) * (1 - (s / 20) * (1 - (s / 42) * (1 - s / 72)))) }
+const cos = (a: number) => { const s = a * a; return 1 - (s / 2) * (1 - (s / 12) * (1 - (s / 30) * (1 - s / 56))) }
+
+/**
+ * A ball leaves at an angle set only by `off`, the contact spot from −1 to 1. How it
+ * flies from there depends only on the paddle's movement `m`: −1, 0 or 1.
+ */
+export function shoot(x: number, y: number, dir: 1 | -1, off: number, kind: ShotKind, m: number, quick = 1): Ball {
+  const a = clamp(off, -1, 1) * 0.82
+  return { id: 0, x, y, px: x, py: y, dx: cos(a) * dir, dy: sin(a), dir, kind, bend: SHOTS[kind].bend * m, quick }
+}
+
+/** Move a ball by one tick. True if it touched a wall. */
+export function fly(b: Ball) {
+  b.px = b.x
+  b.py = b.y
+  const v = BASE * b.quick * SHOTS[b.kind].pace((b.x * b.dir + 1) / 2)
+  b.dy += b.bend * TICK * Math.min(1.4, v)
+  b.x += b.dx * v * TICK
+  b.y += b.dy * v * TICK
+  if (Math.abs(b.y) <= WALL) return false
+  b.y = Math.sign(b.y) * (2 * WALL - Math.abs(b.y))
+  b.dy = -b.dy
+  b.bend *= -0.5
+  return true
+}
+
+/** Where a ball will arrive and when. With `straight`, where it only looks as if it will. */
+export function trace(ball: Ball, straight = false, path?: [number, number][]) {
+  const b = { ...ball }
+  if (straight) b.bend = 0
+  let n = 0
+  while (b.x * b.dir < FACE && n < 600) {
+    path?.push([b.x, b.y])
+    fly(b)
+    n++
+  }
+  path?.push([b.x, b.y])
+  return { y: b.y, dy: b.dy, t: n * TICK }
+}
+
+/** Moving with the ball's drift bends it; moving against it adds backspin; a burst makes either stronger. */
+export const shotFor = (m: number, dy: number, boosted: boolean): ShotKind =>
+  !m ? 'set' : m * dy >= 0 ? (boosted ? 'comet' : 'curl') : boosted ? 'stall' : 'cut'
+
+const player = (): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge: 1, dash: 0, hot: 0, lean: 1, armed: 0, held: false, quick: 0, past: Array(8).fill(0) })
+
+/** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. */
+export interface Setup { target?: number; flip?: boolean; wait?: number }
+
+export class Match {
+  p: [Player, Player] = [player(), player()]
+  balls: Ball[] = []
+  motes: Mote[] = []
+  events: MatchEvent[] = []
+  score: [number, number] = [0, 0]
+  /** Seconds until the ball in the middle is served. */
+  wait = 0
+  rally = 0
+  best = 0
+  tick = 0
+  winner: 0 | 1 | null = null
+  private dice: number
+  private ids = 0
+  private moteIn = 3
+  private toward: 1 | -1
+  /** Only a guess at what comes next: a ball that gets past somebody flies on until it is known that it did. */
+  private guess = false
+  target: number
+
+  constructor(public seed: number, { target = 7, flip = false, wait }: Setup = {}) {
+    this.target = target
+    this.dice = seed | 0
+    this.toward = this.rnd() < 0.5 !== flip ? 1 : -1
+    this.serve()
+    if (wait) this.wait = wait
+  }
+
+  private rnd() {
+    return roll((this.dice = advance(this.dice)))
+  }
+
+  /** A guess at how the match goes on from here. */
+  copy(): Match {
+    const m: Match = Object.assign(Object.create(Match.prototype), this)
+    m.p = this.p.map((p) => ({ ...p, past: [...p.past] })) as [Player, Player]
+    m.balls = this.balls.map((b) => ({ ...b }))
+    m.motes = this.motes.map((o) => ({ ...o }))
+    m.score = [...this.score]
+    m.events = []
+    m.guess = true
+    return m
+  }
+
+  /** By turns to each side, from the middle and gently. */
+  private serve() {
+    this.balls = [{ ...shoot(0, 0, this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }]
+    this.toward = this.toward === 1 ? -1 : 1
+    this.wait = 1.1
+    this.rally = 0
+  }
+
+  step(a: Input, b: Input) {
+    if (this.winner !== null) return
+    this.tick++
+    this.move(0, a)
+    this.move(1, b)
+    if (this.wait > 0) {
+      this.wait -= TICK
+      if (this.wait <= 0) this.events.push({ type: 'serve' })
+      return
+    }
+    this.moteIn -= TICK
+    if (this.moteIn <= 0 && this.motes.length < 2) {
+      this.moteIn = 5
+      // On the centre line and seen early, so that it is as much one player's as the other's.
+      this.motes.push({ kind: MOTES[Math.floor(this.rnd() * MOTES.length)], x: 0, y: (this.rnd() - 0.5) * 0.9, age: -1.5 })
+    }
+    for (const m of this.motes) m.age += TICK
+    this.motes = this.motes.filter((m) => m.age < 14)
+    for (const ball of [...this.balls]) if (this.ball(ball)) return
+  }
+
+  private move(i: 0 | 1, input: Input) {
+    const p = this.p[i]
+    const to = clamp(input.to / 1000, -LIM, LIM)
+    const d = to - p.y
+    p.py = p.y
+    if (input.burst && !p.held && p.charge >= 1) p.armed = 0.25
+    p.held = input.burst
+    if (p.armed > 0) {
+      p.armed -= TICK
+      if (Math.abs(d) > 0.03) {
+        p.armed = 0
+        p.charge = 0
+        p.dash = 0.42
+        p.lean = d > 0 ? 1 : -1
+        this.events.push({ type: 'burst', who: i, y: p.y })
+      }
+    }
+    const dashing = p.dash > 0
+    const top = dashing ? DASH : p.tired ? 0 : WALK
+    const dy = clamp(d, -top * TICK, top * TICK)
+    p.y += dy
+    p.vel = dy / TICK
+    p.hot = Math.max(0, p.hot - TICK)
+    if (dashing) {
+      p.dash -= TICK
+      if (dy) p.lean = dy > 0 ? 1 : -1
+      p.hot = HOT
+      // It ends where the player wanted to be.
+      if (p.dash <= 0 || Math.abs(to - p.y) < 0.002) p.dash = 0
+    } else {
+      const rest = this.wait > 0 ? 3 : Math.abs(dy) > 0.0004 ? 0.25 : 1
+      p.stamina = Math.min(1, p.stamina - Math.abs(dy) / REACH + TICK * 0.2 * rest)
+      if (p.stamina <= 0) {
+        p.stamina = 0
+        p.tired = true
+      } else if (p.stamina > 0.3) p.tired = false
+    }
+    p.charge = Math.min(1, p.charge + TICK / 11)
+    p.past.push(p.y)
+    p.past.shift()
+  }
+
+  /** Which way a paddle has just been moving, if at all. */
+  swing(p: Player) {
+    if (p.hot > 0) return p.lean
+    const moved = p.y - p.past[0]
+    return Math.abs(moved) < 0.03 ? 0 : moved > 0 ? 1 : -1
+  }
+
+  /** True once nothing is left in play. */
+  private ball(b: Ball) {
+    if (fly(b)) this.events.push({ type: 'wall', x: b.x, y: b.y })
+    const by = b.dir > 0 ? 0 : 1
+    for (const m of this.motes) {
+      const dx = m.x - b.x
+      const dy = m.y - b.y
+      if (m.age > 0 && dx * dx + dy * dy < 0.0072) this.take(m, b, by)
+    }
+    if (b.x * b.dir < FACE) return false
+    const i = by ? 0 : 1
+    const p = this.p[i]
+    if (b.x * b.dir < 1.02 && Math.abs(b.y - p.y) <= REACHED) {
+      const m = this.swing(p)
+      const kind = shotFor(m, b.dy, p.hot > 0)
+      this.rally++
+      this.best = Math.max(this.best, this.rally)
+      const quick = (1 + Math.min(0.45, this.rally * 0.015)) * (p.quick > 0 ? 1.3 : 1)
+      if (p.quick > 0) p.quick--
+      this.balls[this.balls.indexOf(b)] = { ...shoot(b.dir * FACE, b.y, b.dir > 0 ? -1 : 1, (b.y - p.y) / REACHED, kind, m, quick), id: ++this.ids }
+      p.dash = 0
+      p.hot = 0
+      // The plain shot pays for the others.
+      if (kind === 'set') {
+        p.stamina = Math.min(1, p.stamina + 0.12)
+        p.charge = Math.min(1, p.charge + 0.12)
+      }
+      this.events.push({ type: 'hit', who: i, kind, x: b.dir * FACE, y: b.y, rally: this.rally })
+    } else if (b.x * b.dir > 1.06 && !this.guess) {
+      this.score[by]++
+      this.events.push({ type: 'point', who: by, x: b.x, y: b.y })
+      this.balls = this.balls.filter((x) => x !== b)
+      if (this.score[by] >= this.target) {
+        this.balls = []
+        this.winner = by
+        this.events.push({ type: 'over', who: by })
+      } else if (this.balls.length) return false
+      else this.serve()
+      this.motes = []
+      return true
+    }
+    return false
+  }
+
+  private take(m: Mote, b: Ball, who: 0 | 1) {
+    const p = this.p[who]
+    m.age = 99
+    if (m.kind === 'charge') {
+      p.charge = 1
+      p.stamina = 1
+      p.tired = false
+    } else if (m.kind === 'quicken') {
+      b.quick *= 1.3
+      p.quick = 3
+    } else if (this.balls.length < 3) this.balls.push({ ...b, id: ++this.ids, dy: -b.dy || 0.3, bend: -b.bend })
+    this.events.push({ type: 'mote', who, kind: m.kind, x: m.x, y: m.y })
+  }
+}
+
+/** Every input of a match, enough to watch it again. */
+export class Tape {
+  inputs: [Input, Input][] = []
+  constructor(public seed: number, public setup: Setup = {}) {}
+  /** Play one tick of a match and keep what went into it. */
+  record(m: Match, a: Input, b: Input) {
+    this.inputs.push([{ ...a }, { ...b }])
+    m.step(a, b)
+  }
+  start() { return new Match(this.seed, this.setup) }
+}

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Opposition · A paddle duel with spin, stamina and nerve</title>
+    <meta name="description" content="A competitive paddle duel from the Parallax universe. Five shots and one burst of speed. Play a friend online or beat seven bots, from newcomer to pro. Free in your browser." />
+    <meta name="theme-color" content="#04060d" />
+    <link rel="canonical" href="https://opposition.stayputgames.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Opposition · A paddle duel with spin, stamina and nerve" />
+    <meta property="og:description" content="Five shots and one burst of speed. Play a friend online or beat seven bots, from newcomer to pro. Free in your browser." />
+    <meta property="og:url" content="https://opposition.stayputgames.com/" />
+    <meta property="og:image" content="https://opposition.stayputgames.com/media/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/site/site.css" />
+  </head>
+  <body>
+    <section class="band" id="hero">
+      <div class="in">
+        <div class="top">
+          <h1>Opposition</h1>
+          <p><b>From the Parallax universe</b>Two stars on opposite sides of the sky. Same paddle, same stamina, same shots. Only one of you reads the ball better.</p>
+        </div>
+        <p class="cta"><a class="play" href="/play">Play the demo</a><span>Play a friend online or one of seven bots. Free in your browser, on a computer or phone.</span></p>
+        <div class="hud">
+          <div>
+            <b id="n0"></b> <small id="l0"></small>
+            <div class="meter" title="Stamina"><i id="s0" style="background: var(--ice)"></i></div>
+            <div class="meter b" title="Burst"><i id="c0" style="background: #ffb65c"></i></div>
+          </div>
+          <output id="score">0 : 0</output>
+          <div>
+            <small id="l1"></small> <b id="n1"></b>
+            <div class="meter" title="Stamina"><i id="s1" style="background: var(--sun)"></i></div>
+            <div class="meter b" title="Burst"><i id="c1" style="background: #ffb65c"></i></div>
+          </div>
+        </div>
+        <canvas id="match" role="img" aria-label="Two glowing paddles play a rally on a nebula-filled court. Shots leave coloured trails."></canvas>
+        <div class="foot"><small>Two of the bots at play. The thick bar is stamina, the thin orange one is the burst. You see your rival’s too.</small><button id="play">Pause</button></div>
+      </div>
+    </section>
+
+    <section class="band" id="shots">
+      <div class="in">
+        <h2>Where you hit it aims. How you move bends it.</h2>
+        <p>Five shots from moving and one button. The dotted line is where the ball looks like it is going, and at first it is all you see. The trail’s colour tells the truth.</p>
+        <div id="board">
+          <div>
+            <canvas id="lab" role="img" aria-label="The chosen shot, drawn from paddle to far side, beside the straight line it seems to follow"></canvas>
+            <label for="spot"><small>Where the ball meets the paddle</small></label
+            ><input type="range" id="spot" min="-100" max="100" value="-45" />
+          </div>
+          <div class="pick" id="pick"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="burst">
+      <div class="in two">
+        <div>
+          <h2>One burst. Save the point, or win it?</h2>
+          <p>A beginner spends it to reach a ball they had lost. An expert spends it on a comet, and for the next few seconds has nothing to save them.</p>
+        </div>
+        <div class="reach" id="reach"></div>
+        <dl>
+          <div>
+            <dt>Everybody can see it</dt>
+            <dd>Your rival is tired, out of burst and stuck near the top. You know where the next ball goes.</dd>
+          </div>
+        </dl>
+        <dl>
+          <div>
+            <dt>Standing still pays</dt>
+            <dd>A Set returns a little stamina and burst. The plain shot is the one that funds the fancy ones.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="band" id="luck">
+      <div class="in">
+        <h2>Luck wins points. Skill wins matches.</h2>
+        <p>Every point is another chance for the better player to be better. Move the slider to see how quickly that adds up.</p>
+        <div class="two">
+          <div class="odds">
+            <div><label for="odd">Newcomer’s chance to win any one point</label><b id="o0"></b><input type="range" id="odd" min="10" max="50" value="35" style="grid-column: 1/-1" /></div>
+            <div>
+              <span>Wins a game, first to 7</span><b id="o1"></b>
+              <div class="track"><i id="t1"></i></div>
+            </div>
+            <div>
+              <span>Wins a ranked match, best of three games</span><b id="o2"></b>
+              <div class="track"><i id="t2"></i></div>
+            </div>
+            <div>
+              <span>Scores at least once in a game</span><b id="o3"></b>
+              <div class="track"><i id="t3"></i></div>
+            </div>
+          </div>
+          <dl>
+            <div>
+              <dt>Chance decides what appears, never where the ball goes</dt>
+              <dd>The same hit always gives the same shot.</dd>
+            </div>
+            <div>
+              <dt>Both players get the same luck</dt>
+              <dd>Power-ups fade in on the centre line, seen early by both. Whoever aims better gets them.</dd>
+            </div>
+            <div>
+              <dt>Nobody gets special rules</dt>
+              <dd>Every bot has your speed, your stamina and your burst. The good ones just use them better.</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="motes" id="motes"></div>
+      </div>
+    </section>
+
+    <section class="band plan">
+      <div class="in">
+        <h2>Where it could go</h2>
+        <p>The demo is everything above, against bots or a friend. The rest of this page is the idea for the full game.</p>
+      </div>
+    </section>
+
+    <section class="band" id="rank">
+      <div class="in">
+        <h2>Climb from a red dwarf to a blue giant</h2>
+        <p>Ranks are real stars, in their real colours, from coolest to hottest. Your paddle burns in yours.</p>
+        <div class="stars" id="stars"></div>
+        <div class="sky">
+          <svg viewBox="0 0 600 320" id="sky" role="img" aria-label="A star map in which the best players of a season are the brightest stars"></svg>
+          <div>
+            <h3>The leaderboard is a sky</h3>
+            <p>Each season’s best hundred players are its stars, brightest at the top. When the season ends, its sky is kept for good, with their names in it.</p>
+            <p>Beat an equal for about 20 points. Beat someone well above you for 30, or someone well below for 10. A loss costs what your rival gained.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="modes">
+      <div class="in">
+        <h2>Four ways to play</h2>
+        <div class="modes">
+          <div>
+            <h3>Ranked</h3>
+            <p>Best of three, standard rules, no modifiers.</p>
+          </div>
+          <div>
+            <h3>Challenge a friend</h3>
+            <p>Send a link. They tap it and you are playing.</p>
+          </div>
+          <div>
+            <h3>Daily challenge</h3>
+            <p>The same serves for everyone, against the same bot. One scored try and a result to share.</p>
+          </div>
+          <div>
+            <h3>Together</h3>
+            <p>Two players, one rally, as long as you can.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="in">
+        <h2>A new rule every day</h2>
+        <p>Unranked, for one day, for everybody at once.</p>
+        <div class="days" id="days"></div>
+      </div>
+    </section>
+
+    <section class="band" style="background: #070a18">
+      <div class="in">
+        <h2>Then the sky does something</h2>
+        <p>Limited events tied to the season, each with its own twist and a cosmetic you can only earn there.</p>
+        <div class="ev" id="ev"></div>
+      </div>
+    </section>
+
+    <footer class="band">
+      <h2>Reach the ball first</h2>
+      <p><a class="play" href="/play">Play the demo</a></p>
+      <p>From the maker of <a href="https://parallax.stayputgames.com" style="color: var(--ice)">Parallax</a>, the game it grew out of.</p>
+      <p><a class="small-link" href="/privacy">Privacy</a> <a class="small-link" href="/licenses.txt">Licenses</a></p>
+    </footer>
+    <script type="module" src="/src/site/site.ts"></script>
+    <script async src="https://www.stayputgames.com/count.js"></script>
+  </body>
+</html>

@@ -1,0 +1,48 @@
+@import '@fontsource-variable/outfit';
+@import '@fontsource-variable/fraunces';
+@import './site.css';
+
+.privacy {
+  max-width: 760px;
+  margin: auto;
+  padding: clamp(20px, 4vw, 48px) max(5vw, 16px) clamp(56px, 8vw, 112px);
+  font-size: 17px;
+}
+.privacy h1 {
+  margin: 12px 0 20px;
+}
+.privacy h2 {
+  margin: 40px 0 10px;
+  font-size: 28px;
+}
+.privacy ul {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--dim);
+}
+.privacy a {
+  color: var(--ice);
+}
+.privacy p + p {
+  margin-top: 12px;
+}
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 500 22px/1 var(--serif);
+}
+#counting {
+  margin: 24px 0 12px;
+  min-height: 52px;
+  padding: 8px 26px;
+  border-radius: 14px;
+  color: var(--ink);
+  font-weight: 600;
+}
+#counting:active {
+  transform: scale(0.96);
+}
+#counting[hidden] {
+  display: none;
+}

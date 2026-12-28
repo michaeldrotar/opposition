@@ -1,0 +1,90 @@
+import { expect, it } from 'vitest'
+import { Bot, LEVELS } from '../src/core/bots'
+import { randoms, type MatchEvent } from '../src/core/sim'
+import { Duel, type DuelPacket } from '../src/net/duel'
+
+/** Two people play each other over a connection that is late, uneven and loses packets. Times are in ticks. */
+function play({ lag = 0, jitter = 0, loss = 0, late = 0, seed = 5 }) {
+  const rnd = randoms(seed)
+  const sides = [false, true].map((flip, i) => ({ duel: new Duel(seed, flip, 3), bot: new Bot(LEVELS[3 + i], 0, seed + i), post: [] as { at: number; p: DuelPacket }[], events: [] as MatchEvent[], due: 0, stuck: 0, end: 0 }))
+  for (let t = 0; t < 60 * 60 * 8; t++) {
+    sides.forEach((s, i) => {
+      if (i && t < late) return
+      const inbox = s.post.filter((x) => x.at <= t)
+      s.post = s.post.filter((x) => x.at > t)
+      for (const { p } of inbox) s.duel.receive(p)
+      s.due += s.duel.pace
+      if (s.due >= 1) {
+        s.due--
+        if (s.duel.stuck) s.stuck++
+        s.duel.step(s.bot.think(s.duel.shown()))
+      }
+      s.events.push(...s.duel.events())
+      if (t % 2 === 0 && rnd() >= loss) sides[1 - i].post.push({ at: t + lag + Math.floor(rnd() * (jitter + 1)), p: JSON.parse(JSON.stringify(s.duel.packet())) })
+      if (!s.end && s.duel.sure.winner !== null) s.end = t
+    })
+    if (sides.every((s) => s.end)) break
+  }
+  return sides
+}
+const count = (events: MatchEvent[], type: string, who?: number) => events.filter((e) => e.type === type && (who === undefined || ('who' in e && e.who === who))).length
+
+for (const [name, net] of Object.entries({
+  'in the same room': { lag: 1 },
+  'across an ocean': { lag: 6, jitter: 3 },
+  'on a bad connection': { lag: 9, jitter: 8, loss: 0.25, late: 15 },
+}))
+  it(`both players see the same match ${name}`, () => {
+    for (const seed of [5, 6, 7]) {
+      const [a, b] = play({ ...net, seed })
+      expect(a.duel.sure.winner).not.toBeNull()
+      expect(b.duel.sure.winner).toBe(1 - a.duel.sure.winner!)
+      expect(b.duel.sure.score).toEqual([...a.duel.sure.score].reverse())
+      expect(b.duel.sure.tick).toBe(a.duel.sure.tick)
+      expect([a.duel.split, b.duel.split]).toEqual([false, false])
+      for (const s of [a, b]) {
+        // Every point is told exactly once, and never one that did not happen.
+        expect([count(s.events, 'point', 0), count(s.events, 'point', 1)]).toEqual(s.duel.sure.score)
+        expect(count(s.events, 'over')).toBe(1)
+        expect(s.stuck).toBeLessThan(5)
+        const film = s.duel.tape.start()
+        for (const i of s.duel.tape.inputs) film.step(...i)
+        expect(film.score).toEqual(s.duel.sure.score)
+      }
+    }
+  })
+
+it('waits for a player who has gone quiet, and goes on when they are back', () => {
+  const a = new Duel(1, false)
+  const b = new Duel(1, true)
+  const still = { to: 0, burst: false }
+  for (let i = 0; i < 100; i++) a.step(still)
+  expect(a.stuck).toBe(true)
+  const at = a.live.tick
+  expect(at).toBeLessThan(60)
+  for (let i = 0; i < 30; i++) b.step(still)
+  a.receive(b.packet())
+  a.step(still)
+  expect(a.live.tick).toBe(at + 1)
+})
+
+it('notices when the two games are not the same', () => {
+  const a = new Duel(1, false)
+  const b = new Duel(2, true)
+  for (let i = 0; i < 600; i++) {
+    a.step({ to: 300, burst: false })
+    b.step({ to: -200, burst: false })
+    const [p, q] = [a.packet(), b.packet()]
+    a.receive(q)
+    b.receive(p)
+  }
+  expect(a.split || b.split).toBe(true)
+})
+
+it('ignores packets that make no sense', () => {
+  const a = new Duel(1, false)
+  for (const p of [{}, { from: 0, inputs: [NaN], have: 0, lead: 0 }, { from: 0, inputs: ['1'], have: 0, lead: 0 }, { from: 9, inputs: [1], have: 0, lead: 0 }, { from: 0, inputs: [1], have: 1e9, lead: 0 }]) a.receive(p as never)
+  a.step({ to: 0, burst: false })
+  expect(a.live.tick).toBe(1)
+  expect(a.packet().from).toBe(0)
+})

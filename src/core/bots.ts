@@ -1,0 +1,116 @@
+import { DASH, FACE, HALF, LIM, randoms, shoot, trace, WALK, type Ball, type Input, type Match, type ShotKind } from './sim'
+
+/**
+ * The bots, from newcomer to pro. They move a paddle through the same inputs as a
+ * person, with the same speed, stamina and burst. Only their eyes and their
+ * judgement differ.
+ */
+export interface Level {
+  name: string
+  label: string
+  about: string
+  color: string
+  /** Seconds before it reacts to a hit. */
+  react: number
+  /** How far off its guess is where the ball lands. */
+  miss: number
+  /** 0 to 1: how much of the spin it sees. */
+  read: number
+  /** Follows the ball with its eyes until this many seconds before it lands. 0: goes where it will land at once. */
+  chase: number
+  /** 0 to 1: how well it picks a spot away from the other paddle. */
+  aim: number
+  /** How often it puts something on the ball, and how often it spends a burst to attack. */
+  spin: number
+  attack: number
+  /** Spends its burst to save a ball that it would not reach. */
+  save: number
+}
+
+export const LEVELS: Level[] = [
+  { name: 'Proxima', label: 'Newcomer', about: 'Chases the ball and wears itself out.', color: '#ff6a4a', react: 0.65, miss: 0.185, read: 0, chase: 0.85, aim: 0, spin: 0.1, attack: 0, save: 0 },
+  { name: 'Arcturus', label: 'Casual', about: 'Gets most straight shots back. Spin fools it.', color: '#ff9a4d', react: 0.5, miss: 0.14, read: 0, chase: 1.25, aim: 0.15, spin: 0.2, attack: 0, save: 0.3 },
+  { name: 'Sol', label: 'Regular', about: 'Goes where the ball will land, if it flies straight.', color: '#ffd766', react: 0.4, miss: 0.12, read: 0.1, chase: 0, aim: 0.3, spin: 0.35, attack: 0.1, save: 0.6 },
+  { name: 'Procyon', label: 'Skilled', about: 'Starts to read spin, and aims away from you.', color: '#fff0c4', react: 0.3, miss: 0.092, read: 0.4, chase: 0, aim: 0.5, spin: 0.5, attack: 0.2, save: 0.8 },
+  { name: 'Vega', label: 'Expert', about: 'Bends the ball on purpose and saves its burst.', color: '#dfe8ff', react: 0.22, miss: 0.06, read: 0.7, chase: 0, aim: 0.7, spin: 0.6, attack: 0.35, save: 1 },
+  { name: 'Rigel', label: 'Master', about: 'Finds the open court and seldom guesses wrong.', color: '#a6c4ff', react: 0.15, miss: 0.034, read: 0.9, chase: 0, aim: 0.85, spin: 0.65, attack: 0.5, save: 1 },
+  { name: 'Alnitak', label: 'Pro', about: 'Reads everything. Knows when you are tired.', color: '#7ea6ff', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
+]
+
+interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean }
+
+export class Bot {
+  private rnd: () => number
+  private plan: Plan | null = null
+  private pressed = 0
+
+  constructor(private level: Level, private side: 0 | 1, seed: number) {
+    this.rnd = randoms(seed ^ 0x5bd1e995)
+  }
+
+  think(g: Match): Input {
+    const l = this.level
+    const me = g.p[this.side]
+    const now = g.tick / 60
+    let ball: Ball | null = null
+    let land = { y: 0, dy: 0, t: 99 }
+    for (const b of g.balls) {
+      if ((b.dir > 0) !== (this.side === 1)) continue
+      const t = trace(b)
+      if (t.t < land.t) { land = t; ball = b }
+    }
+    if (this.pressed > 0) this.pressed--
+    if (!ball || g.wait > 0) {
+      this.plan = null
+      // Drift home while there is nothing to do, with stamina to spare.
+      return this.go(me.stamina > 0.6 ? me.y * 0.5 : me.y)
+    }
+    if (this.plan?.ball !== ball) this.plan = this.decide(g, ball, land, now)
+    const plan = this.plan
+    if (now < plan.from) return this.go(me.y)
+
+    const straight = trace(ball, true).y
+    const near = 1 - Math.min(1, land.t / 1.6)
+    const guess = straight + (land.y - straight) * l.read + plan.err * (1 - 0.5 * near)
+    if (l.chase && land.t > l.chase) return this.go(ball.y + plan.err)
+    const spot = Math.max(-LIM, Math.min(LIM, guess - plan.off * HALF))
+    const boosted = plan.kind === 'comet' || plan.kind === 'stall'
+
+    const gap = Math.abs(spot - me.y) - HALF * 0.8
+    if (plan.save && me.charge >= 1 && land.t < 0.5 && gap > (me.tired ? 0 : WALK * land.t)) {
+      this.pressed = 3
+      return this.go(spot)
+    }
+    if (boosted && me.charge >= 1 && land.t < 0.14 && Math.abs(me.y - spot) < 0.4) this.pressed = 3
+    if (me.dash > 0) return this.go(boosted ? spot + plan.m * 0.05 : spot)
+    // To hit on the move, wait to one side and arrive with the ball.
+    const lead = boosted ? DASH * Math.min(land.t, 0.07) : WALK * Math.min(land.t, 0.25)
+    return this.go(spot - plan.m * lead + (land.t < 0.06 ? plan.m * 0.05 : 0))
+  }
+
+  private go(y: number): Input {
+    return { to: Math.round(Math.max(-LIM, Math.min(LIM, y)) * 1000), burst: this.pressed > 0 }
+  }
+
+  /** Once for every ball: which shot to play, and with which part of the paddle. */
+  private decide(g: Match, ball: Ball, land: { y: number; dy: number }, now: number): Plan {
+    const l = this.level
+    const r = this.rnd
+    const me = g.p[this.side]
+    const foe = g.p[1 - this.side]
+    let kind: ShotKind = r() < l.spin ? (r() < 0.55 ? 'curl' : 'cut') : 'set'
+    if (me.charge >= 1 && r() < l.attack) kind = r() < 0.55 ? 'comet' : 'stall'
+    const along = land.dy >= 0 ? 1 : -1
+    const m = kind === 'set' ? 0 : kind === 'cut' || kind === 'stall' ? -along : along
+    let off = (r() - 0.5) * 1.1
+    let far = -1
+    for (let k = -4; k <= 4; k++) {
+      const o = k * 0.19
+      const to = trace(shoot(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m)).y
+      const d = Math.abs(to - foe.y) * l.aim + r() * 0.7 * (1 - l.aim)
+      if (d > far) { far = d; off = o }
+    }
+    // Two dice make small mistakes common and big ones rare.
+    return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save }
+  }
+}
