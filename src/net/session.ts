@@ -1,4 +1,4 @@
-import { Duel, type DuelPacket } from './duel'
+import { ARRIVAL, Duel, type DuelPacket } from './duel'
 import { Link, type End } from './link'
 import type { Way } from './room'
 
@@ -63,7 +63,7 @@ export class Session {
   private begin(seed: number) {
     this.round++
     this.seed = seed
-    this.duel = new Duel(seed, !this.link.hosting)
+    this.duel = new Duel(seed, !this.link.hosting, undefined, this.round === 1 ? ARRIVAL : 0)
     this.sendAt = 0
     this.overAt = Infinity
     this.on.begin()
