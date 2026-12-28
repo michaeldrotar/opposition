@@ -2,7 +2,15 @@ import { Duel, type DuelPacket } from './duel'
 import { Link, type End } from './link'
 import type { Way } from './room'
 
+/** `split`: the two have different versions. `idle`: nobody wanted another match for a while. `lapsed`: nobody came back from a pause. */
+export type Ending = End | 'split' | 'idle' | 'lapsed'
+
 const whole = (v: unknown): v is number => Number.isInteger(v)
+
+/** How long a finished match stays connected for a rematch. */
+const LINGER = 300_000
+/** After a pause that nobody came back from, the other side only has to learn of it. */
+const FAREWELL = 1500
 
 /** Two people on one connection, playing match after match for as long as both want another. */
 export class Session {
@@ -15,9 +23,11 @@ export class Session {
   private foeWant = 0
   private seed = 0
   private sendAt = 0
+  /** When this match was over. */
+  private overAt = Infinity
 
-  constructor(name: string, readonly way: Way, private on: { change: () => void; begin: () => void; end: (why: End | 'split') => void }) {
-    this.link = new Link(name, { change: on.change, end: on.end, packet: (p) => this.receive(p) }, way)
+  constructor(name: string, readonly way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }) {
+    this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : why), packet: (p) => this.receive(p) }, way)
   }
 
   /** This player has asked for another match. */
@@ -28,6 +38,12 @@ export class Session {
   beat() {
     this.link.beat()
     const now = performance.now()
+    const lapsed = this.duel?.lapsed
+    if (lapsed || (this.duel && this.duel.sure.winner !== null)) this.overAt = Math.min(this.overAt, now)
+    if (now - this.overAt > (lapsed ? FAREWELL : LINGER)) {
+      this.leave()
+      return this.on.end(lapsed ? 'lapsed' : 'idle')
+    }
     if (!this.link.open || now < this.sendAt) return
     this.sendAt = now + (this.link.path === 'Via server' ? 60 : 30)
     this.link.send({ type: this.link.hosting ? 'snapshot' : 'inputs', round: this.round, want: this.want, seed: this.seed, ...this.duel?.packet() })
@@ -49,6 +65,7 @@ export class Session {
     this.seed = seed
     this.duel = new Duel(seed, !this.link.hosting)
     this.sendAt = 0
+    this.overAt = Infinity
     this.on.begin()
   }
 

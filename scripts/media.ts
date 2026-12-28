@@ -1,9 +1,10 @@
 /**
- * Records the demo video, by replaying moments from matches between bots in the real game.
+ * Records the videos, by replaying moments from matches between bots in the real game.
  *   npm i --no-save playwright ffmpeg-static
- *   npm run media              records public/media/demo.mp4 and demo.jpg, its first frame
- *   npm run media -- find      lists moments worth showing
- * Uses the installed Chrome. New rules or bots play out differently: find new moments and put them in SHOTS.
+ *   npm run media              records every film to public/media, each with a still picture
+ *   npm run media -- pros      records only that one
+ *   npm run media -- find 6 6  lists moments worth showing from matches between two levels, 0 to 6
+ * Uses the installed Chrome. New rules or bots play out differently: find new moments and put them in FILMS.
  */
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
@@ -13,8 +14,10 @@ import { Match, Tape, TICK, trace, type MatchEvent } from '../src/core/sim'
 
 /** `bots` are the levels on the left and right, `from` is a tick of the match, and `color` is what the right side wears. */
 interface Shot { seed: number; bots: [number, number]; from: number; secs: number; color: string }
-const SHOTS: Shot[] = [
-  // Two curving Comets. The first frame is also the still picture.
+/** `still` is the second of the film that its picture shows. */
+interface Film { size: { width: number; height: number }; fps: 30 | 60; crf: number; still: number; shots: Shot[] }
+const DEMO: Shot[] = [
+  // Two curving Comets.
   { seed: 146, bots: [5, 6], from: 4444, secs: 2.5, color: '#ff6a4a' },
   // A Stall brakes in front of the other paddle.
   { seed: 1014, bots: [5, 6], from: 4690, secs: 2.6, color: '#ffd766' },
@@ -27,9 +30,30 @@ const SHOTS: Shot[] = [
   // The last point, at 6:6.
   { seed: 505, bots: [6, 5], from: 10965, secs: 2.1, color: '#b98aff' },
 ]
+/** The best of the pros, for the front page. */
+const PROS: Shot[] = [
+  // Comet answers Comet.
+  { seed: 175, bots: [6, 6], from: 8419, secs: 2.5, color: '#ffb65c' },
+  // A Stall stops dead in front of the other paddle.
+  { seed: 278, bots: [6, 6], from: 1046, secs: 2.4, color: '#ff8fce' },
+  // A burst across the court, straight into a Stall.
+  { seed: 82, bots: [6, 6], from: 1531, secs: 2.4, color: '#5fe08a' },
+  // A save, then a fight at close range.
+  { seed: 173, bots: [6, 6], from: 6738, secs: 2.5, color: '#ff6a4a' },
+  // Three Comets in a row.
+  { seed: 82, bots: [6, 6], from: 3577, secs: 2.5, color: '#ffd766' },
+  // Another save across the whole court.
+  { seed: 219, bots: [6, 6], from: 7452, secs: 2.4, color: '#b98aff' },
+  // Split, with a Comet and a Stall in the air.
+  { seed: 260, bots: [6, 6], from: 1171, secs: 2.5, color: '#ff9a4d' },
+  // The last point, at 6:6.
+  { seed: 183, bots: [6, 6], from: 7110, secs: 2.5, color: '#ff6a4a' },
+]
 
-const FPS = 30
-const SIZE = { width: 960, height: 540 }
+const FILMS: Record<string, Film> = {
+  demo: { size: { width: 960, height: 540 }, fps: 30, crf: 23, still: 0, shots: DEMO },
+  pros: { size: { width: 1280, height: 720 }, fps: 60, crf: 25, still: 1.5, shots: PROS },
+}
 const OUT = fileURLToPath(new URL('../public/media/', import.meta.url))
 
 function players(seed: number, bots: [number, number]) {
@@ -52,7 +76,7 @@ function play({ seed, bots, from, secs }: Shot) {
   return { inputs: tape.inputs, points }
 }
 
-async function record() {
+async function record(name: string, { size, fps, crf, still, shots }: Film) {
   // @ts-ignore Installed only when recording.
   const { chromium } = await import('playwright')
   // @ts-ignore
@@ -68,11 +92,11 @@ async function record() {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] })
   try {
     const video = run([
-      '-f', 'image2pipe', '-framerate', `${FPS}`, '-c:v', 'png', '-i', '-',
+      '-f', 'image2pipe', '-framerate', `${fps}`, '-c:v', 'png', '-i', '-',
       '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-      '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', `${OUT}demo.mp4`,
+      '-c:v', 'libx264', '-preset', 'veryslow', '-crf', `${crf}`, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', `${OUT}${name}.mp4`,
     ])
-    for (const shot of SHOTS) {
+    for (const shot of shots) {
       // Smaller than the video, so that the score can be read when the video is small.
       const p = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 2 })
       p.on('pageerror', (e: Error) => console.error(e.message))
@@ -90,7 +114,7 @@ async function record() {
       await p.goto(`${server.resolvedUrls!.local[0]}play?dev`)
       await p.addStyleTag({ content: '#ui{display:none!important}' })
       await p.waitForFunction('window.op && document.fonts.ready.then(() => true)')
-      await p.evaluate(({ seed, color, from, inputs, points, size }: any) => {
+      await p.evaluate(({ seed, color, from, inputs, points, size, fps }: any) => {
         const { op, frame } = window as any
         // Without the menu bar, the court has the whole picture.
         Object.defineProperty(op.gfx, 'free', { get: () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight }), set() {} })
@@ -116,11 +140,11 @@ async function record() {
           frame()
           for (const id of ['view', 'over']) g.drawImage(document.getElementById(id) as HTMLCanvasElement, 0, 0, out.width, out.height)
           const png = out.toDataURL('image/png')
-          frame()
+          if (fps === 30) frame()
           return png
         }
-      }, { ...shot, ...play(shot), size: SIZE })
-      for (let left = Math.round(shot.secs * FPS); left > 0; left -= 10) {
+      }, { ...shot, ...play(shot), size, fps })
+      for (let left = Math.round(shot.secs * fps); left > 0; left -= 10) {
         const list: string[] = await p.evaluate((n: number) => Array.from({ length: n }, () => (window as any).shoot()), Math.min(10, left))
         for (const d of list) video.in.write(Buffer.from(d.split(',')[1], 'base64'))
       }
@@ -129,18 +153,17 @@ async function record() {
     }
     video.in.end()
     await video.done
-    await run(['-i', `${OUT}demo.mp4`, '-frames:v', '1', '-vf', 'scale=in_color_matrix=bt709:out_color_matrix=bt601:out_range=pc', '-q:v', '2', `${OUT}demo.jpg`]).done
+    await run(['-ss', `${still}`, '-i', `${OUT}${name}.mp4`, '-frames:v', '1', '-vf', 'scale=in_color_matrix=bt709:out_color_matrix=bt601:out_range=pc', '-q:v', '2', `${OUT}${name}.jpg`]).done
   } finally {
     await browser.close()
     await server.close()
   }
 }
 
-/** The best moments of each kind in some matches between strong bots. `from` is a second before the moment. */
-function find() {
+/** The best moments of each kind in some matches between two bots. `from` is a second before the moment. */
+function find(bots: [number, number]) {
   const found: Record<string, { score: number; text: string }[]> = { curve: [], stall: [], save: [], split: [], point: [] }
   for (let seed = 0; seed < 300; seed++) {
-    const bots: [number, number] = [5 + (seed % 2), 5 + ((seed >> 1) % 2)]
     const m = new Match(seed)
     const think = players(seed, bots)
     const log: { events: MatchEvent[]; y: number[]; balls: number; serving: boolean }[] = []
@@ -178,5 +201,6 @@ function find() {
   }
 }
 
-if (process.argv[2] === 'find') find()
-else await record()
+const [, , only, a = 6, b = 6] = process.argv
+if (only === 'find') find([+a, +b])
+else for (const [name, film] of Object.entries(FILMS)) if (!only || only === name) await record(name, film)

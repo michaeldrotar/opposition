@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
 import { randoms, type MatchEvent } from '../src/core/sim'
-import { Duel, type DuelPacket } from '../src/net/duel'
+import { Duel, type Ask, type DuelPacket } from '../src/net/duel'
 
 /** Two people play each other over a connection that is late, uneven and loses packets. Times are in ticks. */
 function play({ lag = 0, jitter = 0, loss = 0, late = 0, seed = 5 }) {
@@ -87,4 +87,117 @@ it('ignores packets that make no sense', () => {
   a.step({ to: 0, burst: false })
   expect(a.live.tick).toBe(1)
   expect(a.packet().from).toBe(0)
+})
+
+/** Two players, a tenth of a second apart. `run` plays on while each asks for something. */
+function friends() {
+  const [a, b] = [new Duel(1, false), new Duel(1, true)]
+  const post: [Duel, number, DuelPacket][] = []
+  let t = 0
+  const run = (seconds: number, askA: Ask = null, askB: Ask = null) => {
+    for (const end = t + seconds * 60; t < end; t++) {
+      for (; post.length && post[0][1] <= t; post.shift()) post[0][0].receive(post[0][2])
+      a.step({ to: 300, burst: false }, askA)
+      b.step({ to: -200, burst: false }, askB)
+      post.push([b, t + 6, a.packet()], [a, t + 6, b.packet()])
+    }
+  }
+  return { a, b, run }
+}
+
+it('pauses for both, then counts down', () => {
+  const { a, b, run } = friends()
+  run(2)
+  run(1, 'pause')
+  const at = a.live.tick
+  expect(at).toBe(120)
+  expect([a.holder, b.holder, b.live.tick]).toEqual([0, 1, at])
+  // The second player still needs a moment when the first is done.
+  run(1, 'pause', 'pause')
+  run(5, null, 'pause')
+  expect([a.holder, b.holder, a.live.tick, b.live.tick]).toEqual([1, 0, at, at])
+  run(1.5)
+  expect([a.holder, a.live.tick, b.live.tick]).toEqual([null, at, at])
+  expect(a.rest).toBe(b.rest)
+  expect(a.rest).toBeGreaterThan(60)
+  expect(a.rest).toBeLessThan(120)
+  run(5)
+  expect(a.live.tick).toBe(b.live.tick)
+  expect(a.live.tick).toBeGreaterThan(at + 100)
+  expect(b.sure.score).toEqual([...a.sure.score].reverse())
+  expect([a.split, b.split]).toEqual([false, false])
+  // A replay goes straight on.
+  expect(a.tape.inputs.length).toBe(a.sure.tick)
+})
+
+it('lets the other player end a pause, but only after 20 seconds', () => {
+  const { a, b, run } = friends()
+  run(2)
+  run(19, 'pause', 'resume')
+  expect([a.holder, b.holder]).toEqual([0, 1])
+  // It takes a while until the first player's game stops asking, and that is not another pause.
+  run(5, 'pause', 'resume')
+  expect([a.holder, b.holder, a.rest, b.rest, a.pauses]).toEqual([null, null, 0, 0, 2])
+  expect(a.live.tick).toBeGreaterThan(120)
+  run(1)
+  run(1, 'pause')
+  expect([a.holder, b.holder]).toEqual([0, 1])
+})
+
+it('gives each player three pauses', () => {
+  const { a, b, run } = friends()
+  run(1)
+  for (const left of [2, 1, 0]) {
+    run(1, 'pause')
+    expect([a.holder, a.pauses]).toEqual([0, left])
+    // The next one may come during the countdown.
+    run(1)
+  }
+  expect(a.canPause).toBe(false)
+  run(1, 'pause', 'pause')
+  expect([a.holder, b.holder, b.pauses]).toEqual([1, 0, 2])
+})
+
+it('ends a match that nobody comes back to', () => {
+  const { a, b, run } = friends()
+  run(2)
+  run(59, 'pause')
+  expect([a.late, b.late, a.endsIn]).toEqual([false, false, null])
+  run(2, 'pause')
+  expect([a.late, b.late]).toEqual([true, true])
+  expect(a.endsIn! / 60).toBeCloseTo(59, 0)
+  run(58, 'pause')
+  expect([a.lapsed, b.lapsed]).toEqual([false, false])
+  run(3, 'pause')
+  expect([a.lapsed, b.lapsed, a.sure.winner, b.sure.winner]).toEqual([true, true, null, null])
+})
+
+it('gives a minute more to whoever asks, up to five in a match', () => {
+  const { a, b, run } = friends()
+  const tap = 1 / 60
+  const left = () => [a, b].map((d) => Math.round(d.endsIn! / 60))
+  run(2)
+  run(70, 'pause')
+  expect(left()).toEqual([50, 50])
+  run(tap, 'stay')
+  run(1, 'pause')
+  run(tap, 'pause', 'stay')
+  run(1, 'pause')
+  expect(left()).toEqual([168, 168])
+  for (let i = 0; i < 5; i++) {
+    run(tap, 'stay')
+    run(1, 'pause')
+  }
+  expect([a.canStay, b.canStay]).toEqual([false, false])
+  const all = left()[0]
+  expect(all).toBeCloseTo(283, -1)
+  run(all - 40, 'pause')
+  run(4)
+  // The next pause has its own first minute, and then only what is left.
+  run(61, 'pause')
+  expect(left()[0]).toBeGreaterThan(36)
+  expect(left()[0]).toBeLessThan(41)
+  expect(a.canStay).toBe(false)
+  run(41, 'pause')
+  expect([a.lapsed, b.lapsed]).toEqual([true, true])
 })

@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows how the shots work and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online.
+A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online.
 
 ## Run
 
@@ -16,7 +16,7 @@ The first time, `npx convex dev` offers to run a database on your own computer, 
 
 The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), are copies of [Parallax](https://github.com/michaeldrotar/parallax)’s.
 
-To record the demo video again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. [`scripts/media.ts`](scripts/media.ts) picks the shots.
+To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. The front page plays `pros.mp4`. [`scripts/media.ts`](scripts/media.ts) picks the shots.
 
 Records and settings are kept in the browser. Those from the game’s old address, michaeldrotar.com/opposition, arrive through [`src/moved.ts`](src/moved.ts).
 
@@ -30,7 +30,15 @@ Records and settings are kept in the browser. Those from the game’s old addres
 
 Settings open from the start and pause screens. They turn the sound on or off. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
 
-`M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen. An online match can't be paused.
+`M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen.
+
+Pausing an online match stops it for both players, and a countdown of three seconds comes before it goes on. It works the same in every online match:
+
+- Each player has three pauses in a match.
+- For the first 20 seconds only whoever paused can resume. After that, both can.
+- After a minute the game asks both players whether they are still there, and ends the match a minute later. Either can ask for another minute, up to five in the whole match. A match that ends this way has no winner.
+
+Five minutes after a match without a rematch, the connection closes.
 
 ## Playing online
 
@@ -69,7 +77,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 ### Online
 
-[`src/net/duel.ts`](src/net/duel.ts) holds the netcode. Both browsers play the same match from the same seed and send each other only inputs. Each goes on with a guess at the other's, and when the real ones arrive it goes back and plays from there again. Neither side has an advantage: whoever runs ahead slows down slightly. Points count once both players' inputs are known. Each player is on the left, or at the bottom of a tall screen, in their own view.
+[`src/net/duel.ts`](src/net/duel.ts) holds the netcode. Both browsers play the same match from the same seed and send each other only inputs. Each goes on with a guess at the other's, and when the real ones arrive it goes back and plays from there again. Neither side has an advantage: whoever runs ahead slows down slightly. Points count once both players' inputs are known. A pause travels with the inputs, so both stop and go on at the same moment of the match, and a replay leaves it out. Each player is on the left, or at the bottom of a tall screen, in their own view.
 
 [`src/net/link.ts`](src/net/link.ts) connects the two over WebRTC, with [`convex/games.ts`](convex/games.ts) to list the games and pass on the connection details. If the browsers can’t reach each other directly, they try a Cloudflare TURN relay, and then [`api/relay.ts`](api/relay.ts) over a WebSocket. That relay only works once both players are on the same server, so they reconnect until they are. `/api/ice` gives out the TURN credentials. [`vercel.json`](vercel.json) points it at [stay-put-games](https://github.com/michaeldrotar/stay-put-games#relay-passes), which holds the key.
 
