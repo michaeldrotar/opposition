@@ -15,7 +15,7 @@ import { Court, YOU } from './court'
 import { Hands, type Means } from './hands'
 import './style.css'
 
-/** `home` leads to the bots, to finding a match, to hosting and to joining. `lost` is an online game that has come to an end. */
+/** `home` leads to the bots, to playing anybody, to hosting and to joining. `lost` is an online game that has come to an end. */
 type Mode = 'home' | 'bots' | 'seek' | 'host' | 'join' | 'lost' | 'play' | 'pause' | 'over' | 'replay'
 const MENUS: Mode[] = ['home', 'bots', 'seek', 'host', 'join', 'lost']
 interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[] }
@@ -149,7 +149,7 @@ function start() {
     const l = LEVELS[saved.level]
     $('who').innerHTML = inMenu() ? '' : rival ? `${dot(rival.name)}<b>${rival.name}</b> <span id="ping"></span>` : `<i style="--c:${l.color}"></i><b>${l.name}</b> <span>${l.label}</span>`
     const found = online?.link.foe
-    const search = !seeking() || mode === 'seek' ? '' : found ? `${found.name} is here` : 'Finding a match…'
+    const search = !seeking() || mode === 'seek' ? '' : found ? `${found.name} is here` : 'Finding a player…'
     if ($('search').textContent !== search) $('search').textContent = search
     const sheet = $('sheet')
     const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, seek: looking, host: hosting, join: joining, lost, pause, over: result }
@@ -197,7 +197,7 @@ function start() {
       <p>One ball, two paddles, first to 7.</p>
       <div class="ways">
         <button data-do="bots" data-first>${ICON.bot}<b>Play against AI</b><small>Seven rivals, from newcomer to pro</small></button>
-        ${canMeet ? `<button data-do="seek">${ICON.seek}<b>Find a match</b><small>Play whoever is looking for one too</small></button>
+        ${canMeet ? `<button data-do="seek">${ICON.seek}<b>Play anybody</b><small>Meet whoever is online, at any level</small></button>
         <button data-do="host">${ICON.host}<b>Host a game</b><small>Wait for a friend to join you</small></button>
         <button data-do="join">${ICON.join}<b>Join a game</b><small>Pick somebody who is hosting</small></button>` : ''}
       </div>
@@ -219,7 +219,7 @@ function start() {
     <section class="card">${back}
       <h2>${foe ? 'Found somebody' : 'Looking for an opponent'}</h2>
       <p class="big">${foe ? dot(foe.name) + foe.name : dot(saved.name) + saved.name}</p>
-      <p role="status">${foe ? 'Connecting. This takes a few seconds.' : 'You can play an AI in the meantime. Your match starts as soon as somebody turns up.'}</p>
+      <p role="status">${foe ? 'Connecting. This takes a few seconds.' : 'You can play an AI in the meantime. Your match starts as soon as somebody turns up, whatever their level.'}</p>
       <div class="pulse"></div>
       ${foe ? '' : '<div class="row"><button data-do="bots" data-first class="main">Play an AI while you wait</button></div>'}
     </section>`
@@ -266,7 +266,7 @@ function start() {
   const lost = () => `
     <section class="card">${back}
       <h2>${why === 'left' && rival ? `${rival.name} left` : ENDS[why][0]}</h2><p>${ENDS[why][1]}</p>
-      <div class="row">${way === 'seek' ? '<button data-do="seek" data-first class="main">Find another match</button>' : '<button data-do="host" data-first class="main">Host a game</button><button data-do="join">Join a game</button>'}</div>
+      <div class="row">${way === 'seek' ? '<button data-do="seek" data-first class="main">Play somebody else</button>' : '<button data-do="host" data-first class="main">Host a game</button><button data-do="join">Join a game</button>'}</div>
     </section>`
   const STILL = 'Are you still there?'
   const stay = () => `<div class="row">${online?.duel?.canStay ? '<button data-do="stay" class="main">I need more time</button>' : '<button aria-disabled="true">No more time left</button>'}</div>`
@@ -310,7 +310,7 @@ function start() {
     const foe = rival?.name
     const mine = (Object.keys(SHOTS) as ShotKind[]).filter((k) => shots[k]).map((k) => `<li class="${k}">${SHOTS[k].name} <b>${shots[k]}</b></li>`).join('')
     const title = foe ? (won ? `You beat ${foe}` : `${foe} wins`) : won ? (next ? `You beat ${l.name}` : 'You beat the pro') : `${l.name} wins`
-    const another = way === 'seek' ? '<button data-do="seek" data-first class="main">Find another match</button>' : ''
+    const another = way === 'seek' ? '<button data-do="seek" data-first class="main">Play somebody else</button>' : ''
     const buttons = rival && !online
       ? `${another}<button data-do="replay" ${another ? '' : 'data-first class="main"'}>Watch replay</button><button data-do="home">Main menu</button>`
       : rival && online

@@ -44,7 +44,7 @@ Five minutes after a match without a rematch, the connection closes.
 
 Everybody gets a random name, such as Blue Hippopotamus.
 
-**Find a match** brings together the next two people who look for one. Whoever waits can play a bot in the meantime, and goes over to the match as soon as it starts.
+**Play anybody** brings together the next two people who choose it, whatever their level. Whoever waits can play a bot in the meantime, and goes over to the match as soon as it starts.
 
 To play a friend, one player chooses **Host a game** and tells the other their name. The other chooses **Join a game** and picks it from the list. The match starts by itself. Anyone can join a game on the list, and leaving frees the place.
 
