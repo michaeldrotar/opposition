@@ -90,7 +90,7 @@ afterEach(() => {
 
 it('brings two players together, rarely asks the website during a match, and tries the relay when the other player goes quiet', async () => {
   const on = { change() {}, packet() {}, end() {} }
-  const links = [new Link('Blue Hippopotamus', on)]
+  const links = [new Link('Blue Hippopotamus', on, 'host')]
   const wait = async (ms: number) => {
     for (let t = 0; t < ms; t += 20) {
       for (const link of links) link.beat()
@@ -101,7 +101,7 @@ it('brings two players together, rarely asks the website during a match, and tri
   followGames((found) => { games = found })
   // The database in memory takes real time to start.
   await vi.waitUntil(async () => { await wait(20); return games?.length }, 10_000)
-  links.push(new Link('Red Otter', on, games![0].id))
+  links.push(new Link('Red Otter', on, { join: games![0].id }))
   await wait(8000)
   expect(links.map((l) => l.open)).toEqual([true, true])
 

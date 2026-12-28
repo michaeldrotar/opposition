@@ -1,5 +1,6 @@
 import { Duel, type DuelPacket } from './duel'
 import { Link, type End } from './link'
+import type { Way } from './room'
 
 const whole = (v: unknown): v is number => Number.isInteger(v)
 
@@ -15,8 +16,8 @@ export class Session {
   private seed = 0
   private sendAt = 0
 
-  constructor(name: string, private on: { change: () => void; begin: () => void; end: (why: End | 'split') => void }, joining: string | null = null) {
-    this.link = new Link(name, { change: on.change, end: on.end, packet: (p) => this.receive(p) }, joining)
+  constructor(name: string, readonly way: Way, private on: { change: () => void; begin: () => void; end: (why: End | 'split') => void }) {
+    this.link = new Link(name, { change: on.change, end: on.end, packet: (p) => this.receive(p) }, way)
   }
 
   /** This player has asked for another match. */

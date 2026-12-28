@@ -25,8 +25,8 @@ function view(game: Game, role: Role): Room {
   }
 }
 
-const openOnes = (ctx: QueryCtx) =>
-  ctx.db.query('games').withIndex('by_open', (q) => q.eq('open', true)).take(maxOpen)
+const openOnes = (ctx: QueryCtx, anyone?: true) =>
+  ctx.db.query('games').withIndex('by_open', (q) => q.eq('open', true).eq('anyone', anyone)).take(maxOpen)
 const seatOf = (ctx: QueryCtx, token: string) =>
   ctx.db.query('seats').withIndex('by_token', (q) => q.eq('token', token)).unique()
 
@@ -36,6 +36,17 @@ function newMember(token: string, name: string) {
 }
 const sit = (ctx: MutationCtx, game: Id<'games'>, token: string) =>
   ctx.db.insert('seats', { game, token, seen: Date.now() })
+async function open(ctx: MutationCtx, host: Game['host'], anyone?: true) {
+  const id = await ctx.db.insert('games', { host, open: true, ...(anyone && { anyone }) })
+  await sit(ctx, id, host.token)
+  await ctx.scheduler.runAfter(leaseMs, internal.games.sweep, { id })
+  return view((await ctx.db.get(id))!, 'host')
+}
+async function enter(ctx: MutationCtx, id: Id<'games'>, guest: Game['host']) {
+  await ctx.db.patch(id, { guest, open: false })
+  await sit(ctx, id, guest.token)
+  return view((await ctx.db.get(id))!, 'guest')
+}
 
 /** The guest's place is free again, and whoever comes next starts over with the host. */
 async function dropGuest(ctx: MutationCtx, { _id, host: { signal, ...host }, guest }: Game) {
@@ -59,10 +70,18 @@ export const host = mutation({
     const member = newMember(token, name)
     if (await seatOf(ctx, token)) return { status: 'gone' }
     if ((await openOnes(ctx)).length >= maxOpen) return { status: 'busy' }
-    const id = await ctx.db.insert('games', { host: member, open: true })
-    await sit(ctx, id, token)
-    await ctx.scheduler.runAfter(leaseMs, internal.games.sweep, { id })
-    return view((await ctx.db.get(id))!, 'host')
+    return open(ctx, member)
+  },
+})
+
+/** Play whoever has been looking for a match the longest, or wait for the next to look. */
+export const seek = mutation({
+  args: { token: v.string(), name: v.string() },
+  handler: async (ctx, { token, name }): Promise<RoomResponse> => {
+    const member = newMember(token, name)
+    if (await seatOf(ctx, token)) return { status: 'gone' }
+    const [waiting] = await openOnes(ctx, true)
+    return waiting ? enter(ctx, waiting._id, member) : open(ctx, member, true)
   },
 })
 
@@ -71,11 +90,9 @@ export const join = mutation({
   handler: async (ctx, { id, token, name }): Promise<RoomResponse> => {
     const guest = newMember(token, name)
     const game = await ctx.db.get(id)
-    if (!game) return { status: 'gone' }
+    if (!game || game.anyone) return { status: 'gone' }
     if (!game.open || (await seatOf(ctx, token))) return { status: 'full' }
-    await ctx.db.patch(id, { guest, open: false })
-    await sit(ctx, id, token)
-    return view((await ctx.db.get(id))!, 'guest')
+    return enter(ctx, id, guest)
   },
 })
 

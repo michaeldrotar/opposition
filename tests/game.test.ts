@@ -93,3 +93,12 @@ it('tells the relay which game a player is in', async () => {
   expect(await db.query(games.seat, { token: guest })).toEqual({ room: id, id: self, hostId })
   expect(await db.query(games.seat, { token: third })).toBeNull()
 })
+
+it('brings together the first two who look for a match, and the next two', async () => {
+  const seek = async (token: string, name: string) => (await db.mutation(games.seek, { token, name })) as Room
+  const first = await seek(guest, 'Red Otter')
+  expect(first).not.toHaveProperty('foe')
+  expect(await list()).toEqual([{ id, name: 'Blue Hippopotamus' }])
+  expect(await seek(third, 'Teal Falcon')).toMatchObject({ id: first.id, foe: { name: 'Red Otter' } })
+  expect(await seek('44444444-4444-4444-8444-444444444444', 'Pink Panda')).not.toHaveProperty('foe')
+})

@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows how the shots work and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against a friend online.
+A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows how the shots work and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online.
 
 ## Run
 
@@ -32,9 +32,15 @@ Settings open from the start and pause screens. They turn the sound on or off. O
 
 `M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen. An online match can't be paused.
 
-## Playing a friend
+## Playing online
 
-Everybody gets a random name, such as Blue Hippopotamus. One player chooses **Host a game** and tells the other their name. The other chooses **Join a game** and picks it from the list. The match starts by itself. Anyone can join a game on the list, and leaving frees the place. The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
+Everybody gets a random name, such as Blue Hippopotamus.
+
+**Find a match** brings together the next two people who look for one. Whoever waits can play a bot in the meantime, and goes over to the match as soon as it starts.
+
+To play a friend, one player chooses **Host a game** and tells the other their name. The other chooses **Join a game** and picks it from the list. The match starts by itself. Anyone can join a game on the list, and leaving frees the place.
+
+The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
 
 ## Counting visits and play
 
