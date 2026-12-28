@@ -30,23 +30,3 @@
   min-height: 44px;
   font: 500 22px/1 var(--serif);
 }
-#counting {
-  margin: 24px 0 12px;
-  min-height: 52px;
-  padding: 8px 26px;
-  border-radius: 14px;
-  color: var(--ink);
-  font-weight: 600;
-}
-#counting:active {
-  transform: scale(0.96);
-}
-/* The button and what it says keep their place until the page knows them. */
-#counting[hidden] {
-  display: inline-block;
-  visibility: hidden;
-}
-#counting-status:empty::before {
-  content: 'Counting is on for this site in this browser.';
-  visibility: hidden;
-}
