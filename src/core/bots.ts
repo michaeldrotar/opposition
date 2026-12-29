@@ -1,9 +1,9 @@
-import { DASH, FACE, randoms, TICK, W, type Ball, type Input, type Match, type ShotKind } from './sim'
+import { DASH, DIM, FACE, lightOn, randoms, TICK, W, type Ball, type Input, type Match, type ShotKind } from './sim'
 
 /**
- * The bots, from newcomer to pro. They move a paddle through the same inputs as a
- * person, with the same speed, stamina and burst. Only their eyes and their
- * judgement differ.
+ * The bots, from newcomer to grandmaster. They move a paddle through the same inputs
+ * as a person, with the same speed, stamina and burst, and see no more than a person
+ * can. Only their eyes and their judgement differ.
  */
 export interface Level {
   name: string
@@ -34,20 +34,25 @@ export const LEVELS: Level[] = [
   { name: 'Procyon', label: 'Skilled', about: 'Starts to read spin, and aims away from you.', color: '#fff0c4', react: 0.3, miss: 0.092, read: 0.4, chase: 0, aim: 0.5, spin: 0.5, attack: 0.2, save: 0.8 },
   { name: 'Vega', label: 'Expert', about: 'Bends the ball on purpose and saves its burst.', color: '#dfe8ff', react: 0.22, miss: 0.06, read: 0.7, chase: 0, aim: 0.7, spin: 0.6, attack: 0.35, save: 1 },
   { name: 'Rigel', label: 'Master', about: 'Finds the open court and seldom guesses wrong.', color: '#a6c4ff', react: 0.15, miss: 0.034, read: 0.9, chase: 0, aim: 0.85, spin: 0.65, attack: 0.5, save: 1 },
-  { name: 'Alnitak', label: 'Pro', about: 'Reads everything. Knows when you are tired.', color: '#7ea6ff', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
+  { name: 'Alnitak', label: 'Grandmaster', about: 'Reads every spin and hardly ever misses.', color: '#7ea6ff', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
 ]
 
 /** As fast as a bot's hand moves, which is slower than the fastest paddles. */
 const HAND = 1.4
 
-/** `y`, `straight` and `near` are what it last saw of the ball: where it was, where it seemed to go and how close it had come. `land` is where it knew then, at `seen`, that the ball would land. */
-interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean; y: number; straight: number; near: number; land: Landing; seen: number }
+interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean }
 interface Landing { y: number; dy: number; t: number }
+/** What it saw of a ball, and when: where it was, where it seemed to go, and where it will land. */
+interface Sight { y: number; straight: number; land: Landing; seen: number }
 
 export class Bot {
   private rnd: () => number
   private plan: Plan | null = null
   private pressed = 0
+  /** The balls that come towards it, as it last saw them. */
+  private sights = new Map<Ball, Sight>()
+  /** Where it last saw the other paddle. */
+  private across = 0
 
   constructor(private level: Level, private side: 0 | 1, seed: number) {
     this.rnd = randoms(seed ^ 0x5bd1e995)
@@ -57,6 +62,7 @@ export class Bot {
     const l = this.level
     const me = g.p[this.side]
     const now = g.tick / 60
+    this.look(g, now)
     const { half, lim, walk, open } = g.terms
     /** Without walls, the top is next to the bottom. */
     const round = (y: number) => (open && Math.abs(y) > W ? y - Math.sign(y) * 2 * W : y)
@@ -67,12 +73,9 @@ export class Bot {
     }
     let ball: Ball | null = null
     let land: Landing = { y: 0, dy: 0, t: 99 }
-    /** Behind the moon it goes by what it last saw, and doesn't know of a ball that it never saw. */
-    const hidden = (b: Ball) => !me.lantern && g.hides(b)
-    const last = this.plan
-    const mine = g.balls.filter((b) => (b.dir > 0) === (this.side === 1) && (b === last?.ball || !hidden(b))).sort((a, b) => Number(a.loose) - Number(b.loose))
-    for (const b of mine) {
-      const t = last && b === last.ball && hidden(b) ? { ...last.land, t: Math.max(0, last.land.t - now + last.seen) } : g.trace(b)
+    const mine = [...this.sights].sort(([a], [b]) => Number(a.loose) - Number(b.loose))
+    for (const [b, sight] of mine) {
+      const t = { ...sight.land, t: Math.max(0, sight.land.t - (now - sight.seen)) }
       // A meteor costs nothing, so it comes first only if that leaves time to get to the ball that does.
       const after = b.loose && ball && !ball.loose ? l.react * 1.3 + 0.1 + Math.abs(t.y - land.y) / pace : 0
       if (t.t + after < land.t) { land = t; ball = b }
@@ -85,13 +88,13 @@ export class Bot {
     }
     if (this.plan?.ball !== ball) this.plan = this.decide(g, ball, land, now)
     const plan = this.plan
-    if (!hidden(ball)) Object.assign(plan, { land, seen: now })
-    if (!hidden(ball) && (!ball.dark || ball.x * ball.dir < 0 || me.lantern)) Object.assign(plan, { y: ball.y, straight: g.trace(ball, true).y, near: 1 - Math.min(1, land.t / 1.6) })
     if (now < plan.from) return go(me.y)
 
-    const { straight, near } = plan
+    const { straight, ...sight } = this.sights.get(ball)!
+    /** How close the ball had come when it last saw it. */
+    const near = 1 - Math.min(1, sight.land.t / 1.6)
     const guess = round(straight + round(land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near))
-    if (l.chase && land.t > l.chase) return go(plan.y + plan.err)
+    if (l.chase && land.t > l.chase) return go(sight.y + plan.err)
     const spot = Math.max(-lim, Math.min(lim, guess - plan.off * (half + ball.r)))
     const boosted = plan.kind === 'comet' || plan.kind === 'stall'
 
@@ -107,13 +110,19 @@ export class Bot {
     return go(spot - plan.m * lead + (land.t < 0.06 ? plan.m * 0.05 : 0))
   }
 
+  /** Take in whatever a person could see from this side. It doesn't know of a ball that it never saw. */
+  private look(g: Match, now: number) {
+    const them = g.p[1 - this.side]
+    if (!g.terms.night || lightOn(g.lamps(this.side), this.side ? -FACE : FACE, them.y) > DIM) this.across = them.y
+    for (const b of this.sights.keys()) if (!g.balls.includes(b)) this.sights.delete(b)
+    for (const b of g.balls) if ((b.dir > 0) === (this.side === 1) && g.shown(b, this.side) > DIM) this.sights.set(b, { y: b.y, straight: g.trace(b, true).y, land: g.trace(b), seen: now })
+  }
+
   /** Once for every ball: which shot to play, and with which part of the paddle. */
   private decide(g: Match, ball: Ball, land: Landing, now: number): Plan {
     const l = this.level
     const r = this.rnd
     const me = g.p[this.side]
-    // In the dark, nobody can see the other paddle before a first firework.
-    const across = g.terms.fireworks && !g.rally ? 0 : g.p[1 - this.side].y
     let kind: ShotKind = r() < l.spin ? (r() < 0.55 ? 'curl' : 'cut') : 'set'
     if (me.charge >= 1 && r() < l.attack) kind = r() < 0.55 ? 'comet' : 'stall'
     const along = land.dy >= 0 ? 1 : -1
@@ -123,10 +132,10 @@ export class Bot {
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
       const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r)).y
-      const d = Math.abs(to - across) * l.aim + r() * 0.7 * (1 - l.aim)
+      const d = Math.abs(to - this.across) * l.aim + r() * 0.7 * (1 - l.aim)
       if (d > far) { far = d; off = o }
     }
     // Two dice make small mistakes common and big ones rare.
-    return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save, y: ball.y, straight: g.trace(ball, true).y, near: 0, land, seen: now }
+    return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save }
   }
 }

@@ -30,7 +30,7 @@ const DEMO: Shot[] = [
   // The last point, at 6:6.
   { seed: 109, bots: [6, 5], from: 10132, secs: 2.1, color: '#b98aff' },
 ]
-/** The best of the pros, for the front page. */
+/** The best of the grandmasters, for the front page. */
 const PROS: Shot[] = [
   // Comet answers Comet.
   { seed: 186, bots: [6, 6], from: 1979, secs: 2.5, color: '#ffb65c' },
