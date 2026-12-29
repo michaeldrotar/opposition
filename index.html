@@ -33,9 +33,9 @@
         </div>
         <p id="holiday" hidden></p>
         <p class="cta"><a class="play" href="/play">Play the demo</a><span>Play a friend online or one of {{many}} bots. Free in your browser, on a computer or phone.</span></p>
-        <video id="reel" src="/media/pros.mp4" poster="/media/pros.jpg" width="1280" height="720" autoplay muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+        <div class="moving"><video id="reel" src="/media/pros.mp4" poster="/media/pros.jpg" width="1280" height="720" muted loop playsinline aria-hidden="true" tabindex="-1"></video></div>
         <p class="hidden">Short moments from matches between two {{last}}s, most of them with anomalies. Balls swing around dark stars in the night, leave at the top and come back at the bottom, catch fire, and get caught in a twister. Meteors rain in, and a shield breaks to save a point. Twice, everything happens at once. In between, the pure game: one Comet answers another, and the last point is won at 6 all.</p>
-        <div class="foot"><small>Real matches between two {{last}}s, anomalies included.</small><button id="play">Pause video</button></div>
+        <div class="foot"><small>Real matches between two {{last}}s, anomalies included.</small></div>
       </div>
     </section>
 
@@ -44,9 +44,9 @@
         <h2>Absolute chaos</h2>
         <p>Dark stars, no walls, meteors, a twister. Anomalies break the rules of the game, one at a time or all at once.<span class="switch"> Switch them on and off, and watch two AIs cope.</span></p>
         <div class="arena">
-          <div class="court" id="court"><img src="/media/chaos.jpg" width="1280" height="720" loading="lazy" alt="A court full of anomalies: balls streak past dark stars, a twister and slow zones, and a shield stands behind a paddle." /></div>
+          <div class="court moving" id="court"><img src="/media/chaos.jpg" width="1280" height="720" loading="lazy" alt="A court full of anomalies: balls streak past dark stars, a twister and slow zones, and a shield stands behind a paddle." /></div>
           <div class="anomalies" id="anomalies" role="group" aria-label="Anomalies"></div>
-          <div class="foot"><p id="about" aria-live="polite"></p><button id="hold">Pause match</button></div>
+          <div class="foot"><p id="about" aria-live="polite"></p></div>
         </div>
         <p class="cta"><a class="play" id="these" href="/play?custom=">Play this</a><span>Anomalies are for <a href="#weekly">weekly challenges</a> and custom games. Ranked is the pure game: no anomalies, only you and your rival.</span></p>
       </div>
@@ -58,7 +58,7 @@
         <p>Five shots from moving and one button. The dotted line is where the ball looks like it is going, and at first it is all you see. The trail’s colour tells the truth.</p>
         <div id="board">
           <div>
-            <canvas id="lab" role="img" aria-label="The chosen shot, drawn from paddle to far side, beside the straight line it seems to follow"></canvas>
+            <div class="moving"><canvas id="lab" role="img" aria-label="The chosen shot, drawn from paddle to far side, beside the straight line it seems to follow"></canvas></div>
             <label for="spot"><small>Where the ball meets the paddle</small></label
             ><input type="range" id="spot" min="-100" max="100" value="-45" />
           </div>
@@ -86,8 +86,8 @@
                 <div class="meter b"><i id="c1" style="background: #ffb65c"></i></div>
               </div>
             </div>
-            <canvas id="match" role="img" aria-label="Two glowing paddles play a match on a nebula-filled court. Shots leave coloured trails."></canvas>
-            <div class="foot"><small>The thick bar is stamina, the thin orange one is the boost.</small><button id="go">Pause match</button></div>
+            <div class="moving"><canvas id="match" role="img" aria-label="Two glowing paddles play a match on a nebula-filled court. Shots leave coloured trails."></canvas></div>
+            <div class="foot"><small>The thick bar is stamina, the thin orange one is the boost.</small></div>
           </div>
           <div class="sides">
             <div>

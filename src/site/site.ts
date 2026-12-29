@@ -5,12 +5,12 @@ import { Bot, LEVELS } from '../core/bots'
 import { POWERUPS } from '../core/powerups'
 import { FACE, HALF, Match, randoms, shoot, SHOTS, TICK, trace, W, type Ball, type MatchEvent, type ShotKind } from '../core/sim'
 import './chaos'
+import { calm, moving } from './moving'
 import './pictures'
 import './weeks'
 
 type Point = [number, number]
 const $ = <T extends HTMLElement>(i: string) => document.getElementById(i) as T
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const ease = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 const COLOR: Record<ShotKind, string> = { set: '#e6ecff', curl: '#5cf0c6', cut: '#b995ff', comet: '#ffb65c', stall: '#ff86c6' }
@@ -138,14 +138,15 @@ class Stage {
 }
 
 const reel = $<HTMLVideoElement>('reel')
-const reelLabel = () => ($('play').textContent = reel.paused ? 'Play video' : 'Pause video')
-reel.onplay = reel.onpause = reelLabel
-$('play').onclick = () => { if (reel.paused) void reel.play().catch(reelLabel); else reel.pause() }
-if (still) {
-  reel.autoplay = false
-  reel.pause()
-}
-reelLabel()
+let rolling = false
+const roll = moving(reel.parentElement!, 'video', (go) => {
+  rolling = go
+  if (!go) reel.pause()
+  // A phone that saves power plays it only when asked to.
+  else void reel.play().catch(({ name }) => { if (name === 'NotAllowedError') roll(false) })
+})
+// A browser can also pause it by itself.
+reel.onpause = () => { if (rolling && reel.paused) roll(false) }
 
 // Two bots play a whole match, by the rules of the game. It starts with two of the best.
 const pair = [LEVELS.length - 1, LEVELS.length - 1]
@@ -155,7 +156,7 @@ let bots: Bot[]
 const trails = new Map<Ball, Point[]>()
 let says: { text: string; x: number; y: number; c: string; t: number }[] = []
 const flash = [0, 0]
-let on = !still
+let on = false
 let over = 0
 function begin() {
   game = new Match(Math.floor(Math.random() * 1e9))
@@ -169,7 +170,7 @@ function begin() {
     $(`s${i}`).style.background = LEVELS[l].color
   })
   // Without motion, show a moment of play instead of the wait for the serve.
-  if (!on) for (let i = 0; i < 60 * 6; i++) step()
+  if (calm.matches && !on) for (let i = 0; i < 60 * 6; i++) step()
 }
 
 function note(e: MatchEvent) {
@@ -254,9 +255,7 @@ function drawMatch() {
     $(`c${i}`).style.width = `${p.charge * 100}%`
   })
 }
-const label = () => ($('go').textContent = on ? 'Pause match' : 'Play match')
-$('go').onclick = () => { on = !on; label() }
-label()
+const play = moving($('match').parentElement!, 'match', (go) => { on = go })
 /** The levels to choose from, the best at the top. */
 for (const side of [0, 1]) {
   const list = $(`side${side}`)
@@ -267,12 +266,11 @@ for (const side of [0, 1]) {
     if (!b) return
     pair[side] = Number(b.dataset.l)
     mark()
-    on = !still || on
-    label()
+    if (!calm.matches) play(true)
     begin()
     drawMatch()
     // On a phone, the match can be off the screen by now.
-    document.querySelector('.hud')!.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+    document.querySelector('.hud')!.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' })
   }
   mark()
 }
@@ -291,18 +289,21 @@ const SAY: Record<ShotKind, string> = {
 const WAY: Record<ShotKind, number> = { set: 0, curl: 1, comet: 1, cut: -1, stall: -1 }
 let shot: ShotKind = 'curl'
 let time = 0
+let flying = false
+/** Show the finished picture instead of a moment of it. */
+let whole = calm.matches
+const finish = () => { if (!flying) { whole = true; drawBoard() } }
 $('pick').innerHTML = (Object.keys(SHOTS) as ShotKind[]).map((k) => `<button data-k="${k}" style="--c:${COLOR[k]}"><i></i><b>${SHOTS[k].name}</b><span>${SAY[k]}</span></button>`).join('')
 const pick = (k: ShotKind) => {
   shot = k
   time = 0
   for (const b of $('pick').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === k))
 }
-$('pick').onclick = (e) => { const b = (e.target as Element).closest('button'); if (b) { pick(b.dataset.k as ShotKind); if (still) drawBoard(true) } }
-spot.oninput = () => { time = Math.min(time, 1.1); if (still) drawBoard(true) }
+$('pick').onclick = (e) => { const b = (e.target as Element).closest('button'); if (b) { pick(b.dataset.k as ShotKind); finish() } }
+spot.oninput = () => { time = Math.min(time, 1.1); finish() }
 pick('curl')
 
-/** With `whole`, the finished picture instead of a moment of it. */
-function drawBoard(whole: boolean) {
+function drawBoard() {
   const LEAD = 1
   const { g } = board
   const off = Number(spot.value) / 100
@@ -350,23 +351,28 @@ function drawBoard(whole: boolean) {
   if (t >= LEAD + lands.t + 1.6) time = 0
 }
 
-const seen: Record<string, boolean> = { match: false, lab: false }
-const watch = new IntersectionObserver((list) => list.forEach((e) => (seen[e.target.id] = e.isIntersecting)))
-const sizes = new ResizeObserver(() => { show.size(); board.size(); drawMatch(); drawBoard(still) })
-for (const id of ['match', 'lab']) { watch.observe($(id)); sizes.observe($(id)) }
+moving($('lab').parentElement!, 'shot', (go) => {
+  flying = go
+  if (go && whole) {
+    whole = false
+    time = 0
+  }
+})
+const sizes = new ResizeObserver(() => { show.size(); board.size(); drawMatch(); drawBoard() })
+for (const id of ['match', 'lab']) sizes.observe($(id))
 let last = 0
 let acc = 0
 function frame(now: number) {
   requestAnimationFrame(frame)
   const dt = Math.min(0.05, (now - last) / 1000)
   last = now
-  if (seen.match && on) {
+  if (on) {
     for (acc += dt; acc > TICK; acc -= TICK) step()
     drawMatch()
   }
-  if (seen.lab && !still) {
+  if (flying) {
     time += dt
-    drawBoard(false)
+    drawBoard()
   }
 }
 requestAnimationFrame(frame)

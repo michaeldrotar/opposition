@@ -4,9 +4,9 @@ import { Match, TICK } from '../core/sim'
 import type { Rule } from '../core/weekly'
 import { Gfx } from '../gfx/gfx'
 import { Court } from '../play/court'
+import { calm } from './moving'
 
 /** A match between two AIs, drawn as in the game but without its sounds. There is only one, which goes wherever it is asked for. */
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const stage = document.createElement('div')
 stage.className = 'preview'
 stage.ariaHidden = 'true'
@@ -25,7 +25,9 @@ view.addEventListener('webglcontextlost', () => gone())
 let custom = ''
 /** Show the whole court, instead of filling the place with it. */
 let whole = false
-let paused = false
+/** Until somebody says so, it plays unless motion is reduced. */
+let paused: boolean | null = null
+const still = () => paused ?? calm.matches
 let match: Match
 let bots: Bot[] = []
 /** Is told what Chaos picks for every point. */
@@ -81,21 +83,21 @@ function draw(now: number, dt: number) {
 function play(now: number) {
   frame = requestAnimationFrame(play)
   // Only what somebody can see.
-  const dt = seen && !paused ? Math.min(0.1, (now - last) / 1000) : 0
+  const dt = seen && !still() ? Math.min(0.1, (now - last) / 1000) : 0
   last = now
   if (!dt) return
   for (acc += dt; acc >= TICK; acc -= TICK) step()
   draw(now, dt)
 }
 new IntersectionObserver((all) => { seen = all.at(-1)!.isIntersecting }).observe(stage)
-new ResizeObserver(() => { if ((still || paused) && stage.clientWidth) draw(performance.now(), 0) }).observe(stage)
+new ResizeObserver(() => { if (still() && stage.clientWidth) draw(performance.now(), 0) }).observe(stage)
 
 /** Play by a rule behind what is in this place, until what this returns is called or another place takes the match. `lost` is called if the browser takes the picture away. */
 export function show(place: HTMLElement, rule: Pick<Rule, 'custom'>, twist: (name: string) => void, lost: () => void, all = false) {
   end()
   custom = rule.custom
   whole = all
-  paused = false
+  paused = null
   tell = twist
   gone = lost
   place.prepend(stage)
@@ -105,13 +107,13 @@ export function show(place: HTMLElement, rule: Pick<Rule, 'custom'>, twist: (nam
   // It fades in from here.
   void stage.offsetWidth
   stage.classList.add('on')
-  if (!still) frame = requestAnimationFrame(play)
+  frame = requestAnimationFrame(play)
   return () => { if (stage.parentElement === place) hide() }
 }
 /** Go on by other rules at once. */
 export function change(rules: string) {
   match.adjust((custom = rules))
-  if (!still && !paused) return
+  if (!still()) return
   // Long enough for it to show.
   skip(1)
   draw(performance.now(), 0)
@@ -120,7 +122,7 @@ export const pause = (is: boolean) => { paused = is }
 /** It goes on while it fades out. */
 function hide() {
   stage.classList.remove('on')
-  leaving = window.setTimeout(end, still ? 0 : 200)
+  leaving = window.setTimeout(end, calm.matches ? 0 : 200)
 }
 function end() {
   clearTimeout(leaving)

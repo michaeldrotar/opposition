@@ -21,6 +21,7 @@ import { dayOf, followWeeks, isPast, pastWeeks, thisWeek, weekOf } from '../net/
 import { Court, YOU } from './court'
 import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
+import { PAUSE, PLAY } from './icons'
 import { filterForm, fits, sift, siftedBy } from './filter'
 import { alike, leaves, named, opens, stands, waits, type Lobby, type Stage } from './lobbies'
 import { opponents } from './opponents'
@@ -31,6 +32,7 @@ import { press, rulesForm, sameCourt, slide } from './rules'
 import { picks, shelfOf, starred, used, type Shelf } from './shelf'
 import { fit, icons, nameIcons, namesOf } from './tags'
 import { about, teaser, weeklyScreen } from './weekly'
+import './block.css'
 import './style.css'
 
 /** `home` leads to `versus`, the standard game, to the `weekly` challenges and to `online`, the custom games to join. `custom` is the screen to make one on. `bots` picks an AI for any of them. `code` is for typing in a friend's. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is the lobby, where a player waits for another. `found` counts down to an online match. `lost` is an online game that has come to an end. */
@@ -61,8 +63,8 @@ const ICON = {
   week: '<svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500V6M15.500 3.500V6"/><circle cx="12" cy="15.200" r="1.600"/></svg>',
   add: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   filter: '<svg viewBox="0 0 24 24"><path d="M4 6.500h16M7 12h10M10 17.500h4"/></svg>',
-  play: '<svg viewBox="0 0 24 24"><path d="M8 5l11 7l-11 7z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
+  play: PLAY,
+  pause: PAUSE,
   here: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4.500 4-6 7.500-6s6.500 1.500 7.500 6"/></svg>',
   connecting: '<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-8 8"/></svg>',
   ended: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',

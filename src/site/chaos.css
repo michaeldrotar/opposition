@@ -20,7 +20,7 @@
   border-radius: 16px;
   background: #000;
 }
-.court > *,
+.court > :is(img, .preview),
 .court canvas {
   position: absolute;
   inset: 0;
@@ -104,7 +104,7 @@
   color: var(--ice);
 }
 /* Nothing to switch without WebGL 2. */
-.alone :is(.anomalies, .foot, .switch) {
+.alone :is(.anomalies, .foot, .switch, .press, .block) {
   display: none;
 }
 .alone .arena {
