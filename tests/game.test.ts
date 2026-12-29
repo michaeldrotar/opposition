@@ -50,6 +50,14 @@ it('leads a friend to a game that is not on the list', async () => {
   expect(await invitation()).toBeNull()
 })
 
+it('tells everybody what a custom game changes before they join', async () => {
+  const { id, code, custom } = (await db.mutation(games.host, { token: third, name: 'Teal Falcon', custom: 'stamina:off, points:3, <b>:x, ball:warp' })) as Room
+  expect(custom).toBe('points:3, stamina:off')
+  expect(await list()).toContainEqual({ id, name: 'Teal Falcon', custom })
+  expect(await db.query(games.invitation, { code: code! })).toMatchObject({ custom })
+  expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom })
+})
+
 it('keeps the code of a game that is put up again, unless somebody else has it', async () => {
   const again = async (code: string, token: string) => ((await db.mutation(games.host, { token, name: 'Teal Falcon', code })) as Room).code
   const { code } = (await see(host)) as Room

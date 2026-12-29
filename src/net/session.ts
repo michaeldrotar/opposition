@@ -36,8 +36,8 @@ export class Session {
   private reported = false
   private since = 0
 
-  constructor(name: string, readonly way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }) {
-    this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : why), packet: (p) => this.receive(p) }, way)
+  constructor(name: string, readonly way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }, custom?: string) {
+    this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : why), packet: (p) => this.receive(p) }, way, custom)
   }
 
   /** This player has asked for another match. */
@@ -110,7 +110,7 @@ export class Session {
   private begin(seed: number) {
     this.round++
     this.seed = seed
-    this.duel = new Duel(seed, !this.link.hosting, undefined, this.round === 1 ? ARRIVAL : 0)
+    this.duel = new Duel(seed, !this.link.hosting, undefined, this.round === 1 ? ARRIVAL : 0, this.link.room?.custom)
     this.sendAt = 0
     this.overAt = Infinity
     this.on.begin()

@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online.
+A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online, by the standard rules or by your own.
 
 ## Run
 
@@ -48,6 +48,34 @@ Everybody gets a random name, such as Blue Hippopotamus.
 
 The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
 
+## Custom games
+
+**Custom game** changes the rules, for a match against a bot or one hosted online, public or private. The match in the background plays by them. The browser keeps the last ones.
+
+| | Choices, the standard one in bold |
+| --- | --- |
+| Points to win | 3, 5, **7**, 11, 15 |
+| Time limit | **none**, 1, 2, 3 or 5 minutes |
+| Ball speed | slow, **normal**, fast, very fast |
+| Long rallies speed up | never, **normally**, quickly |
+| Balls | **1**, 2, 3 |
+| Spin | off, **normal**, wild |
+| Landing marks | **on**, off |
+| Paddle speed | **normal**, fast, follows you: the paddle is always where the pointer is, and doesn't tire |
+| Paddle size | small, **normal**, large |
+| Stamina | **on**, off |
+| Burst | off, **normal**, quick refill |
+| Quicken, Split, Charge, Lantern, Well and Veil | **on** or off, each by itself |
+| Power-ups appear | rarely, **normally**, often |
+
+- When time is up, the rally in play decides. If that makes it even, the next point wins.
+- The list of games, the invitation and the countdown show what a hosted game changes. A rematch keeps it.
+- Custom matches don't count in the results against bots, and ranked matches are never custom.
+- Without landing marks, a Lantern still shows where the ball will land.
+- Bots play by the same rules. They move a paddle that follows the hand no faster than a person would.
+
+[`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:3, stamina:off`, which holds only what differs from the standard game. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
+
 ## Ranked matches
 
 **Play ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the leagues and the limits.
@@ -75,12 +103,14 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private`, `rank` or `join`) |
-| `match_over` | Somebody wins | the same, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
-| `replay_watched` | A replay starts | the same as `match_started` |
-| `player_searched` | Looking for somebody online | `way` |
-| `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished` |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private`, `rank` or `join`), `rules` of a custom game, and `rematch` if the last match was against the same rival by the same rules |
+| `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
+| `replay_watched` | A replay starts | the same as `match_over` until `won` |
+| `player_searched` | Looking for somebody online | `way`, and `rules` of a custom game |
+| `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, and `rules` of a custom game |
 | `game_left` | Leaving, from count.js | adds the `screen` |
+
+`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
 
 ## Rules
 

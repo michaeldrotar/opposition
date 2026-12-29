@@ -1,7 +1,7 @@
 import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
-import { FACE, HALF, trace, W, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, SHOTS } from '../core/sim'
+import { FACE, trace, W, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Terms, SHOTS } from '../core/sim'
 
 export const YOU: RGB = [0.42, 0.66, 1]
 const WHITE: RGB = [1, 1, 1]
@@ -87,7 +87,7 @@ export class Court {
         if (!quiet) s.note(-3, { vol: 0.16, pan, dur: 0.7 })
       } else if (e.type === 'mote') {
         this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
-        this.say(TOLD[e.kind], e.x, e.y - 0.08, MOTE[e.kind])
+        this.say(e.kind === 'charge' && !m.terms.refill ? 'Charge · stamina full' : TOLD[e.kind], e.x, e.y - 0.08, MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
       } else if (e.type === 'burst') {
         this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
@@ -174,6 +174,13 @@ export class Court {
         g.arc(x, y, 0.045 + 0.1 * q, 0.0014, g.t * 1.5 + n * 2.1, 2.4, MOTE.well, a * 0.7 * (1 - q))
       }
     }
+    if (m.terms.time < Infinity) {
+      const s = Math.ceil(m.left)
+      const text = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : m.score[0] === m.score[1] ? 'Next point wins' : 'Last rally'
+      const [x, y] = this.tall ? [W - 0.1, 0.05] : [0.03, W - 0.05]
+      g.text(text, x, y, big * (s ? 0.5 : 0.36), s > 10 ? WALL : [1, 0.62, 0.3], 0.85, !this.tall ? 'left' : s ? 'center' : 'right', 500)
+    }
+
     for (const o of m.motes) {
       const early = o.age < 0
       const a = early ? 0.22 : ease(clamp(o.age * 3)) * clamp((14 - o.age) / 2) * 0.78 + 0.22 * clamp((14 - o.age) / 2)
@@ -201,7 +208,7 @@ export class Court {
     // Where a ball looks as if it will land. Spin and a well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will.
     const lit = m.p[0].lantern > 0
     const guide = lit ? MOTE.lantern : this.you
-    if (this.marker && m.wait <= 0)
+    if (this.marker && (m.terms.guide || lit) && m.wait <= 0)
       for (const b of m.balls) {
         if (b.dir > 0 || (b.dark && b.x < 0 && !lit)) continue
         const path: [number, number][] = []
@@ -227,7 +234,7 @@ export class Court {
       g.disc(X(x, y), Y(x, y), 0.0135, scale(mix(c, WHITE, 0.55), 1.5), a, strong ? 0.15 : 0.1, 0.5)
     }
 
-    m.p.forEach((p, i) => this.paddle(g, p, i, k))
+    m.p.forEach((p, i) => this.paddle(g, p, i, k, m.terms))
     if (this.cursor !== null) {
       const t = clamp(this.cursor, -W, W)
       g.line(X(-FACE - 0.05, t - 0.012), Y(-FACE - 0.05, t - 0.012), X(-FACE - 0.05, t + 0.012), Y(-FACE - 0.05, t + 0.012), 0.002, this.you, 0.7)
@@ -238,7 +245,7 @@ export class Court {
   }
 
   /** Lit from within by the stamina it has left, with its burst in a small ring behind it. */
-  private paddle(g: Gfx, p: Player, i: number, k: number) {
+  private paddle(g: Gfx, p: Player, i: number, k: number, { half, refill }: Terms) {
     const u = (i ? 1 : -1) * (FACE + 0.018)
     const y = p.py + (p.y - p.py) * k
     const c = i ? this.foe : this.you
@@ -246,10 +253,11 @@ export class Court {
     const body = p.tired ? ([0.7, 0.16, 0.12] as RGB) : c
     const a = p.tired ? 0.55 + 0.25 * Math.sin(g.t * 5) : 1
     const bar = (v: number, half: number, r: number, c: RGB, a: number, glow: number, gs: number) => g.line(this.X(u, v - half), this.Y(u, v - half), this.X(u, v + half), this.Y(u, v + half), r, c, a, glow, gs)
-    if (p.dash > 0) for (const n of [1, 2, 3]) bar(y - p.lean * n * 0.05, HALF, 0.01, [1, 0.5, 0.12], 0.3 / n, 0.05, 0.4)
-    const len = HALF - 0.0125
+    if (p.dash > 0) for (const n of [1, 2, 3]) bar(y - p.lean * n * 0.05, half, 0.01, [1, 0.5, 0.12], 0.3 / n, 0.05, 0.4)
+    const len = half - 0.0125
     bar(y, len, 0.0125, scale(body, 0.34), 1, 0.05 + flash * 0.08, (0.3 + flash) * a)
     if (p.stamina > 0.02) bar(y, len * p.stamina, 0.0075, scale(mix(p.hot > 0 ? [1, 0.6, 0.2] : body, WHITE, 0.35 + flash * 0.3), 1.1 + flash), a, 0.05, 0.5)
+    if (!refill) return
     const x = this.X(u * 1.075, y)
     const z = this.Y(u * 1.075, y)
     const ready = p.charge >= 1

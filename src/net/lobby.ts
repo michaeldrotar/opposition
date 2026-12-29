@@ -70,15 +70,16 @@ export class Seat {
   private id = ''
   /** What a ranked match is signed with. */
   keys: CryptoKeyPair | null = null
-  constructor(private name: string) {}
+  /** `custom`: what a game hosted from here changes about the rules. */
+  constructor(private name: string, private custom?: string) {}
 
   async take(way: Way): Promise<RoomResponse> {
-    const { token, name } = this
+    const { token, name, custom } = this
     if (typeof way === 'string') await left
     if (way === 'rank') this.keys = await newKeys()
     const room = await (typeof way === 'object' ? client().mutation(games.join, { id: idOf(way.join), token, name })
       : this.keys ? client().mutation(games.seek, { token, name, rules: RULES, key: await publicKey(this.keys) })
-      : client().mutation(games.host, { token, name, code, ...(way === 'private' && { unlisted: true }) }))
+      : client().mutation(games.host, { token, name, code, ...(way === 'private' && { unlisted: true }), ...(custom && { custom }) }))
     if ('id' in room) this.id = room.id
     if ('code' in room) code = room.code
     return room

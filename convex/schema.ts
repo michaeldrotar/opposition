@@ -28,6 +28,8 @@ export default defineSchema({
     code: v.optional(v.string()),
     /** It is not on the list, and takes the code to join. */
     unlisted: v.optional(v.literal(true)),
+    /** What a custom game changes about the rules. */
+    custom: v.optional(v.string()),
     /** It is not on the list either: its host is looking for a ranked match. */
     ranked: v.optional(v.literal(true)),
     rules: v.optional(v.number()),

@@ -4,9 +4,9 @@ import { randoms, type MatchEvent } from '../src/core/sim'
 import { Duel, type Ask, type DuelPacket } from '../src/net/duel'
 
 /** Two people play each other over a connection that is late, uneven and loses packets. Times are in ticks. */
-function play({ lag = 0, jitter = 0, loss = 0, late = 0, seed = 5 }) {
+function play({ lag = 0, jitter = 0, loss = 0, late = 0, seed = 5, custom = '' }) {
   const rnd = randoms(seed)
-  const sides = [false, true].map((flip, i) => ({ duel: new Duel(seed, flip, 3), bot: new Bot(LEVELS[3 + i], 0, seed + i), post: [] as { at: number; p: DuelPacket }[], events: [] as MatchEvent[], due: 0, stuck: 0, end: 0 }))
+  const sides = [false, true].map((flip, i) => ({ duel: new Duel(seed, flip, 3, 0, custom), bot: new Bot(LEVELS[3 + i], 0, seed + i), post: [] as { at: number; p: DuelPacket }[], events: [] as MatchEvent[], due: 0, stuck: 0, end: 0 }))
   for (let t = 0; t < 60 * 60 * 8; t++) {
     sides.forEach((s, i) => {
       if (i && t < late) return
@@ -33,6 +33,7 @@ for (const [name, net] of Object.entries({
   'in the same room': { lag: 1 },
   'across an ocean': { lag: 6, jitter: 3 },
   'on a bad connection': { lag: 9, jitter: 8, loss: 0.25, late: 15 },
+  'by custom rules': { lag: 6, jitter: 3, custom: 'time:1, ball:fast, balls:2, spin:wild, paddle:free, size:small, often:often' },
 }))
   it(`both players see the same match ${name}`, () => {
     for (const seed of [5, 6, 7]) {
@@ -85,9 +86,8 @@ it('waits for a player who has gone quiet, and goes on when they are back', () =
   expect(a.live.tick).toBe(at + 1)
 })
 
-it('notices when the two games are not the same', () => {
+it.each([['seeds', new Duel(2, true)], ['rules', new Duel(1, true, 7, 0, 'guide:off')]])('notices when the two games have different %s', (_, b) => {
   const a = new Duel(1, false)
-  const b = new Duel(2, true)
   for (let i = 0; i < 600; i++) {
     a.step({ to: 300, burst: false })
     b.step({ to: -200, burst: false })
