@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { HOLIDAYS, TURNS } from '../src/core/weekly'
+import { HOLIDAYS } from '../src/core/weekly'
 import { leaseMs, toCode, type GameMode, type Room } from '../src/net/room'
-import { database } from './convex'
+import { database, recorded } from './convex'
 
 const { games } = api
 const host = '11111111-1111-4111-8111-111111111111'
@@ -54,9 +54,10 @@ describe('a lobby', () => {
   })
   it.each<[string, Kind]>([
     ['other rules', { custom: 'points:3' }],
-    ['the weekly challenge', { custom: 'walls:off', mode: 'weekly' }],
+    ['the weekly challenge', { custom: 'zones:slow', mode: 'weekly' }],
     ['another version', { rules: 2 }],
   ])('never brings together somebody who wants %s', async (_, more) => {
+    await recorded(db, 'Nebula')
     await open(guest)
     expect((await open(third, more)).foe).toBeUndefined()
     expect((await admit(third, true)).foe).toBeUndefined()
@@ -126,22 +127,19 @@ it('tells everybody what a custom game changes before they join', async () => {
   expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom })
 })
 
-it.each([...TURNS, ...HOLIDAYS])('tells everybody that a game of $name is a weekly challenge, if it is', async ({ custom: rules }) => {
-  const hosting = async (token: string, custom: string) => (await db.mutation(games.host, { token, name: 'Teal Falcon', rules: 1, custom, mode: 'weekly' })) as Room
-  const { id, code, custom, mode } = await hosting(third, rules)
-  expect([custom, mode]).toEqual([rules, 'weekly'])
-  expect(await list()).toContainEqual({ id, name: 'Teal Falcon', custom, mode })
-  expect(await db.query(games.invitation, { code: code! })).toMatchObject({ custom, mode })
-  expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom, mode })
-  expect(await hosting('44444444-4444-4444-8444-444444444444', 'walls:off, points:3')).not.toHaveProperty('mode')
+it('tells everybody that a game is a weekly challenge', async () => {
+  const { custom } = await recorded(db, 'First snow')
+  const kind = { custom, mode: 'weekly' as const }
+  const { id, code } = (await db.mutation(games.host, { token: third, name: 'Teal Falcon', rules: 1, ...kind })) as Room
+  expect(await list()).toContainEqual({ id, name: 'Teal Falcon', ...kind })
+  expect(await db.query(games.invitation, { code: code! })).toMatchObject(kind)
+  expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject(kind)
 })
 
 it.each(HOLIDAYS)('opens no custom game with what $name brings', async ({ custom }) => {
-  const host = async (mode?: 'weekly') => ((await db.mutation(games.host, { token: third, name: 'Teal Falcon', rules: 1, custom: `${custom}, spin:wild`, ...(mode && { mode }) })) as Room).custom
-  for (const mode of [undefined, 'weekly'] as const) {
-    expect(await host(mode)).not.toContain('event')
-    await db.mutation(games.leave, { token: third })
-  }
+  const room = (await db.mutation(games.host, { token: third, name: 'Teal Falcon', rules: 1, custom: `${custom}, spin:wild` })) as Room
+  expect(room.custom).toContain('spin:wild')
+  expect(room.custom).not.toContain('event')
 })
 
 it('keeps the code of a game that is put up again, unless somebody else has it', async () => {

@@ -6,7 +6,7 @@ import { beatMs, pickyMs, type GameMode, type Room, type RoomResponse, type Way 
 
 export type Path = 'Direct' | 'Relayed' | 'Via server'
 /** `gone`: that game is no longer there. `full`: somebody else joined first. `busy`: too many open games. `account`: only for those who are signed in. `left`: the other player left. `lost`: the connection broke. `failed`: none could be made. */
-export type End = 'gone' | 'full' | 'busy' | 'account' | 'left' | 'lost' | 'failed'
+export type End = 'gone' | 'full' | 'busy' | 'account' | 'past' | 'left' | 'lost' | 'failed'
 export interface Listener {
   /** Somebody came or went, or the connection opened. */
   change: () => void

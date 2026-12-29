@@ -1,12 +1,11 @@
-import { ruleBy } from '../core/weekly'
 import type { GameMode, Way } from '../net/room'
 
-/** What a lobby is for: how to meet somebody, what a custom game changes and whether that is the weekly challenge. */
-export interface Lobby { way: Way; rules: string; mode?: GameMode }
+/** What a lobby is for: how to meet somebody, what a custom game changes and whether that is a weekly challenge, whose `name` may be known. */
+export interface Lobby { way: Way; rules: string; mode?: GameMode; name?: string }
 
 const isCustom = ({ rules, mode }: Lobby) => !!rules && !mode
 /** The kind of game. */
-export const named = (lobby: Lobby) => (lobby.mode ? ruleBy(lobby.rules)!.name : lobby.rules ? 'Custom game' : lobby.way === 'rank' ? 'Ranked' : 'Unranked')
+export const named = (lobby: Lobby) => (lobby.mode ? lobby.name ?? 'Weekly' : lobby.rules ? 'Custom game' : lobby.way === 'rank' ? 'Ranked' : 'Unranked')
 const some = (lobby: Lobby) => {
   const what = lobby.mode ? named(lobby) : named(lobby).toLowerCase()
   return `${/^[aeiou]/i.test(what) ? 'an' : 'a'} ${what} match`
