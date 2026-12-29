@@ -335,8 +335,31 @@ h3 + .option { margin-top: 8px; }
 .go .row button { flex: 1; }
 .boostless[data-mode='play'] :is(#boost, #legend div:nth-child(2)) { display: none !important; }
 
-/* A button that looks like a link. */
+/* A holiday that is on. Its button and the top of its screen have a picture and a colour of their own, and its other screens the colour. */
+[data-holiday='halloween'] { --tint: #ffab5e; }
+[data-holiday='christmas'] { --tint: #7ff0d2; }
+[data-holiday='new-year'] { --tint: #ffd46b; }
+[data-holiday='perseids'] { --tint: #cbbcff; }
+.holiday { position: relative; isolation: isolate; overflow: hidden; border: 2px solid var(--c); border-radius: 16px; background: #0a0d1f; box-shadow: 0 0 22px color-mix(in srgb, var(--c) 38%, transparent); color: #fff; text-shadow: 0 0 3px #050816, 0 1px 10px #050816; }
+.ways .holiday { display: block; padding: 11px 16px 13px; }
+.ways .holiday:is(:hover, :focus-visible) { border-color: #fff; background: #0a0d1f; }
+.holiday :is(em, b, small) { display: block; }
+.holiday em { font-style: normal; font-weight: 600; font-size: 14px; color: color-mix(in srgb, var(--c) 75%, #fff); }
+.ways .holiday b { font: 500 29px/1.15 var(--serif); }
+.ways .holiday small { color: #fff; }
+.holiday .scene { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; stroke: none; fill: #000; transition: scale 0.3s; transform-origin: 82% 45%; }
+/* Dark where the words are. */
+.holiday::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgba(5, 8, 22, 0.72) 25%, transparent 66%); }
+@media (prefers-reduced-motion: no-preference) { .ways .holiday:is(:hover, :focus-visible) .scene { scale: 1.08; } }
+.banner { margin-bottom: 12px; padding: 14px 20px 16px; }
+.lobby .banner h2 { margin: 0 0 6px; font-size: 44px; }
+.back ~ .banner { margin-top: 4px; }
+
+/* What a holiday offers, and what a match earned. */
 .link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none !important; color: var(--tint); text-decoration: underline; }
+.prize { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 8px 14px; font-size: 15px; text-align: left; border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); border-radius: 12px; }
+.prize b { font-weight: 500; color: color-mix(in srgb, var(--tint) 70%, #fff); }
+.gift { flex: none; width: 48px; height: 48px; }
 
 /* A rank is a pointed star. Players and AIs are round. */
 .star { width: 1em; height: 1em; margin-right: 6px; vertical-align: -0.12em; filter: drop-shadow(0 0 5px currentColor); overflow: visible; }

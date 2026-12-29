@@ -6,6 +6,7 @@ const friend: Lobby = { way: 'private', rules: '' }
 const ranked: Lobby = { way: 'rank', rules: '' }
 const custom: Lobby = { way: 'host', rules: 'points:3' }
 const weekly: Lobby = { way: 'host', rules: 'light:ball', mode: 'weekly', week: 1, name: 'Midnight' }
+const holiday: Lobby = { ...weekly, mode: 'holiday', week: undefined }
 
 it.each([
   ['unranked', unranked, 'Looking for an unranked match', 'Leave your unranked lobby?', 'look for an unranked match'],
@@ -14,6 +15,7 @@ it.each([
   ['custom', custom, 'Custom game open', 'Leave your custom lobby?', 'open a new custom lobby'],
   ['weekly', weekly, 'Looking for a Midnight match', 'Leave your Midnight lobby?', 'look for a Midnight match'],
   ['another week', { ...weekly, name: 'Eclipse' }, 'Looking for an Eclipse match', 'Leave your Eclipse lobby?', 'look for an Eclipse match'],
+  ['a holiday', holiday, 'Looking for a Midnight match', 'Leave your Midnight lobby?', 'look for a Midnight match'],
   ['an unknown week', { ...weekly, name: undefined }, 'Looking for a Weekly match', 'Leave your Weekly lobby?', 'look for a Weekly match'],
 ])('says what a lobby is for: %s', (_, lobby, ...said) => {
   expect([waits(lobby), leaves(lobby), opens(lobby)]).toEqual(said)
@@ -37,6 +39,5 @@ it('takes another lobby for another kind of game, but not to invite a friend', (
   expect(alike(unranked, friend)).toBe(true)
   for (const other of [ranked, custom, weekly]) expect(alike(unranked, other)).toBe(false)
   expect(alike(custom, { ...custom, rules: 'points:5' })).toBe(false)
-  expect(alike(weekly, { ...weekly, mode: undefined })).toBe(false)
-  expect(alike(weekly, { ...weekly, week: 2 })).toBe(false)
+  for (const other of [{ ...weekly, mode: undefined }, { ...weekly, week: 2 }, holiday]) expect(alike(weekly, other)).toBe(false)
 })
