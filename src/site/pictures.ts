@@ -1,3 +1,4 @@
+import { dayName, eventOn, EVENTS } from '../core/calendar'
 import { randoms } from '../core/sim'
 
 /** The drawings and small tables of the page, which stand still. */
@@ -211,5 +212,9 @@ $('ev').innerHTML = [
       `<path d="M0 170V146L40 128L82 150L130 122L176 148L240 126V170Z" fill="#120d26"/>`,
   ],
 ]
-  .map(([n, w, d, c, s]) => `<article><svg viewBox="0 0 240 170">${s}</svg><div><h3>${n}</h3><small>${w}</small><p>${d}</p><small>${c}</small></div></article>`)
+  .map(([n, w, d, c, s]) => {
+    const real = EVENTS.find((e) => e.name === n)
+    const when = !real ? `${w} · Idea` : `${w} · ${dayName(real.from)} to ${dayName(real.to)}`
+    return `<article${real ? ' class="real"' : ''}><svg viewBox="0 0 240 170">${s}</svg><div><h3>${n}</h3><small>${when}</small><p>${d}</p><small>${c}</small>${real && eventOn() === real ? '<a href="/play">On now. Play it</a>' : ''}</div></article>`
+  })
   .join('')

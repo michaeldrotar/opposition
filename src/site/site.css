@@ -439,6 +439,14 @@ dd {
   overflow: hidden;
   background: #0b1024;
 }
+.ev .real {
+  outline: 2px solid var(--sun);
+}
+.ev a {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--ice);
+}
 .ev svg {
   width: 100%;
   display: block;

@@ -112,7 +112,7 @@ async function record(name: string, { size, fps, crf, still, shots }: Film) {
         // Chance starts again for each of them, because loading the page uses it up at its own pace.
         window.frame = () => { now += 1000 / 60; for (const f of waiting.splice(0)) { dice = 1 + Math.round(now); f(now) } }
       }`)
-      await p.goto(`${server.resolvedUrls!.local[0]}play?dev`)
+      await p.goto(`${server.resolvedUrls!.local[0]}play?dev&event=none`)
       await p.addStyleTag({ content: '#ui{display:none!important}' })
       await p.waitForFunction('window.op && document.fonts.ready.then(() => true)')
       await p.evaluate(({ seed, color, from, inputs, points, size, fps }: any) => {

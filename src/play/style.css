@@ -180,3 +180,14 @@ body[data-mode='play']:not(.touch) #view { cursor: none; }
 .go .row { flex-wrap: nowrap; gap: 8px; margin-top: 10px; }
 .go .row button { flex: 1; padding-inline: 4px; font-size: 15px; }
 .burstless :is(#burst, #legend div:nth-child(2)) { display: none !important; }
+
+/* An event, on the start screen and on the screen about them, and what a match earned. */
+.event { display: block; width: 100%; margin-top: 8px; padding: 8px 14px 10px; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 12px; background: rgba(255, 190, 110, 0.09); text-align: left; line-height: 1.3; }
+.event :is(b, h3) { margin: 0; font-weight: 500; font-size: 16px; color: #ffd9a0; }
+.event small { display: block; font-size: 14px; color: var(--dim); }
+article.event { margin-top: 18px; padding: 14px 16px 18px; }
+.event > p { margin-top: 8px; }
+.event .choice { margin-top: 12px; }
+.link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none !important; color: var(--tint); text-decoration: underline; }
+.prize { margin-top: 12px; padding: 10px 14px; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 12px; }
+.prize b { font-weight: 500; color: #ffd9a0; }

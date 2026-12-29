@@ -76,6 +76,18 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 [`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:3, stamina:off`, which holds only what differs from the standard game. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
 
+## Events
+
+**Events** on the start screen shows what comes back every year and what it offers. While one is on, the start screen says so. Finishing any match against a bot or a person then earns its cosmetic for good, win or lose. Each can be turned on and off there, and only the player who has it sees it.
+
+| | When, by UTC date | What happens | Earns |
+| --- | --- | --- | --- |
+| Midnight | December 31 to January 6 | Every hit sets off a firework, bigger as the rally grows | Firework score burst |
+
+[`src/core/calendar.ts`](src/core/calendar.ts) lists the events and cosmetics. Midnight is only drawn and heard, by [`src/play/fireworks.ts`](src/play/fireworks.ts), so the rules stay the same. With reduced motion the fireworks light up and fade without moving.
+
+To try one on another day, run `npm run dev` and open `/play?event=midnight`. `?event=none` turns them off. Builds, such as the live site, ignore both.
+
 ## Ranked matches
 
 **Play ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the leagues and the limits.
