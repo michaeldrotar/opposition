@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
-import { changesOf, choicesOf, customOf, describe as told, madeOf, OPTIONS, type Option } from '../src/core/custom'
+import { changesOf, choicesOf, customOf, describe as told, madeOf, SHOWN } from '../src/core/custom'
 import { ANOMALIES } from '../src/core/anomalies'
 import type { MoteKind } from '../src/core/powerups'
 import { LIM, Match, shoot, trace, type Input } from '../src/core/sim'
@@ -29,18 +29,13 @@ describe('the text of a custom game', () => {
     expect([customOf(''), customOf('ball:normal'), customOf('points:7, ball:100, ball:fast, points:16, balls:2, toString:x, <b>')]).toEqual(['', '', ''])
   })
   it('leaves out what makes no difference', () => {
-    expect(customOf('stamina:off, boosts:0, charge:off')).toBe('stamina:off, boosts:0')
-    expect(customOf('powerups:off, net:drifts, veil:off')).toBe('powerups:off')
-    const none = 'quicken:off, split:off, lantern:off, well:off, veil:off'
-    expect(customOf(`${none}, charge:off, powerups:often`)).toBe('powerups:off')
-    expect(customOf(`${none}, stamina:off, boosts:0`)).toBe('stamina:off, boosts:0, powerups:off')
-    expect(customOf(none)).toBe(none)
+    expect(customOf('powerups:off, net:drifts')).toBe('powerups:off')
   })
   it('never has a holiday in it when somebody makes one', () => {
     for (const { custom } of HOLIDAYS) expect(madeOf(custom)).toBe(custom.replace(/(, )?event:\w+/, ''))
   })
   it('has a name and a drawing of its own for every change', () => {
-    const all = (Object.keys(OPTIONS) as Option[]).filter((key) => key !== 'event').flatMap((key) => choicesOf(key).filter(([value]) => value !== 'normal').map(([value]) => changesOf(`${key}:${value}`)))
+    const all = SHOWN.flatMap((key) => choicesOf(key).filter(([value]) => value !== 'normal').map(([value]) => changesOf(`${key}:${value}`)))
     for (const changes of all) expect(changes).toHaveLength(1)
     expect(new Set(all.map(([{ name }]) => name)).size).toBe(all.length)
     expect(new Set(all.map(([{ icon }]) => icon.draw)).size).toBe(all.length)
@@ -48,6 +43,11 @@ describe('the text of a custom game', () => {
   it('has words for players', () => {
     expect(told('points:9, boosts:2, stars:twin')).toEqual(['First to 9', 'Two boosts in store', 'Twin wells'])
     expect(told()).toEqual([])
+  })
+  it('names the changes in one order, and all anomalies as one', () => {
+    const all = Object.values(ANOMALIES)
+    expect(told([...all.slice(1).map(({ custom }) => custom), 'powerups:half', 'points:9'].join(', '))).toEqual(['First to 9', 'Half the power-ups', ...all.slice(1).map(({ name }) => name)])
+    expect(told([...all.map(({ custom }) => custom), 'ball:80'].join(', '))).toEqual(['Slow ball', 'Absolute chaos: every anomaly'])
   })
   it('switches on every anomaly, each by itself and all at once', () => {
     const all = Object.values(ANOMALIES).map(({ custom }) => custom)
@@ -165,14 +165,31 @@ describe('power-ups', () => {
     }
     return kinds
   }
-  it('are only the chosen ones', () => {
-    expect(new Set(seen('quicken:off'))).toEqual(new Set(['split', 'charge', 'lantern', 'well', 'veil']))
-    expect(new Set(seen('stamina:off, boosts:0, well:off'))).toEqual(new Set(['quicken', 'split', 'lantern', 'veil']))
-    expect(seen('powerups:off')).toEqual([])
+  it('are of every kind, but none refills what never runs out', () => {
+    expect(new Set(seen(''))).toEqual(new Set(['quicken', 'split', 'charge', 'lantern', 'well', 'veil']))
+    expect(new Set(seen('stamina:off, boosts:0'))).toEqual(new Set(['quicken', 'split', 'lantern', 'well', 'veil']))
   })
-  it('come as often as was chosen', () => {
-    expect(seen('powerups:often').length).toBeGreaterThan(seen('').length)
-    expect(seen('').length).toBeGreaterThan(seen('powerups:rare').length)
+  it('come half as often, twice as often or never', () => {
+    /** How many come for every minute of play between two bots. */
+    const rate = (custom: string) => {
+      let [came, ticks] = [0, 0]
+      for (let seed = 0; seed < 8; seed++) {
+        const m = new Match(seed * 7919, { custom, target: 99 })
+        const [a, b] = [new Bot(LEVELS[3], 0, seed), new Bot(LEVELS[2], 1, seed + 1)]
+        while (m.tick < 60 * 90) {
+          const before = m.motes
+          const n = before.length
+          m.step(a.think(m), b.think(m))
+          if (m.wait <= 0) ticks++
+          if (before.length > n) came++
+        }
+      }
+      return (came / ticks) * 3600
+    }
+    const usual = rate('')
+    expect(rate('powerups:half') / usual).toBeCloseTo(0.5, 0.8)
+    expect(rate('powerups:double') / usual).toBeCloseTo(2, 0.4)
+    expect(rate('powerups:off')).toBe(0)
   })
 })
 

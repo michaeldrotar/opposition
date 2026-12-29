@@ -1,4 +1,4 @@
-import { customOf, moot, readOptions } from './custom'
+import { customOf, readOptions } from './custom'
 import { ANOMALIES, type Anomaly } from './anomalies'
 import { KINDS, type MoteKind } from './powerups'
 
@@ -277,7 +277,7 @@ const share = (percent: string) => (percent === 'normal' ? 1 : Number(percent) /
 /** What a custom game changes, in numbers. Without changes, these are the standard rules. */
 function termsOf(custom: string) {
   const o = readOptions(custom)
-  const idle: string[] = moot(o)
+  const often = { off: 0, half: 0.5, normal: 1, double: 2 }[o.powerups]
   const half = HALF * share(o.size)
   const pace = share(o.ball)
   const speed = share(o.paddle)
@@ -294,10 +294,11 @@ function termsOf(custom: string) {
     reach: REACH * speed * { half: 0.5, normal: 1, double: 2, off: 1 }[o.stamina],
     /** How many boosts a player can store. */
     boosts: o.boosts === 'normal' ? 1 : Number(o.boosts),
-    motes: KINDS.filter((kind) => o[kind] === 'normal' && !idle.includes(kind)),
+    /** The kinds of power-ups. Charge comes only if there is something to refill. */
+    motes: KINDS.filter((kind) => kind !== 'charge' || o.stamina !== 'off' || o.boosts !== '0'),
     /** Seconds between two power-ups, and how many can wait on the court. */
-    every: { off: 0, rare: 12, normal: 5, often: 1.5 }[o.powerups],
-    most: { off: 0, rare: 1, normal: 2, often: 5 }[o.powerups],
+    every: 5 / often,
+    most: 2 * often,
     pace,
     /** How much faster every hit of a rally makes the ball, and the most that adds up to. */
     gain: { normal: 0.015, fast: 0.06 }[o.rally],

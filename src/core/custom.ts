@@ -1,19 +1,18 @@
 import { ANOMALIES, type Anomaly } from './anomalies'
-import { KINDS, POWERUPS, ringed, type MoteKind } from './powerups'
 import { TWISTS } from './twists'
 
-/** A drawing in lines, 24 high and `width` wide, or 24. */
-export interface Icon { draw: string; width?: number; color?: string }
+/** A drawing in lines, 24 high and `width` wide, or 24. What is `more` or `less` than usual, or `none`, has that class. `odd`: it stands for an anomaly. */
+export interface Icon { draw: string; width?: number; odd?: boolean }
 /** So many stacked arrows beside a drawing: up for more, down for less. */
 const by = (draw: string, steps: number): Icon => {
   const n = Math.abs(steps)
   const arrows = Array.from({ length: n }, (_, i) => { const y = 12 + (i - (n - 1) / 2) * 5; return steps > 0 ? `M25 ${y + 2}l4-4l4 4` : `M25 ${y - 2}l4 4l4-4` })
-  return { draw: `${draw}<path d="${arrows.join('')}"/>`, width: 35 }
+  return { draw: `${draw}<path class="${steps > 0 ? 'more' : 'less'}" d="${arrows.join('')}"/>`, width: 35 }
 }
-const count = (draw: string, n: number, x: number): Icon =>
-  ({ draw: `${draw}<text x="${x}" y="17.500" font-size="16" font-weight="600" fill="currentColor" stroke="none">${n}</text>`, width: x + 10 * `${n}`.length })
+const count = (draw: string, n: number, usual: number, x = 20): Icon =>
+  ({ draw: `${draw}<text${n === usual ? '' : ` class="${n > usual ? 'more' : 'less'}"`} x="${x}" y="17.500" font-size="16" font-weight="600">${n}</text>`, width: x + 10 * `${n}`.length })
 /** What is left out has a cross beside it, so that it can still be told what it is. */
-const without = (draw: string, color?: string): Icon => ({ draw: `${draw}<path d="M26 8.500l7 7M33 8.500l-7 7" stroke="#ff9c8a" stroke-width="2.200"/>`, width: 35, color })
+const without = (draw: string): Icon => ({ draw: `${draw}<path class="none" d="M26 8.500l7 7M33 8.500l-7 7"/>`, width: 35 })
 
 const FLAG = '<path d="M5 21.500V3h12l-3 4.500l3 4.500H5"/>'
 const BALL = '<circle cx="15.500" cy="12" r="5"/><path d="M7 7.500H3.500M7.500 12H1.500M7 16.500H3.500"/>'
@@ -28,31 +27,23 @@ const RING = '<circle cx="12" cy="12" r="9.500"/><path d="M12 6.500c.6 3.700 1.8
 /**
  * What a custom game can change. Each choice has a value, what it says on the screen
  * where the rules are set, and what the change is called and drawn as elsewhere. `normal`
- * is how the standard game is played. Numbers for speeds and sizes are percentages of
- * that. The values are counted, so keep them the same.
+ * is how the standard game is played, and is drawn as `draw`. Numbers for speeds and sizes
+ * are percentages of that. The values are counted, so keep them the same.
  */
 type Choice = readonly [value: string, text: string, told?: string, icon?: Icon]
-const points: Choice[] = Array.from({ length: 13 }, (_, i) => (i === 4 ? ['normal', 'First to 7'] : [`${i + 3}`, `First to ${i + 3}`, `First to ${i + 3}`, count(FLAG, i + 3, 20)]))
-const anomaly = <V extends string>(value: V, { name, icon }: Anomaly) => ({ label: name, choices: [['normal', 'Off'], [value, 'On', name, { draw: icon }]] }) as const
-/** A kind of power-up, to have or to leave out. */
-const kind = (id: MoteKind) => ({ label: POWERUPS[id].name, choices: [['normal', 'On'], ['off', 'Off', `No ${POWERUPS[id].name}`, without(ringed(id), POWERUPS[id].color)]] }) as const
+const points: Choice[] = Array.from({ length: 13 }, (_, i) => i + 3).map((n) => [n === 7 ? 'normal' : `${n}`, `${n}`, `First to ${n}`, count(FLAG, n, 7)])
+const anomaly = <V extends string>(value: V, { name, icon }: Anomaly) => ({ label: name, draw: icon, choices: [['normal', 'Off'], [value, 'On', name, { draw: icon, odd: true }]] }) as const
 
 export const OPTIONS = {
-  points: { label: 'Points to win', choices: points },
-  ball: { label: 'Ball speed', choices: [['60', 'Very slow', 'Very slow ball', by(BALL, -2)], ['80', 'Slow', 'Slow ball', by(BALL, -1)], ['normal', 'Normal'], ['135', 'Fast', 'Fast ball', by(BALL, 1)], ['165', 'Very fast', 'Very fast ball', by(BALL, 2)], ['200', 'Extreme', 'Extreme ball', by(BALL, 3)]] },
+  points: { label: 'Points to win', draw: FLAG, choices: points },
+  ball: { label: 'Ball speed', draw: BALL, choices: [['60', 'Very slow', 'Very slow ball', by(BALL, -2)], ['80', 'Slow', 'Slow ball', by(BALL, -1)], ['normal', 'Normal'], ['135', 'Fast', 'Fast ball', by(BALL, 1)], ['165', 'Very fast', 'Very fast ball', by(BALL, 2)], ['200', 'Extreme', 'Extreme ball', by(BALL, 3)]] },
   rally: anomaly('fast', ANOMALIES.runaway),
-  paddle: { label: 'Paddle speed', choices: [['70', 'Slow', 'Slow paddles', by(PADDLE, -1)], ['normal', 'Normal'], ['200', 'Fast', 'Fast paddles', by(PADDLE, 1)]] },
-  size: { label: 'Paddle size', choices: [['60', 'Very small', 'Very small paddles', by(long(8), -2)], ['80', 'Small', 'Small paddles', by(long(11), -1)], ['normal', 'Normal'], ['130', 'Large', 'Large paddles', by(long(17), 1)], ['160', 'Very large', 'Very large paddles', by(long(20), 2)]] },
-  stamina: { label: 'Stamina', choices: [['half', 'Half', 'Half the stamina', by(filled(5), -1)], ['normal', 'Normal'], ['double', 'Double', 'Double stamina', by(filled(11), 1)], ['off', 'Never tires', 'Paddles never tire', { draw: `${filled(11)}<path d="M32 12c-1.600-2-2.700-2.700-4-2.700a2.700 2.700 0 0 0 0 5.400c1.300 0 2.400-.7 4-2.700s2.700-2.700 4-2.700a2.700 2.700 0 0 1 0 5.400c-1.300 0-2.400-.7-4-2.700z"/>`, width: 40 }]] },
-  boosts: { label: 'Boosts', choices: [['0', 'None', 'No boosts', without(BOLT)], ['normal', 'One'], ['2', 'Two', 'Two boosts in store', count(BOLT, 2, 20)], ['3', 'Three', 'Three boosts in store', count(BOLT, 3, 20)]] },
+  paddle: { label: 'Paddle speed', draw: PADDLE, choices: [['70', 'Slow', 'Slow paddles', by(PADDLE, -1)], ['normal', 'Normal'], ['200', 'Fast', 'Fast paddles', by(PADDLE, 1)]] },
+  size: { label: 'Paddle size', draw: long(14), choices: [['60', 'Very small', 'Very small paddles', by(long(8), -2)], ['80', 'Small', 'Small paddles', by(long(11), -1)], ['normal', 'Normal'], ['130', 'Large', 'Large paddles', by(long(17), 1)], ['160', 'Very large', 'Very large paddles', by(long(20), 2)]] },
+  stamina: { label: 'Stamina', draw: filled(8), choices: [['half', 'Half', 'Half the stamina', by(filled(5), -1)], ['normal', 'Normal'], ['double', 'Double', 'Double stamina', by(filled(11), 1)], ['off', 'Never tires', 'Paddles never tire', { draw: `${filled(11)}<path class="more" d="M32 12c-1.600-2-2.700-2.700-4-2.700a2.700 2.700 0 0 0 0 5.400c1.300 0 2.400-.7 4-2.700s2.700-2.700 4-2.700a2.700 2.700 0 0 1 0 5.400c-1.300 0-2.400-.7-4-2.700z"/>`, width: 40 }]] },
+  boosts: { label: 'Boosts', draw: BOLT, choices: [['0', 'None', 'No boosts', without(BOLT)], ['normal', 'One'], ['2', 'Two', 'Two boosts in store', count(BOLT, 2, 1)], ['3', 'Three', 'Three boosts in store', count(BOLT, 3, 1)]] },
   spin: anomaly('wild', ANOMALIES.spin),
-  powerups: { label: 'Power-ups', choices: [['off', 'Off', 'No power-ups', without(RING)], ['rare', 'Rare', 'Rare power-ups', by(RING, -1)], ['normal', 'Normal'], ['often', 'Often', 'Frequent power-ups', by(RING, 1)]] },
-  quicken: kind('quicken'),
-  split: kind('split'),
-  charge: kind('charge'),
-  lantern: kind('lantern'),
-  well: kind('well'),
-  veil: kind('veil'),
+  powerups: { label: 'Power-ups', draw: RING, choices: [['off', 'Off', 'No power-ups', without(RING)], ['half', 'Half', 'Half the power-ups', by(RING, -1)], ['normal', 'Normal'], ['double', 'Double', 'Double power-ups', by(RING, 1)]] },
   stars: anomaly('twin', ANOMALIES.wells),
   light: anomaly('ball', ANOMALIES.night),
   walls: anomaly('off', ANOMALIES.open),
@@ -64,29 +55,32 @@ export const OPTIONS = {
   shields: anomaly('on', ANOMALIES.shields),
   chaos: anomaly('on', ANOMALIES.chaos),
   /** Only for the weekly challenge, in the week of the holiday. */
-  event: { label: 'Event', choices: [['normal', 'None'], ['eclipse', TWISTS.eclipse.name], ['snow', TWISTS.snow.name], ['perseids', TWISTS.perseids.name], ['midnight', TWISTS.midnight.name]] },
+  event: { label: 'Event', draw: '', choices: [['normal', 'None'], ['eclipse', TWISTS.eclipse.name], ['snow', TWISTS.snow.name], ['perseids', TWISTS.perseids.name], ['midnight', TWISTS.midnight.name]] },
 } as const
 
 export type Option = keyof typeof OPTIONS
 export type Options = { [K in Option]: (typeof OPTIONS)[K]['choices'][number][0] }
+/** The order in the text of a game. */
 const KEYS = Object.keys(OPTIONS) as Option[]
-export const BASICS = ['points', 'ball', 'paddle', 'size', 'stamina', 'boosts'] as const satisfies Option[]
-/** The order in which the changes of a game are shown. The text has its own. */
-const SHOWN = [...new Set<Option>([...BASICS, 'powerups', ...KINDS, ...KEYS])]
+export const BASICS = ['points', 'ball', 'paddle', 'size', 'stamina', 'boosts', 'powerups'] as const satisfies Option[]
 export const choicesOf = (key: Option): readonly Choice[] => OPTIONS[key].choices
 
-/** Choices that make no difference next to the others. */
-export function moot(o: Options): Option[] {
-  const idle: Option[] = o.stamina === 'off' && o.boosts === '0' ? ['charge'] : []
-  const none = o.powerups === 'off' || KINDS.every((kind) => o[kind] === 'off' || idle.includes(kind))
-  return none ? [...KINDS, 'net'] : idle
-}
+/** One choice, as option and value. */
+export type Part = [key: Option, value: string]
+/** What switches an anomaly on. */
+export const partOf = ({ custom }: Anomaly) => custom.split(':') as Part
+const ODD = Object.values<Anomaly>(ANOMALIES).map((a) => partOf(a)[0])
+/** The order on every screen. */
+export const SHOWN: Option[] = [...BASICS, ...ODD]
+
+/** Without power-ups, none can go with the net. */
+export const moot = (o: Options): Option[] => (o.powerups === 'off' ? ['net'] : [])
 
 /** Options from text such as `stamina:off, ball:135`. Whatever it leaves out or gets wrong is `normal`. */
 export function readOptions(text = ''): Options {
   const o = Object.fromEntries(KEYS.map((key) => [key, 'normal'])) as Record<Option, string>
   for (const part of text.split(', ')) {
-    const [key, value] = part.split(':') as [Option, string]
+    const [key, value] = part.split(':') as Part
     if (KEYS.includes(key) && choicesOf(key).some(([v]) => v === value)) o[key] = value
   }
   return o as Options
@@ -96,17 +90,25 @@ export const writeOptions = (o: Options) => KEYS.filter((key) => o[key] !== 'nor
 /** Only the choices that make a difference. The same game always has the same text, and the standard game has none. */
 export const customOf = (text?: string) => {
   const o = readOptions(text)
-  const idle = moot(o)
-  return writeOptions({ ...o, ...Object.fromEntries(idle.map((key) => [key, 'normal'])), ...(idle.includes('net') && { powerups: 'off' }) })
+  return writeOptions({ ...o, ...Object.fromEntries(moot(o).map((key) => [key, 'normal'])) })
 }
 /** The same without what only the weekly challenge has, for a game that somebody makes. */
 export const madeOf = (text?: string) => customOf(writeOptions({ ...readOptions(text), event: 'normal' }))
-/** What each change is called and drawn as. None for the standard game. */
-export function changesOf(text?: string) {
+
+export interface Change { name: string; icon: Icon }
+const ALL: Change = { name: 'Absolute chaos: every anomaly', icon: { draw: '<path d="M12 1.500l2.300 5l5.100-1.900l-1.900 5.100l5 2.300l-5 2.300l1.900 5.100l-5.100-1.900l-2.300 5l-2.300-5l-5.100 1.900l1.900-5.100l-5-2.300l5-2.300l-1.900-5.100l5.100 1.900z"/><path d="M12 12h.01"/>', odd: true } }
+/** What some choices are called and drawn as, in the order on every screen. All anomalies together are one. */
+export function toldOf(parts: Part[]): Change[] {
+  const chosen = new Map(parts)
+  const all = ODD.every((key) => chosen.has(key))
+  return [...SHOWN.filter((key) => chosen.has(key) && !(all && ODD.includes(key))).map((key) => {
+    const [, text, name = `${OPTIONS[key].label}: ${text.toLowerCase()}`, icon = { draw: OPTIONS[key].draw }] = choicesOf(key).find(([value]) => value === chosen.get(key))!
+    return { name, icon }
+  }), ...(all ? [ALL] : [])]
+}
+/** What a game changes about the standard one. */
+export const changesOf = (text?: string) => {
   const o = readOptions(customOf(text))
-  return SHOWN.flatMap((key) => {
-    const [, , name, icon] = choicesOf(key).find(([value]) => value === o[key])!
-    return name && icon ? [{ name, icon }] : []
-  })
+  return toldOf(SHOWN.filter((key) => o[key] !== 'normal').map((key) => [key, o[key]]))
 }
 export const describe = (text?: string) => changesOf(text).map(({ name }) => name)

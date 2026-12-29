@@ -91,7 +91,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | Shooting stars | Small balls rain through the dark. | `points:15, light:ball, meteors:on` |
 | Force field | A shield behind you stops one ball per point. | `shields:on` |
 | Wormhole | Wild curls leave on one side and come back on the other. | `spin:wild, walls:off` |
-| Tidal drift | Power-ups everywhere, and the centre line carries them away. | `points:9, powerups:often, net:drifts` |
+| Tidal drift | Power-ups everywhere, and the centre line carries them away. | `points:9, powerups:double, net:drifts` |
 | Nebula | Drifting clouds slow down any ball inside them. | `zones:slow` |
 | Black hole | Two dark stars, and no light but the ball. | `stars:twin, light:ball` |
 | Great red spot | A storm wanders over the court and throws the ball off its path. | `twister:on` |
@@ -135,9 +135,9 @@ With `npm run dev`, `now` tries another week on either page, such as [`/play?wee
 
 ## Custom games
 
-**Create a game** under **Custom** changes the rules for a lobby. The match in the background plays by them. The browser keeps the last ones.
+**Create a game** under **Custom** changes the rules for a lobby. The match in the background plays by them. The screen starts from the standard rules.
 
-The basics are a slider for the points and a row of buttons for each of the others. The default is marked, and a changed setting has a bar beside its name. Anomalies and the kinds of power-ups have their default beside the heading, which is also the way back to it:
+The basics are a slider for the points and a row of buttons for each of the others. The default is marked, and a changed setting has a bar beside its name. Anomalies have their default beside the heading, which is also the way back to it:
 
 | | In the text | Choices, the default in bold |
 | --- | --- | --- |
@@ -147,6 +147,7 @@ The basics are a slider for the points and a row of buttons for each of the othe
 | Paddle size | `size` | `60`, `80`, **100**, `130` or `160`% |
 | Stamina | `stamina` | `half`, **normal**, `double`, or `off`: paddles never tire |
 | Boosts | `boosts` | `0`, **1**, `2` or `3` in store |
+| Power-ups | `powerups` | `off`, `half`, **normal** or `double`: half or twice as many as usual |
 
 Anomalies can be switched on in any mix:
 
@@ -165,19 +166,28 @@ Anomalies can be switched on in any mix:
 | Twister | `twister:on` | A whirl wanders over the court and takes along any ball that touches it, the way it turns. |
 | Chaos | `chaos:on` | Another anomaly for every point, announced before the serve. It leaves out those that are on already, and never picks the same twice in a row. |
 
-Power-ups come `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. Each kind can be left out: `quicken:off`, `split:off`, `charge:off`, `lantern:off`, `well:off` and `veil:off`.
+Above the form are settings to use again. Pressing one fills in the form. Nothing shows until there are any:
 
-`/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). The player's own last rules stay saved until they change something or create the lobby. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge and never earns a reward, whatever its rules.
+- **Recent** has the last 10 that the player opened a lobby for or played, the newest first and each once. The weekly challenge isn’t among them.
+- **Favorites** are those with a star, as many as the player likes. They don’t count towards the 10.
+- A star counts at once, but everything stays in its place until the player leaves the screen. Pressing it again undoes it. A setting that loses its star becomes the newest recent one.
+- The browser keeps both lists. [`src/play/shelf.ts`](src/play/shelf.ts) looks after them, and leaves out what no longer exists.
+
+**Filter** above the open games leaves only those that have everything the player picks, defaults included. It has the same settings in the same order as the form, and favorites to pick as a whole. The list keeps updating meanwhile. If no game matches, **Create this game** opens the form with what was picked. [`src/play/filter.ts`](src/play/filter.ts) does that.
+
+`/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). They join the recent settings once the player creates the lobby or plays. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge and never earns a reward, whatever its rules.
 
 - Using a boost leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Boost button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger, keys and a controller. A faster one gets further before it tires. With keys or a d-pad, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
-- The list of games, the lobby, the invitation and the countdown show what a game changes as a row of icons. Pointing at one says its name, and a click, a tap or Enter spells all of them out. A rematch keeps the rules.
+- The list of games, the lobby, the invitation and the countdown show what a game changes as icons, in the order of the form. Green arrows and numbers are more than usual, yellow ones less, and a red cross is none. Anomalies are violet, and one icon stands for all of them together. Pointing at an icon says its name, and a click, a tap or Enter spells all of them out.
+- A game on the list takes one line, which ends with how many more changes there are.
+- A rematch keeps the rules.
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
 - Bots play by the same rules.
 
 [`src/core/custom.ts`](src/core/custom.ts) lists the choices with their names and icons and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
 
-[`src/core/powerups.ts`](src/core/powerups.ts) lists the power-ups with their names, texts, colours and icons, for the screens, the court and the front page. [`src/core/anomalies.ts`](src/core/anomalies.ts) does the same for the anomalies. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
+[`src/core/powerups.ts`](src/core/powerups.ts) lists the power-ups with their names, texts, colours and icons, for the court and the front page. [`src/core/anomalies.ts`](src/core/anomalies.ts) does the same for the anomalies. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
 
 ## Ranked matches
 
