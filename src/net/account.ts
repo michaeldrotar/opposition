@@ -10,6 +10,12 @@ interface Shared {
 }
 export const ACCOUNT_PAGE: string = import.meta.env.VITE_ACCOUNT ?? 'https://www.stayputgames.com/account'
 
+/** Developer features are only for admins and for local copies. To anyone else they mean nothing: https://github.com/michaeldrotar/stay-put-games#admin-pages */
+export async function mayDevelop(): Promise<boolean> {
+  if (import.meta.env.DEV || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return true
+  return import(/* @vite-ignore */ new URL('admin/is-admin.js', ACCOUNT_PAGE).href).then((it) => it.isAdmin()).catch(() => false)
+}
+
 /** `wait`: somebody was signed in the last time, and probably still is. */
 export let account: 'out' | 'wait' | 'in' = 'out'
 let shared: Promise<Shared> | undefined

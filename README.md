@@ -113,7 +113,7 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 After changing the rules, people with the old version open can't play people with the new one until they reload. The game tells them so.
 
-Add `?dev` to the demo's address for `op` in the console, which holds the match, its tape, the online session and the renderer.
+Add `?dev` to the demo's address for `op` in the console, which holds the match, its tape, the online session and the renderer. It works in local copies, and on the website [only for admins](https://github.com/michaeldrotar/stay-put-games#admin-pages).
 
 ## Copyright
 
