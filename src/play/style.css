@@ -10,7 +10,13 @@ h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }
 button { font: inherit; color: inherit; border: 1px solid var(--line); background: rgba(140, 160, 230, 0.1); border-radius: 12px; min-height: 44px; padding: 8px 16px; cursor: pointer; touch-action: manipulation; }
 button:hover { background: rgba(140, 160, 230, 0.2); }
 :focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
-#sheet:focus { outline: none; }
+/* The focus of a controller is all that says where one is, so it stands out more. A mouse that rests stays out of the way. */
+.pad :focus { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 3px #060a18, 0 0 22px 6px var(--tint); }
+/* Next to the edge there is no room around a button. */
+.pad :is(#bar, .title) :focus { outline-offset: -2px; }
+.pad, .pad * { cursor: none !important; }
+.pad #sheet { scroll-padding: 64px 0 112px; }
+#sheet:focus { outline: none; box-shadow: none; }
 .main { border-color: color-mix(in srgb, var(--tint) 60%, transparent); background: color-mix(in srgb, var(--tint) 24%, transparent); }
 
 #bar { position: absolute; z-index: 1; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; height: 52px; padding: 4px max(12px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); }
@@ -73,6 +79,9 @@ body:not([data-mode='play']) #hint, body:not([data-mode='replay']) #film { displ
 #legend dt { color: var(--dim); margin-right: 8px; }
 @media (min-width: 1100px) { body[data-mode='play']:not(.touch, .waiting) #legend { display: flex; } }
 @media (min-width: 1400px) { body[data-mode='play']:not(.touch) #legend { display: flex; } }
+@media (min-width: 900px) { .pad:not([data-mode='play'], .waiting) #legend { display: flex; } }
+.glyph { width: 1.5em; height: 1.5em; margin-right: 2px; vertical-align: -0.4em; fill: none; stroke: var(--dim); stroke-width: 1.4; }
+.glyph .on { fill: #fff; stroke: #fff; }
 #count { position: absolute; inset: 0; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
 #count, .block { font: 800 clamp(52px, min(17vw, 26vh), 184px)/1 'Outfit Variable', system-ui, sans-serif; color: #fff; text-shadow: 0 0 0.12em rgba(255, 255, 255, 0.55), 0 0 0.5em rgba(159, 195, 255, 0.55); }
 .block { text-transform: uppercase; letter-spacing: 0.06em; margin-right: -0.06em; }
@@ -292,7 +301,7 @@ h3 + .option { margin-top: 6px; }
 .go { position: sticky; bottom: -24px; margin: 20px -10px 0; padding: 12px 10px 24px; background: linear-gradient(transparent, #04060d 14px); }
 .go .row { margin-top: 10px; }
 .go .row button { flex: 1; }
-.burstless :is(#burst, #legend div:nth-child(2)) { display: none !important; }
+.burstless[data-mode='play'] :is(#burst, #legend div:nth-child(2)) { display: none !important; }
 
 /* What a holiday week offers, and what a match earned. */
 .link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none !important; color: var(--tint); text-decoration: underline; }

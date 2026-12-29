@@ -1,4 +1,5 @@
 import '../moved'
+import './pad'
 
 import { Bot, LEVELS } from '../core/bots'
 import { POWERUPS } from '../core/powerups'

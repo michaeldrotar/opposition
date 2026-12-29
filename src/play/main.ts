@@ -22,6 +22,7 @@ import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
 import { alike, leaves, named, opens, stands, waits, type Lobby, type Stage } from './lobbies'
 import { opponents } from './opponents'
+import { Pad } from './pad'
 import { paddles } from './paddles'
 import { pausing } from './pausing'
 import { press, rulesForm, sameCourt, slide } from './rules'
@@ -35,11 +36,11 @@ type Mode = 'home' | 'versus' | 'code' | 'bots' | 'custom' | 'weekly' | 'online'
 type Root = 'versus' | 'custom' | GameMode
 const MENUS: Mode[] = ['home', 'versus', 'code', 'bots', 'custom', 'weekly', 'online', 'invite', 'account', 'wait', 'lost']
 /** `cosmetics` holds the ones that were earned, and whether each is turned on. */
-interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[]; custom: string; cosmetics: Partial<Record<Cosmetic, boolean>> }
+interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; rumble: boolean; taught: string[]; custom: string; cosmetics: Partial<Record<Cosmetic, boolean>> }
 
 const TITLE = 'Opposition · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, taught: [], custom: '', cosmetics: {} })
+const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], custom: '', cosmetics: {} })
 const saved: Saved = (() => {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem('opposition') ?? '{}') } } catch { return blank() }
 })()
@@ -67,10 +68,10 @@ const CONTROLS: Record<'touch' | 'desk', [what: string, how: string][]> = {
   touch: [['Move', 'Drag anywhere'], ['Burst', 'Tap the Burst button']],
   desk: [['Move', 'Mouse or arrow keys'], ['Burst', 'Click or Space'], ['Pause', 'Esc'], ['Sound', 'M']],
 }
-const controls = (kind: keyof typeof CONTROLS) => CONTROLS[kind].map(([what, how]) => `<div><dt>${what}</dt><dd>${how}</dd></div>`).join('')
+const list = (controls: [what: string, how: string][]) => controls.map(([what, how]) => `<div><dt>${what}</dt><dd>${how}</dd></div>`).join('')
 
 $('ui').innerHTML = `
-  <header id="bar"><div id="who"></div><dl id="legend">${controls('desk')}</dl><div id="search"><i></i><p id="stands" role="status"></p><time id="since"></time><button data-do="lobby" aria-labelledby="stands" title="Show lobby" hidden></button></div><div class="tools"><button id="mute" class="icon"></button><button id="stop" class="icon"></button><button id="gear" class="icon" aria-label="Settings" title="Settings">${ICON.gear}</button></div></header>
+  <header id="bar"><div id="who"></div><dl id="legend">${list(CONTROLS.desk)}</dl><div id="search"><i></i><p id="stands" role="status"></p><time id="since"></time><button data-do="lobby" aria-labelledby="stands" title="Show lobby" hidden></button></div><div class="tools"><button id="mute" class="icon"></button><button id="stop" class="icon"></button><button id="gear" class="icon" aria-label="Settings" title="Settings">${ICON.gear}</button></div></header>
   <p id="hint" role="status"></p>
   <div id="count" role="status"></div>
   <button id="burst" aria-label="Burst"><i></i><span>Burst</span></button>
@@ -166,7 +167,25 @@ function start() {
   let reached = true
 
   const hands = new Hands($('view'), (x, y) => court.across(gfx, x, y), () => mode === 'play')
-  hands.onChange = () => { shape(); hint() }
+  hands.onChange = () => { shape(); hint(); legend() }
+  const pad = new Pad(hands, {
+    playing: () => mode === 'play',
+    upright: () => court.tall,
+    back: () => escape(),
+    pause: () => { if (mode === 'play' || mode === 'pause') escape() },
+    settings: () => $('gear').click(),
+    lost: () => { if (mode === 'play' && ending <= 0 && (online?.duel?.canPause ?? true)) hold() },
+  })
+  /** The controls for what is in use, wherever they are listed. */
+  const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? Object.values(pad.controls()).flat() : CONTROLS[touch ? 'touch' : 'desk'])
+  function legend() {
+    const on = hands.means === 'pad'
+    document.body.classList.toggle('pad', on)
+    $('legend').innerHTML = list(on ? pad.controls()[mode === 'play' ? 'pad' : 'menu'] : CONTROLS.desk)
+    // Nothing else on the screen changes, because a finger may be on it.
+    const keys = document.querySelector('.keys')
+    if (keys) keys.innerHTML = controls(touchy())
+  }
 
   const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] | 0
   const hue = (level: number) => light(LEVELS[level].color)
@@ -215,6 +234,7 @@ function start() {
     paint(true)
     shape()
     hint()
+    legend()
   }
   /** Fill in the screen. An update keeps the button in focus, and leaves alone what has not changed. */
   let painted = ''
@@ -252,6 +272,8 @@ function start() {
       input.value = typed.value
       if (typing) return input.focus({ preventScroll: true })
     }
+    // Whoever is at the buttons above the screen stays there.
+    if (!fresh && $('bar').contains(document.activeElement)) return
     if (html) ((at && sheet.querySelector<HTMLElement>(at)) || (sheet.querySelector<HTMLElement>('[data-first]') ?? sheet)).focus({ preventScroll: mode === 'bots' || !fresh, focusVisible: hands.means === 'keys' } as FocusOptions)
     else (document.activeElement as HTMLElement | null)?.blur()
   }
@@ -298,17 +320,19 @@ function start() {
       <div class="choice" role="group" aria-labelledby="${id}"><span id="${id}">${label}</span>
         <div>${options.map(([does, text, on]) => `<button data-do="${does}" aria-pressed="${on}"${off ? ' aria-disabled="true"' : ''}>${text}</button>`).join('')}</div>
       </div>`
+  const touchy = () => hands.means === 'touch' || matchMedia('(any-pointer: coarse)').matches
   const settings = () => {
-    const touch = hands.means === 'touch' || matchMedia('(any-pointer: coarse)').matches
+    const touch = touchy()
     return `
     <section class="card">${back}
       <h2>Settings</h2>${standing()}
       ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Burst button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
       ${choice('sound', 'Sound', [['loud', 'On', saved.sound], ['quiet', 'Off', !saved.sound]])}
+      ${pad.rumbles ? choice('rumble', 'Controller vibration', [['shake', 'On', saved.rumble], ['still', 'Off', !saved.rumble]]) : ''}
       ${rewards(choice, saved.cosmetics)}
       ${canMeet && !online ? `<h3>Your name online</h3><p class="name">${dot(saved.name)}<b>${saved.name}</b> <button data-do="rename">New name</button></p>` : ''}
       <h3>Controls</h3>
-      <dl class="keys">${controls(touch ? 'touch' : 'desk')}</dl>
+      <dl class="keys">${controls(touch)}</dl>
       ${mode === 'pause' && online?.duel?.late ? `<p class="ask">${STILL}</p><p id="until"></p>${stay()}` : ''}
     </section>`
   }
@@ -496,7 +520,7 @@ function start() {
       <h2>${invitation?.open ? 'You’re invited' : invitation ? 'Somebody was faster' : invitation === null ? 'That game is over' : 'Looking for your game'}</h2>
       ${invitation?.open ? `<p class="big">${dot(name!)}${name}</p><p role="status">wants to play Opposition with you: a paddle duel${invitation.mode ? ' by the rules of the weekly challenge' : invitation.custom ? ' with custom rules' : ', first to 7'}.</p>${chips(invitation.custom, invitation.mode)}` : `<p role="status">${invitation ? `${name}’s game already has two players.` : invitation === null ? 'Your friend has left it. Ask them for a new link.' : 'This takes a moment.'}</p>`}
       <div class="row">${invitation?.open ? '<button data-do="accept" data-first class="main">Join the match</button>' : ''}<button data-do="home" ${invitation?.open ? '' : 'data-first'}>Main menu</button></div>
-      ${invitation?.open ? `<h3>Controls</h3><dl class="keys">${controls(hands.means === 'touch' ? 'touch' : 'desk')}</dl>` : ''}
+      ${invitation?.open ? `<h3>Controls</h3><dl class="keys">${controls()}</dl>` : ''}
     </section>`
   }
   const ENDS: Record<Ending, [string, string]> = {
@@ -558,7 +582,7 @@ function start() {
     const theirs = duel?.holder === 1
     return `
     <section class="still"><h2 class="block">Paused</h2>
-      <div class="then">
+      <div class="then">${pad.lost ? '<p class="ask">Your controller has disconnected.</p>' : ''}
         ${!duel ? '' : `<p${duel.late ? ` class="ask">${STILL}` : `>${theirs ? `${foe} paused the match.` : asking ? `Waiting for ${foe}. The pause starts once they’re back.` : pausesLeft(duel)}${warning()}`}</p><p id="until"></p>`}
         <div class="row"><button data-do="resume" ${theirs ? 'id="wait"' : 'data-first class="main"'}>Resume</button>${duel ? '' : '<button data-do="again">Start over</button>'}<button data-do="settings">Settings</button><button data-do="home">${duel ? 'Leave' : 'Main menu'}</button></div>${still()}
         ${duel?.late ? stay() : ''}
@@ -1021,6 +1045,8 @@ function start() {
     right: () => set({ burstLeft: false }),
     loud: () => set({ sound: true }),
     quiet: () => set({ sound: false }),
+    shake: () => { set({ rumble: true }); pad.rumble() },
+    still: () => set({ rumble: false }),
     rename: () => { saved.name = randomName(); save(); paint() },
     rematch: () => { if (!online?.asked) online?.again() },
     replay: rewatch,
@@ -1074,14 +1100,15 @@ function start() {
   $('gear').onclick = () => (inSettings ? goBack : does.settings)()
   $('mute').onclick = () => { set({ sound: !saved.sound }); $('mute').blur() }
 
+  const escape = () => { if (mode === 'pause' && !inSettings) does.resume(); else goBack() }
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown'].includes(e.code))) return
     if (e.code === 'KeyM') return $('mute').click()
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (e.repeat) return
-      if (inSettings && e.code === 'Escape') goBack()
+      if (e.code === 'Escape') escape()
       else if (mode === 'pause') does.resume()
-      else if (mode === 'play' || e.code === 'Escape') goBack()
+      else if (mode === 'play') goBack()
       return
     }
     if (mode === 'play') {
@@ -1101,11 +1128,11 @@ function start() {
 
   /** What to say to somebody who is new, one thing at a time, each until they have done it. */
   const LESSONS: { id: string; when: () => boolean; done: () => boolean; say: Record<Means, string> }[] = [
-    { id: 'move', when: () => true, done: () => total() >= 2, say: { mouse: 'Move the mouse to meet the ball.', touch: 'Drag anywhere to meet the ball.', keys: 'Hold an arrow key to meet the ball.' } },
-    { id: 'mote', when: () => match.motes.some((m) => m.age > -1), done: () => seen, say: { mouse: 'Send the ball through the light for a power-up.', touch: 'Send the ball through the light for a power-up.', keys: 'Send the ball through the light for a power-up.' } },
-    { id: 'spin', when: () => true, done: () => total() - (shots.set ?? 0) >= 2, say: { mouse: 'Keep moving as you hit the ball and it bends.', touch: 'Keep moving as you hit the ball and it bends.', keys: 'Keep moving as you hit the ball and it bends.' } },
-    { id: 'burst', when: () => match.p[0].charge >= 1, done: () => bursts >= 2, say: { mouse: 'Move and click just as the ball arrives. A burst makes the shot stronger.', touch: 'Tap Burst just as the ball arrives. It makes the shot stronger.', keys: 'Move and press Space just as the ball arrives. A burst makes the shot stronger.' } },
-    { id: 'rest', when: () => match.p[0].tired, done: () => false, say: { mouse: 'You’re out of breath. Stand still to recover.', touch: 'You’re out of breath. Stand still to recover.', keys: 'You’re out of breath. Stand still to recover.' } },
+    { id: 'move', when: () => true, done: () => total() >= 2, say: { mouse: 'Move the mouse to meet the ball.', touch: 'Drag anywhere to meet the ball.', keys: 'Hold an arrow key to meet the ball.', pad: 'Push the left stick to meet the ball.' } },
+    { id: 'mote', when: () => match.motes.some((m) => m.age > -1), done: () => seen, say: { mouse: 'Send the ball through the light for a power-up.', touch: 'Send the ball through the light for a power-up.', keys: 'Send the ball through the light for a power-up.', pad: 'Send the ball through the light for a power-up.' } },
+    { id: 'spin', when: () => true, done: () => total() - (shots.set ?? 0) >= 2, say: { mouse: 'Keep moving as you hit the ball and it bends.', touch: 'Keep moving as you hit the ball and it bends.', keys: 'Keep moving as you hit the ball and it bends.', pad: 'Keep moving as you hit the ball and it bends.' } },
+    { id: 'burst', when: () => match.p[0].charge >= 1, done: () => bursts >= 2, say: { mouse: 'Move and click just as the ball arrives. A burst makes the shot stronger.', touch: 'Tap Burst just as the ball arrives. It makes the shot stronger.', keys: 'Move and press Space just as the ball arrives. A burst makes the shot stronger.', pad: 'Move and press the bottom button or a shoulder button just as the ball arrives. A burst makes the shot stronger.' } },
+    { id: 'rest', when: () => match.p[0].tired, done: () => false, say: { mouse: 'You’re out of breath. Stand still to recover.', touch: 'You’re out of breath. Stand still to recover.', keys: 'You’re out of breath. Stand still to recover.', pad: 'You’re out of breath. Stand still to recover.' } },
   ]
   let seen = false
   const total = () => Object.values(shots).reduce((a, b) => a + b, 0)
@@ -1178,7 +1205,10 @@ function start() {
   }
   function note(events: MatchEvent[]) {
     for (const e of events) {
-      if (e.type === 'hit' && !e.who) shots[e.kind] = (shots[e.kind] ?? 0) + 1
+      if (e.type === 'hit' && !e.who) {
+        shots[e.kind] = (shots[e.kind] ?? 0) + 1
+        if (mode === 'play' && saved.rumble) pad.rumble()
+      }
       if (e.type === 'burst' && !e.who) bursts++
       if (e.type === 'mote') seen = true
       if (e.type === 'over') {
@@ -1245,6 +1275,7 @@ function start() {
   const going = () => mode !== 'over' && !held && !(mode === 'replay' && inSettings) && (mode !== 'pause' || !!online?.duel)
   function frame(now: number) {
     requestAnimationFrame(frame)
+    pad.poll(now)
     const dt = advance(now)
     if (going()) hint()
     lag()
