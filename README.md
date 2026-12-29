@@ -64,6 +64,7 @@ The start screen asks what to play, and the next one who to play with:
 
 - **Versus** is the standard game: **Ranked**, **Unranked**, **Invite a friend** or **Against AI**.
 - **Weekly challenge** plays by the rules of this week or a past one: **Find a player**, **Invite a friend** or **Against AI**.
+- A **holiday** has a button of its own above these while it is on, in its colors, and the same three ways to play.
 - **Custom** has **Create a game** at the top, which changes the rules, and then **Create lobby** opens one for them. The custom games that are open to anybody are listed below it.
 
 Everything but a match against an AI starts in a lobby. It names the kind of game and shows who is there and who is awaited:
@@ -147,6 +148,39 @@ Tiles show this week and the past ones, the newest first. They scroll sideways, 
 
 The week that somebody points at, focuses or taps shows two bots playing by its rules behind its text. [`src/site/weeks.ts`](src/site/weeks.ts) makes the tiles. [`src/site/live.ts`](src/site/live.ts) draws the match with the game’s own [`src/play/court.ts`](src/play/court.ts). It loads when the first week is picked. With reduced motion it is a still picture, and without WebGL 2 there is only the text.
 
+## Holidays
+
+Four holidays come back every year, each with a match by its own rules. Finishing one, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
+
+| | Holiday | What happens | Earns |
+| --- | --- | --- | --- |
+| Perseids | `perseids` | Every five seconds a meteor crosses the whole court towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other ball. First to 11. | Meteor ball |
+| Eclipse | `halloween` | The moon crosses the middle of the court and hides balls, their landing marks and power-ups. With a Lantern you see through it. | Corona paddle |
+| First snow | `christmas` | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
+| Midnight | `new-year` | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
+
+- When a holiday begins and ends is in the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays) that all Stay Put Games share. Two can be on at once. Without the schedule there is no holiday, and everything else works as usual.
+- `/play?holiday=halloween` opens the holiday’s screen while it is on, and the start screen otherwise.
+- The game server opens a holiday’s match only by exactly the rules of a holiday. It doesn’t know when one is on, so a match that has begun can always be finished, and still earns the reward.
+- The landing marks know the dark stars, the gravity, the missing walls, the snow and whatever drifts over the court. Spin and a Well still fool them.
+- Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
+- A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
+- These matches don’t count in the results against bots.
+
+### On the homepage
+
+While a holiday is on, it takes the whole first screen, with its own scene and a button straight into its match. If two are on, that is the one whose day is nearest, and a link leads to the other. From a week before, a line on the usual first screen says what is coming up and when.
+
+### Look at a holiday early
+
+`?on=2027-10-31` shows [the homepage](http://localhost:5292/?on=2027-10-31) and [the game](http://localhost:5292/play?on=2027-10-31) as at noon UTC on that day, by the usual schedule without what an admin has changed in it. Links between the two keep it. It works for admins and on local copies. `VITE_ACCOUNT=http://localhost:5311/account` takes the schedule from a studio site at that address.
+
+### Add a holiday
+
+Give it an entry in `HOLIDAYS` in [`src/core/holidays.ts`](src/core/holidays.ts), with its `id` in the schedule. Its rules are those of a custom game, and [`src/core/twists.ts`](src/core/twists.ts) has what only holidays bring. That is enough for the button, the lobby, online play and a plain first screen. Its reward goes into `COSMETICS`.
+
+[`src/art.ts`](src/art.ts) has the pictures for the button and the rewards. [`src/site/holiday.ts`](src/site/holiday.ts) has the words of each first screen, [`src/site/holiday.css`](src/site/holiday.css) its layout and [`src/site/scenes.ts`](src/site/scenes.ts) its scene. [`src/net/holidays.ts`](src/net/holidays.ts) loads the schedule. [`src/play/holidays.ts`](src/play/holidays.ts) draws the game’s screens, [`src/play/skies.ts`](src/play/skies.ts) the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
+
 ## Custom games
 
 **Create a game** under **Custom** changes the rules for a lobby. The match in the background plays by them. The screen has two parts: **Game rules**, from the points to the power-ups, and **Anomalies**.
@@ -191,11 +225,11 @@ The form keeps the last settings for as long as the session of the browser, also
 
 **Filter** above the open games leaves only those that have everything the player picks, defaults included. It has the same two parts as the form, and favorites to pick as a whole. Its button says how many games that leaves, keeps up with them, and goes back to the list, which shows what it is filtered by. If no game matches, **Set up a game like this** opens the form with what was picked. Without open games there is nothing to filter. [`src/play/filter.ts`](src/play/filter.ts) does that.
 
-`/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). They join the recent settings once the player creates the lobby or plays. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge and never earns a reward, whatever its rules.
+`/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). They join the recent settings once the player creates the lobby or plays. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge or a holiday’s match and never earns a reward, whatever its rules.
 
 **Absolute chaos** on the front page shows two bots playing with every anomaly but Chaos, which only picks from the others. Visitors switch them on and off in the middle of a point, and **Play this** opens the rules at `/play?custom=…`. [`src/site/chaos.ts`](src/site/chaos.ts) has the switches. The match is the one that also plays behind the weeks, from [`src/site/live.ts`](src/site/live.ts), so there is never more than one. While it is paused, it still follows the switches.
 
-The moving pictures on the front page are the video, this match, the shots and the match between two bots. Each is a button all over that pauses and plays it, and looks like a paused game while it is paused. Only the shots stay clear then, to be read. A picture stops while it is out of sight, and one that somebody has paused stays paused. With reduced motion they all start paused. [`src/site/moving.ts`](src/site/moving.ts) does this.
+The moving pictures on the front page are the video or the scene of a holiday, this match, the shots and the match between two bots. Each is a button all over that pauses and plays it, and looks like a paused game while it is paused. Only the shots and a holiday stay clear then, to be read, and a holiday always shows the button. A picture stops while it is out of sight, and one that somebody has paused stays paused. With reduced motion they all start paused. [`src/site/moving.ts`](src/site/moving.ts) does this.
 
 - Using a boost leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Boost button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger, keys and a controller. A faster one gets further before it tires. With keys or a d-pad, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
@@ -239,14 +273,14 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` from a lobby that anybody could join by then, `private` from one that only a friend could, `rank`, or `join` for a game that was picked or a friend’s), `rules` of a custom game, `mode`, `past`, `searching` if it is against an AI and began while waiting for a player, who would cut it short, and `rematch` if the last match was against the same rival by the same rules |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` from a lobby that anybody could join by then, `private` from one that only a friend could, `rank`, or `join` for a game that was picked or a friend’s), `rules` of a custom game, `mode`, `holiday`, `past`, `searching` if it is against an AI and began while waiting for a player, who would cut it short, and `rematch` if the last match was against the same rival by the same rules |
 | `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_over` until `won` |
-| `player_searched` | Opening a lobby or joining one | `way` as the lobby was opened, `rules` of a custom game, `mode` and `past` |
-| `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, `rules` of a custom game, `mode` and `past` |
+| `player_searched` | Opening a lobby or joining one | `way` as the lobby was opened, `rules` of a custom game, `mode`, `holiday` and `past` |
+| `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, `rules` of a custom game, `mode`, `holiday` and `past` |
 | `game_left` | Leaving, from count.js | adds the `screen` |
 
-`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. `mode` is `weekly` for a match of a weekly challenge, whose rules are in `rules` too, and `past` is added if that week was over when the match began or the lobby opened. Standard and custom games have none, so a standard match has neither `mode` nor `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
+`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. `mode` is `weekly` for a match of a weekly challenge and `holiday` for a holiday’s, whose rules are in `rules` too. `past` is added if that week was over when the match began or the lobby opened, and `holiday` says which one it was, such as `halloween`. Standard and custom games have none, so a standard match has neither `mode` nor `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
 
 ## Rules
 

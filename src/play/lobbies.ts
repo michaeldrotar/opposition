@@ -1,6 +1,6 @@
 import type { Kind, Way } from '../net/room'
 
-/** What a lobby is for: how to meet somebody, what a custom game changes and whether that is a weekly challenge, of which `week`. Its `name` may be known. */
+/** What a lobby is for: how to meet somebody, what a custom game changes and whether that is a holiday’s match or a weekly challenge, of which `week`. Its `name` may be known. */
 export interface Lobby extends Pick<Kind, 'mode' | 'week'> { way: Way; rules: string; name?: string }
 
 const isCustom = ({ rules, mode }: Lobby) => !!rules && !mode

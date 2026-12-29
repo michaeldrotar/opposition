@@ -1,6 +1,7 @@
 /** Open games: brings two players together and passes on what their browsers need to connect. */
 import { v } from 'convex/values'
 import { madeOf } from '../src/core/custom'
+import { holidayOf } from '../src/core/holidays'
 import { NEAR } from '../src/core/rank'
 import { RULES } from '../src/core/sim'
 import { isName } from '../src/net/names'
@@ -92,9 +93,10 @@ export const invitation = query({
   },
 })
 
-/** What a game may say about itself. `null` for a weekly challenge that can’t be played now. A week has its rules from the database, whatever a page believes. */
+/** What a game may say about itself. `null` for a weekly challenge that can’t be played now, or for a holiday’s match by other rules. A week has its rules from the database, whatever a page believes. The pages know when a holiday is on, from the schedule of all Stay Put Games. */
 async function kindOf(ctx: QueryCtx, { custom, mode, week }: Kind) {
   if (!mode) return { custom: madeOf(custom) || undefined }
+  if (mode === 'holiday') return holidayOf(custom) ? { custom, mode } : null
   const rules = await rulesOf(ctx, week)
   return rules === undefined ? null : { custom: rules || undefined, mode, week }
 }
