@@ -1,3 +1,5 @@
+import { now as clock } from './now'
+
 /** What an event gives to whoever finishes a match while it runs, to keep. */
 export const COSMETICS = {
   firework: { name: 'Firework score burst', about: 'Fireworks go off when you score.' },
@@ -15,7 +17,7 @@ export const EVENTS: SeasonalEvent[] = [
 const asked = import.meta.env?.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('event') : null
 
 /** The event that is on, if any. */
-export function eventOn(time = Date.now(), wanted = asked): SeasonalEvent | undefined {
+export function eventOn(time = clock(), wanted = asked): SeasonalEvent | undefined {
   if (wanted) return EVENTS.find((e) => e.id === wanted)
   const day = new Date(time)
   const now = (day.getUTCMonth() + 1) * 100 + day.getUTCDate()

@@ -185,8 +185,8 @@ export type Terms = ReturnType<typeof termsOf>
 
 const player = (charge: number): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge, dash: 0, hot: 0, lean: 1, armed: 0, held: false, quick: 0, veil: 0, lantern: 0, past: Array(8).fill(0) })
 
-/** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. `custom` is what a custom game changes. */
-export interface Setup { target?: number; flip?: boolean; wait?: number; custom?: string }
+/** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. `custom` is what a custom game changes. `even` deals everybody the same serves and power-ups for a seed, however they play. */
+export interface Setup { target?: number; flip?: boolean; wait?: number; custom?: string; even?: boolean }
 
 /** How every online match is set up. */
 export const ONLINE = { target: 7, wait: 3 }
@@ -205,6 +205,8 @@ export class Match {
   tick = 0
   winner: 0 | 1 | null = null
   private dice: number
+  /** Dice for the power-ups alone. `null`: they share the ones for the serves, so that taking longer over a point changes what comes next. */
+  private lots: number | null
   private ids = 0
   private moteIn = 3
   private toward: 1 | -1
@@ -215,12 +217,13 @@ export class Match {
   readonly custom: string
   readonly terms: Terms
 
-  constructor(public seed: number, { target = 7, flip = false, wait, custom }: Setup = {}) {
+  constructor(public seed: number, { target = 7, flip = false, wait, custom, even }: Setup = {}) {
     this.custom = customOf(custom)
     this.terms = termsOf(this.custom)
     this.p = [player(this.terms.refill && 1), player(this.terms.refill && 1)]
     this.target = this.terms.points || target
     this.dice = seed | 0
+    this.lots = even ? ~seed : null
     this.toward = this.rnd() < 0.5 !== flip ? 1 : -1
     this.serve()
     if (wait) this.wait = wait
@@ -231,6 +234,11 @@ export class Match {
 
   private rnd() {
     return roll((this.dice = advance(this.dice)))
+  }
+
+  /** For the power-ups. */
+  private lot() {
+    return this.lots === null ? this.rnd() : roll((this.lots = advance(this.lots)))
   }
 
   /** A guess at how the match goes on from here. */
@@ -277,11 +285,11 @@ export class Match {
     const { motes, every, most } = this.terms
     if (this.moteIn <= 0 && motes.length && this.motes.length < most) {
       this.moteIn = every
-      const kind = motes[Math.floor(this.rnd() * motes.length)]
+      const kind = motes[Math.floor(this.lot() * motes.length)]
       // On the centre line and seen early, so that it is as much one player's as the other's.
-      let y = (this.rnd() - 0.5) * 0.9
+      let y = (this.lot() - 0.5) * 0.9
       // Where there are many, keep them apart.
-      for (let i = 0; i < 9 && most > 2 && this.motes.some((m) => Math.abs(m.y - y) < 0.1); i++) y = (this.rnd() - 0.5) * 0.9
+      for (let i = 0; i < 9 && most > 2 && this.motes.some((m) => Math.abs(m.y - y) < 0.1); i++) y = (this.lot() - 0.5) * 0.9
       this.motes.push({ kind, x: 0, y, age: -1.5 })
     }
     for (const m of this.motes) m.age += TICK
