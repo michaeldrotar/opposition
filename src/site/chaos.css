@@ -1,0 +1,157 @@
+#chaos {
+  background: radial-gradient(70% 60% at 70% 45%, #1c1033, transparent 75%), var(--bg);
+}
+/* Wider than the others, but never too tall to see the whole court and what to switch on it. */
+#chaos .in {
+  max-width: clamp(720px, 78svh * 1.72 + 324px, 1500px);
+}
+.arena {
+  display: grid;
+  grid-template: 'court tiles' 1fr 'foot tiles' auto / minmax(0, 1fr) 300px;
+  gap: 0 24px;
+  margin: 28px 0;
+}
+.court {
+  grid-area: court;
+  position: relative;
+  align-self: start;
+  aspect-ratio: 1.72;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #000;
+}
+.court > *,
+.court canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.court img {
+  object-fit: cover;
+}
+/* In front of the picture. */
+.court .preview {
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.court .preview.on {
+  opacity: 1;
+}
+.arena .foot {
+  grid-area: foot;
+}
+#about b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.anomalies {
+  grid-area: tiles;
+  display: grid;
+  gap: 6px;
+}
+.anomalies button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 34px 6px 12px;
+  color: var(--dim);
+  text-align: left;
+  line-height: 1.2;
+}
+.anomalies b {
+  font-weight: 500;
+}
+.anomalies svg {
+  flex: none;
+  width: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.anomalies [aria-pressed='true'] {
+  border-color: var(--ice);
+  background: color-mix(in srgb, var(--ice) 18%, transparent);
+  color: var(--ink);
+}
+.anomalies [aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 7px);
+  right: 15px;
+  width: 5px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 40deg;
+}
+.anomalies .every {
+  justify-content: center;
+  padding-inline: 12px;
+  color: var(--ink);
+}
+#chaos .cta {
+  margin-bottom: 0;
+}
+#chaos .cta span {
+  max-width: 60ch;
+}
+#chaos a:not(.play) {
+  color: var(--ice);
+}
+/* Nothing to switch without WebGL 2. */
+.alone :is(.anomalies, .foot, .switch) {
+  display: none;
+}
+.alone .arena {
+  grid-template: 'court' / minmax(0, 1fr);
+}
+@media (max-width: 860px) {
+  .arena {
+    grid-template: 'court' 'foot' 'tiles' / minmax(0, 1fr);
+  }
+  .arena .foot {
+    margin-bottom: 10px;
+  }
+  .anomalies {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+/* From edge to edge, with everything that can be switched on the same screen. */
+@media (max-width: 560px) {
+  .court {
+    margin-inline: calc(-1 * max(5vw, 16px));
+    border-radius: 0;
+  }
+  /* As high as the longest text, so that nothing below moves. */
+  #about {
+    min-height: 3lh;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .anomalies button {
+    gap: 7px;
+    padding: 4px 6px 4px 8px;
+    font-size: 14px;
+  }
+  .anomalies svg {
+    width: 20px;
+  }
+  .anomalies [aria-pressed='true']::after {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .anomalies button {
+    gap: 5px;
+    padding-inline: 5px 3px;
+    font-size: 13px;
+  }
+  .anomalies svg {
+    width: 17px;
+  }
+}

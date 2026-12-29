@@ -388,15 +388,28 @@ export class Match {
     if (wait) this.wait = wait
   }
 
-  /** Go on by other speeds and sizes, for the match behind the screen that sets them. What an anomaly puts on the court comes with a new match. */
+  /** Go on by other rules, even in the middle of a point, for a match that nobody plays. */
   adjust(custom: string) {
-    const { pace } = this.terms
+    const before = this.terms
     this.custom = customOf(custom)
+    if (readOptions(this.custom).chaos === 'normal') this.twist = null
     this.read()
+    const { shields, meteors, drifts } = this.terms
     this.target = this.terms.points || 7
-    this.sky = { ...this.sky, swift: this.terms.swift }
-    for (const b of this.balls) b.quick *= this.terms.pace / pace
+    this.lay()
+    // Whatever is in the air flies on as if it had been hit by these rules.
+    const speed = ({ pace, cap, gain }: Terms) => pace * (1 + Math.min(cap, this.rally * gain))
+    for (const b of this.balls) {
+      b.quick *= speed(this.terms) / speed(before)
+      b.bend *= this.terms.spin / before.spin
+    }
+    if (meteors && !before.meteors) this.rainIn = 0
+    if (!drifts) {
+      this.net = 0
+      for (const m of this.motes) m.x = 0
+    }
     for (const p of this.p) {
+      if (shields !== before.shields) p.shield = shields
       p.charge = this.terms.boosts
       if (!this.terms.tires) { p.stamina = 1; p.tired = false }
     }
@@ -423,20 +436,13 @@ export class Match {
   /** By turns to each side, from the middle and gently. */
   private serve() {
     if (this.terms.chaos) this.stir()
-    const { open, fall, swift, zones, twister, shields } = this.terms
-    this.sky = { ...this.sky, stars: [], open, fall, swift, drift: null }
-    const back = this.toward === 1 ? -1 : 1
-    this.balls = [{ ...this.launch(0, 0, this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }]
-    if (this.terms.stars) {
-      // As far from one player as from the other, and elsewhere for every serve.
-      const x = 0.32 * this.toward
-      const y = (0.12 + 0.12 * this.rnd()) * (this.rnd() < 0.5 ? 1 : -1)
-      this.sky = { ...this.sky, stars: [{ x, y }, { x: -x, y: -y }] }
-    }
-    if (zones || twister) this.sky = { ...this.sky, drift: { zones, twister, way: this.toward, side: this.rnd() < 0.5 ? 1 : -1, from: this.rnd(), now: 0 } }
-    for (const p of this.p) p.shield = shields
+    this.sky = { ...this.sky, stars: [], drift: null }
     this.tide = this.toward
     this.net = this.since = 0
+    const back = this.toward === 1 ? -1 : 1
+    this.balls = [{ ...this.launch(0, 0, this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }]
+    this.lay()
+    for (const p of this.p) p.shield = this.terms.shields
     if (this.terms.moon) this.rise()
     this.rainIn = 2.5
     this.toward = back
@@ -444,6 +450,22 @@ export class Match {
     // Long enough to read what comes.
     this.wait = this.twist ? 2.4 : 1.1
     this.rally = 0
+  }
+
+  /** Put on the court what the rules want there. What is there already stays where it is, and the rest is elsewhere for every serve. */
+  private lay() {
+    const { open, fall, swift, zones, twister } = this.terms
+    let { stars, drift } = this.sky
+    if (!this.terms.stars) stars = []
+    else if (!stars.length) {
+      // As far from one player as from the other.
+      const x = 0.32 * this.tide
+      const y = (0.12 + 0.12 * this.rnd()) * (this.rnd() < 0.5 ? 1 : -1)
+      stars = [{ x, y }, { x: -x, y: -y }]
+    }
+    if (!zones && !twister) drift = null
+    else drift = { ...(drift ?? { way: this.tide, side: this.rnd() < 0.5 ? 1 : -1, from: this.rnd(), now: this.since }), zones, twister }
+    this.sky = { ...this.sky, stars, open, fall, swift, drift }
   }
 
   /** Another anomaly for the next point: none that is on already or would change nothing, and never the same twice in a row. */
