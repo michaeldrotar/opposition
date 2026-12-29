@@ -22,17 +22,30 @@ Records and settings are kept in the browser. Those from the game’s old addres
 
 ## Controls
 
-| | Mouse | Touch | Keyboard |
-| --- | --- | --- | --- |
-| Move | Move | Drag anywhere | Arrow keys or WASD |
-| Burst | Click | Burst button, or tap with a second finger | Space |
-| Pause | Button | Button | Esc or P |
+| | Mouse | Touch | Keyboard | Controller |
+| --- | --- | --- | --- | --- |
+| Move | Move | Drag anywhere | Arrow keys or WASD | Left stick or d-pad |
+| Burst | Click | Burst button, or tap with a second finger | Space | Bottom button, or any shoulder button |
+| Pause | Button | Button | Esc or P | Right middle button |
+| Settings | Gear | Gear | | Left middle button |
 
-The gear for the settings is at the top right of every screen, and during a match the pause button is next to it. While the match is paused, it’s a play button that resumes. The pointer stays visible over the court.
+The gear for the settings is at the top right of every screen, and during a match the pause button is next to it. While the match is paused, it’s a play button that resumes. The pointer stays visible over the court, unless a controller is in use.
 
 Opening the settings during a match pauses it, and closing them leads to the pause menu. They turn the sound and the rewards of holiday weeks on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
 
 `M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen.
+
+### Controller
+
+Any controller that the browser gives the [standard mapping](https://w3c.github.io/gamepad/#remapping) works, from the moment a button is pressed. [`src/play/pad.ts`](src/play/pad.ts) reads it and [`src/play/focus.ts`](src/play/focus.ts) moves the focus.
+
+- In menus the left stick or d-pad moves the focus, the bottom button selects and the right one goes back. On Nintendo controllers it’s the other way round, as on their consoles. The right stick scrolls. The game shows buttons by their place, because every brand has other names for them.
+- Left and right go through everything on the screen in order, and up and down from row to row, with the lobby, sound, pause and settings buttons at the top. On a slider, left and right change it.
+- The game goes by whatever was used last: controller, mouse, touch or keyboard. In a menu, the first press on a controller only shows where the focus is.
+- The further the stick leans, the faster the paddle goes, up to the speed of a key. On an upright court left and right move it.
+- If the controller in use disconnects during a match, the match pauses, unless the player has no pause left.
+- Controllers that can vibrate do so lightly when the player hits the ball. The settings turn that off.
+- The leaderboard and the front page scroll with a stick, and the button that goes back returns to the game if the player came from there. Typing a code and signing in take a keyboard, and the link to the account page is left out for controllers.
 
 Pausing an online match stops it for both players, and a countdown of three seconds comes before it goes on. It works the same in every online match:
 
@@ -157,7 +170,7 @@ Power-ups come `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. 
 `/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). The player's own last rules stay saved until they change something or create the lobby. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge and never earns a reward, whatever its rules.
 
 - Using a burst leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Burst button has a part for each.
-- The speed of a paddle is the same for a mouse, a finger and keys. A faster one gets further before it tires. With keys, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
+- The speed of a paddle is the same for a mouse, a finger, keys and a controller. A faster one gets further before it tires. With keys or a d-pad, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
 - The list of games, the lobby, the invitation and the countdown show what a game changes as a row of icons. Pointing at one says its name, and a click, a tap or Enter spells all of them out. A rematch keeps the rules.
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
 - Bots play by the same rules.

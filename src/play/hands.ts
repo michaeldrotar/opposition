@@ -1,13 +1,15 @@
 import { TICK, WALK, type Input, type Match } from '../core/sim'
 
-export type Means = 'mouse' | 'touch' | 'keys'
+export type Means = 'mouse' | 'touch' | 'keys' | 'pad'
 
 /** Ticks for which a key has to be held before a fast paddle goes at full speed, so that a tap moves it only a little. */
 const PRESS = 15
 
-/** The player's hands: a mouse, fingers or keys, turned into the same input. */
+const usual = (): Means => (matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse')
+
+/** The player's hands: a mouse, fingers, keys or a controller, turned into the same input. */
 export class Hands {
-  means: Means = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse'
+  means = usual()
   /** Where a pointer wants the paddle, if one steers. */
   target: number | null = null
   /** The paddle stops when the finger lifts, instead of going on to where it was. */
@@ -17,10 +19,18 @@ export class Hands {
   private down = false
   /** Ticks for which the keys have been held. */
   private held = 0
+  /** How far a stick leans, from -1 to 1, and how much of a thousandth it has yet to move the paddle. */
+  private stick = 0
+  private owed = 0
   private finger: number | null = null
   private pressed = false
 
   constructor(view: HTMLElement, private across: (x: number, y: number) => number, private live: () => boolean) {
+    // Anything else takes over from a controller at once, in menus too. A mouse that rests is not in use.
+    const other = (e: PointerEvent) => { if (this.means === 'pad' && (e.type === 'pointerdown' || e.movementX || e.movementY)) this.use(e.pointerType === 'mouse' ? 'mouse' : 'touch') }
+    addEventListener('pointerdown', other, true)
+    addEventListener('pointermove', other, true)
+    addEventListener('keydown', () => { if (this.means === 'pad') this.use('keys') }, true)
     view.addEventListener('pointerdown', (e) => {
       if (!this.live()) return
       e.preventDefault()
@@ -33,7 +43,7 @@ export class Hands {
       } else this.burst()
     })
     addEventListener('pointermove', (e) => {
-      if (!this.live()) return
+      if (!this.live() || this.means === 'pad') return
       if (e.pointerType === 'mouse') this.aim(e, 'mouse')
       else if (e.pointerId === this.finger) this.aim(e, 'touch')
     })
@@ -45,11 +55,16 @@ export class Hands {
     addEventListener('blur', () => this.letGo())
   }
 
-  private use(m: Means) {
+  use(m: Means) {
     if (this.means === m) return
     this.means = m
+    this.up = this.down = false
+    this.stick = 0
+    this.target = null
     this.onChange()
   }
+  /** Whatever this device usually has, now that the controller is gone. */
+  rely() { this.use(usual()) }
   private aim(e: PointerEvent, m: Means) {
     this.use(m)
     this.up = this.down = false
@@ -58,6 +73,7 @@ export class Hands {
   burst() { this.pressed = true }
   letGo() {
     this.up = this.down = this.pressed = false
+    this.stick = 0
     this.finger = null
   }
   /** A new match starts with the paddle at rest. */
@@ -82,13 +98,24 @@ export class Hands {
     return true
   }
 
+  /** A controller: `dir` is what its d-pad says, which works like keys. */
+  lean(dir: number, stick: number) {
+    this.up = dir < 0
+    this.down = dir > 0
+    this.stick = stick
+  }
+
   /** Once per tick. */
   read({ p: [me], terms: { lim, walk } }: Match): Input {
-    const dir = Number(this.down) - Number(this.up)
+    const { stick } = this
+    const dir = Math.sign(stick) || Number(this.down) - Number(this.up)
     const burst = this.pressed
     this.held = dir ? this.held + 1 : 0
-    const slowly = walk > WALK && this.held < PRESS && !burst && me.armed <= 0 && me.dash <= 0
-    const y = this.target ?? (slowly ? me.y + dir * (WALK + ((walk - WALK) * this.held) / PRESS) * TICK : dir ? dir * lim : me.y)
+    const slowly = (stick ? Math.abs(stick) < 1 : walk > WALK && this.held < PRESS) && !burst && me.armed <= 0 && me.dash <= 0
+    const pace = stick ? stick * walk : dir * (WALK + ((walk - WALK) * this.held) / PRESS)
+    const y = this.target ?? (slowly ? me.y + pace * TICK + this.owed : dir ? dir * lim : me.y)
+    // A stick can ask for less than a thousandth per tick.
+    this.owed = stick && slowly ? y - Math.round(y * 1000) / 1000 : 0
     this.pressed = false
     return { to: Math.round(Math.max(-lim, Math.min(lim, y)) * 1000), burst }
   }

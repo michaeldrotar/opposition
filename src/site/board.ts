@@ -5,6 +5,7 @@ import { colorOf, isName } from '../net/names'
 import type { Standing } from '../net/room'
 import { star } from '../star'
 import { drawSky, followWidth, type Placed } from './sky'
+import './pad'
 
 const $ = (id: string) => document.getElementById(id)!
 const cell = (tag: 'td' | 'th', text: string | number) => {
