@@ -6,7 +6,7 @@ import { TWISTS } from '../src/core/twists'
 
 const at = (y: number): Input => ({ to: Math.round(y * 1000), burst: false })
 const rest = at(0)
-const { eclipse, snow, perseids } = TWISTS
+const { eclipse, snow, perseids, midnight } = TWISTS
 /** A match with only these balls in play. */
 function playing(custom: string, ...balls: Ball[]) {
   const m = new Match(1, { custom })
@@ -122,6 +122,17 @@ describe('Perseids', () => {
     pass(m, () => m.score[0] > 0)
     expect(m.score).toEqual([1, 0])
   })
+})
+
+it('Midnight keeps bots from knowing where the other paddle is before the first firework', () => {
+  const answer = (rally: number, y: number) => {
+    const m = playing(midnight.custom, shoot(0.5, 0.1, 1, 0, 'set', 0))
+    m.rally = rally
+    m.p[0].y = y
+    return new Bot({ ...LEVELS[6], react: 0, spin: 0, attack: 0 }, 1, 1).think(m).to
+  }
+  expect(answer(0, 0.4)).toBe(answer(0, -0.4))
+  expect(answer(1, 0.4)).not.toBe(answer(1, -0.4))
 })
 
 describe('bots can play', () => {

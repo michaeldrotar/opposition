@@ -101,7 +101,7 @@ c=pow(clamp(m,0.,1.),vec3(1./1.95)); c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.12); 
 
 const SHADE_HEAD = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform vec4 uCam, uRes; uniform float uT; uniform vec4 uP[8];
+uniform vec4 uCam, uRes; uniform float uT; uniform vec4 uP[12];
 /** World position of this pixel. */
 vec2 world(){ vec2 px = vec2(uv.x, 1.-uv.y) * uRes.xy; return (px - uRes.zw) / uCam.z + uCam.xy; }
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -392,7 +392,7 @@ export class Gfx {
   /**
    * Full-screen shader pass. `body` is GLSL that must define `void main()` and
    * write premultiplied colour to `o`. Helpers: world(), hash, noise, fbm,
-   * dust; uniforms uT (seconds) and uP[8]. `o.a` hides what is behind it.
+   * dust; uniforms uT (seconds) and uP[12]. `o.a` hides what is behind it.
    */
   shade(body: string, params: readonly (readonly number[])[] = []) {
     this.flush()
@@ -402,7 +402,7 @@ export class Gfx {
     gl.useProgram(p)
     this.camera(p)
     gl.uniform1f(this.u(p, 'uT'), this.t % 3600)
-    const v = new Float32Array(32)
+    const v = new Float32Array(48)
     params.forEach((q, i) => v.set(q.slice(0, 4), i * 4))
     gl.uniform4fv(this.u(p, 'uP'), v)
     gl.bindVertexArray(this.quad)

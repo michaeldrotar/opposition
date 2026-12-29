@@ -19,7 +19,7 @@ export const EVENTS: SeasonalEvent[] = [
   { ...twist('perseids'), season: 'Mid-August', from: 810, to: 816, cosmetic: 'meteor' },
   { ...twist('eclipse'), season: 'Halloween', from: 1025, to: 1031, cosmetic: 'corona' },
   { ...twist('snow'), season: 'Christmas', from: 1219, to: 1226, cosmetic: 'aurora' },
-  { id: 'midnight', name: 'Midnight', season: 'New Year', from: 1231, to: 106, about: 'Every hit sets off a firework, bigger as the rally grows.', cosmetic: 'firework' },
+  { ...twist('midnight'), season: 'New Year', from: 1231, to: 106, cosmetic: 'firework' },
 ]
 
 /** Off the live site, `?event=eclipse` turns an event on, and `?event=none` turns them all off. */

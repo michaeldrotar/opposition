@@ -24,10 +24,8 @@ describe('the calendar', () => {
     const [summer, newYear] = ['2027-07-01', '2027-01-01'].map((d) => Date.parse(d))
     expect([eventOn(summer, 'midnight')?.id, eventOn(newYear, 'none')]).toEqual(['midnight', undefined])
   })
-  it('gives what an event offers for a match of it, and at Midnight for any match', () => {
-    const [snow, midnight] = ['snow', 'midnight'].map((id) => EVENTS.find((e) => e.id === id)!)
-    expect([earns(snow.rule!.custom, snow), earns(snow.rule!.custom, undefined), earns(undefined, snow), earns(undefined, midnight), earns('', undefined)])
-      .toEqual(['aurora', 'aurora', undefined, 'firework', undefined])
+  it('gives what an event offers for a match of it, and for no other', () => {
+    for (const event of EVENTS) expect([earns(event.rule!.custom, event), earns(event.rule!.custom, undefined), earns(undefined, event)]).toEqual([event.cosmetic, event.cosmetic, undefined])
   })
   it('names its days', () => expect([1231, 106].map(dayName)).toEqual(['December 31', 'January 6']))
 })
@@ -72,7 +70,38 @@ describe('fireworks', () => {
     const early = seen(calm)
     calm.update(0.5)
     expect(seen(calm)).toEqual(early)
+    expect(calm.lights()[0].a).toBeGreaterThan(0.5)
     expect(early.shapes).toBeGreaterThan(0)
+  })
+  /** How much light there is in the middle of the court. */
+  const middle = (f: Fireworks) => f.lights().reduce((sum, { x, y, a, near }) => sum + a * Math.exp(-(x * x + y * y) * near), 0)
+  it('light the court around them, more of it as the rally grows, and then it is dark again', () => {
+    const [first, late] = [1, 12].map((rally) => middle(after(rally)))
+    expect(first).toBeGreaterThan(0.15)
+    expect(late).toBeGreaterThan(first * 1.5)
+    const f = after(12)
+    f.update(2)
+    expect(middle(f)).toBe(0)
+  })
+  it('give both players the same light', () => {
+    const [mine, theirs] = [-0.96, 0.96].map((x) => { const f = new Fireworks(); f.hit(x, 0.21, 5); f.update(0.3); return f.lights() })
+    expect(theirs).toEqual(mine.map((l) => ({ ...l, x: -l.x })))
+  })
+  it('do not flicker, however fast the hits come', () => {
+    const f = new Fireworks()
+    const seen: number[] = []
+    for (let i = 0; i < 240; i++) {
+      if (i % 15 === 0) f.hit(i % 30 ? 0.96 : -0.96, 0.1, 6)
+      f.update(1 / 60)
+      if (i > 120) seen.push(middle(f))
+    }
+    expect(Math.min(...seen) / Math.max(...seen)).toBeGreaterThan(0.75)
+  })
+  it('give no light as the score burst, which only one player sees', () => {
+    const f = new Fireworks()
+    f.score(1, 0, [1, 1, 1])
+    f.update(0.3)
+    expect(f.lights()).toEqual([])
   })
   it('burn out, and never pile up', () => {
     const many = after(200, 50)

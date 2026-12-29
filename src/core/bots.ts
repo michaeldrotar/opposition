@@ -112,7 +112,8 @@ export class Bot {
     const l = this.level
     const r = this.rnd
     const me = g.p[this.side]
-    const foe = g.p[1 - this.side]
+    // In the dark, nobody can see the other paddle before a first firework.
+    const across = g.terms.fireworks && !g.rally ? 0 : g.p[1 - this.side].y
     let kind: ShotKind = r() < l.spin ? (r() < 0.55 ? 'curl' : 'cut') : 'set'
     if (me.charge >= 1 && r() < l.attack) kind = r() < 0.55 ? 'comet' : 'stall'
     const along = land.dy >= 0 ? 1 : -1
@@ -122,7 +123,7 @@ export class Bot {
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
       const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, g.grown(ball))).y
-      const d = Math.abs(to - foe.y) * l.aim + r() * 0.7 * (1 - l.aim)
+      const d = Math.abs(to - across) * l.aim + r() * 0.7 * (1 - l.aim)
       if (d > far) { far = d; off = o }
     }
     // Two dice make small mistakes common and big ones rare.
