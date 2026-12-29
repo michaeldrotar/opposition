@@ -8,7 +8,7 @@ import { changesOf, customOf, madeOf, type Option } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
-import { COSMETICS, ruleBy, ruleOf, type Cosmetic } from '../core/weekly'
+import { COSMETICS, type Cosmetic, type Week } from '../core/weekly'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, ACCOUNT_PAGE, followAccount, signIn } from '../net/account'
@@ -17,6 +17,7 @@ import { colorOf, isName, randomName } from '../net/names'
 import { star } from '../star'
 import { toCode, type GameMode, type Invitation, type OpenGame, type Way } from '../net/room'
 import { Session, type Ending } from '../net/session'
+import { dayOf, followWeeks, isPast, pastWeeks, thisWeek, weekBy } from '../net/weeks'
 import { Court, YOU } from './court'
 import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
@@ -29,10 +30,10 @@ import { pausing } from './pausing'
 import { press, rulesForm, sameCourt, slide } from './rules'
 import { picks, shelfOf, starred, used, type Shelf } from './shelf'
 import { fit, nameIcons, tags } from './tags'
-import { about, earns, prize, rewards, teaser, thisWeek, turned, weeklyScreen } from './weekly'
+import { about, earns, prize, rewards, teaser, weeklyScreen } from './weekly'
 import './style.css'
 
-/** `home` leads to `versus`, the standard game, to the `weekly` challenge and to `online`, the custom games to join. `custom` is the screen to make one on. `bots` picks an AI for any of them. `code` is for typing in a friend's. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is the lobby, where a player waits for another. `found` counts down to an online match. `lost` is an online game that has come to an end. */
+/** `home` leads to `versus`, the standard game, to the `weekly` challenges and to `online`, the custom games to join. `custom` is the screen to make one on. `bots` picks an AI for any of them. `code` is for typing in a friend's. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is the lobby, where a player waits for another. `found` counts down to an online match. `lost` is an online game that has come to an end. */
 type Mode = 'home' | 'versus' | 'code' | 'bots' | 'custom' | 'weekly' | 'online' | 'invite' | 'account' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
 /** Where a game can be chosen. */
 type Root = 'versus' | 'custom' | GameMode
@@ -111,8 +112,11 @@ function start() {
   let rematch = false
   /** This match against an AI began while waiting for a player, who would end it. */
   let searching = false
-  /** What the last match earned. */
+  /** What this match can earn, and what the last one did. */
+  let reward: Cosmetic | undefined
   let earned: Cosmetic | null = null
+  /** This match is a challenge of a past week. */
+  let older = false
   /** Set at the end of a match, to let the last point be seen. */
   let ending = 0
   /** The online game this player is in, if any. */
@@ -148,7 +152,9 @@ function start() {
   /** The screens those were chosen on, for the way back. */
   let root: Root = 'versus'
   let hostedRoot: Root = 'versus'
-  /** Whether those are matches of the weekly challenge. */
+  /** The past week on the screen of the weekly challenge, or this week. */
+  let past: Week | null = null
+  /** Whether those are matches of a weekly challenge. */
   let sort: GameMode | undefined
   let hostedSort: GameMode | undefined
   /** Who the last online match was against. They may have left since. */
@@ -157,7 +163,8 @@ function start() {
   const bot = () => LEVELS[saved.level]
   let stopClock = () => {}
   /** The kind of match, for the counts. Never who the other player is. */
-  const kind = () => ({ ...(rival ? { against: 'player', way: typeof way === 'string' ? way : 'join' } : { against: 'ai', rival: bot().name }), ...(tape.setup.custom && { rules: tape.setup.custom }), ...(playing() && { mode: playing() }), ...(searching && { searching }) })
+  const kind = () => ({ ...(rival ? { against: 'player', way: typeof way === 'string' ? way : 'join' } : { against: 'ai', rival: bot().name }), ...(tape.setup.custom && { rules: tape.setup.custom }), ...(playing() && counted(playing(), older)), ...(searching && { searching }) })
+  const counted = (mode?: GameMode, past = false) => ({ ...(mode && { mode }), ...(past && { past }) })
   const playing = () => (rival ? rival.sort : sort)
   /** What this player asks of the online match besides moving, and whether that has yet to arrive there. */
   let ask: Ask = null
@@ -251,8 +258,8 @@ function start() {
   let painted = ''
   /** How to find a button or a link again once the screen has been filled in anew. */
   const spotOf = (el?: Element | null) => {
-    const { do: act, join } = (el as HTMLElement | null)?.dataset ?? {}
-    return act ? `[data-do="${act}"]` : join ? `[data-join="${join}"]` : el instanceof HTMLAnchorElement ? `[href="${el.getAttribute('href')}"]` : null
+    const { do: act, join, week } = (el as HTMLElement | null)?.dataset ?? {}
+    return act ? `[data-do="${act}"]` : week ? `[data-week="${week}"]` : join ? `[data-join="${join}"]` : el instanceof HTMLAnchorElement ? `[href="${el.getAttribute('href')}"]` : null
   }
   function paint(fresh = false) {
     // The lobby is gone, and there is nothing to ask any more.
@@ -267,7 +274,7 @@ function start() {
     indicate()
     showTime()
     const sheet = $('sheet')
-    const screens: Partial<Record<Mode, () => string>> = { home, versus, code: entering, bots: rivals, custom: rules, weekly: () => weeklyScreen(back, canMeet ? takers().length : null, saved.cosmetics), online: joining, invite: invited, account: joinUp, wait: lobby, found: arrival, lost, pause, over: result }
+    const screens: Partial<Record<Mode, () => string>> = { home, versus, code: entering, bots: rivals, custom: rules, weekly: () => weeklyScreen(back, past, canMeet && reached ? (rules) => takers(rules).length : null, saved.cosmetics), online: joining, invite: invited, account: joinUp, wait: lobby, found: arrival, lost, pause, over: result }
     const html = (leaving ? parting : inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
@@ -313,7 +320,7 @@ function start() {
     if ($('since').textContent !== time) $('since').textContent = time
   }
   /** The lobby that is open, or was the last one. */
-  const current = (): Lobby => ({ way, rules: hosted, mode: hostedSort })
+  const current = (): Lobby => ({ way, rules: hosted, mode: hostedSort, name: weekBy(hosted)?.name })
   const minutes = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
   const waited = () => minutes(Math.floor((performance.now() - since) / 1000))
   /** Keep the time spent waiting right. */
@@ -407,7 +414,7 @@ function start() {
   /** The games whose changes are spelled out, and the lists that are shown in full. */
   const spelled = new Set<string>()
   /** What a game changes about the rules. `id` tells the games on a screen apart. */
-  const chips = (custom?: string, sort?: GameMode, id = 'game') => (!custom ? '' : sort ? `<span class="chips"><span>Weekly challenge</span><span>${ruleBy(custom)?.name ?? custom}</span></span>` : tags(changesOf(custom), id, spelled.has(`tags-${id}`), id !== 'game'))
+  const chips = (custom?: string, sort?: GameMode, id = 'game') => (!custom ? '' : sort ? `<span class="chips"><span>${isPast(custom) ? 'Past weekly' : 'Weekly'} challenge</span><span>${weekBy(custom)?.name ?? custom}</span></span>` : tags(changesOf(custom), id, spelled.has(`tags-${id}`), id !== 'game'))
   const rules = () => `
     <section class="card menu rules">${back}
       <h2>Create a game</h2>
@@ -436,7 +443,7 @@ function start() {
     return `
     <section class="found"><h2>Match found</h2>
       <p class="big"><span>${dot(saved.name)}${saved.name}${rank(you)}</span> <small>against</small> <span>${dot(rival!.name)}${rival!.name}${rank(foe)}</span></p>
-      ${chips(match.custom, playing())}${playing() ? `<p>${about(ruleBy(match.custom))}</p>` : ''}
+      ${chips(match.custom, playing())}${playing() ? `<p>${about(weekBy(match.custom))}</p>` : ''}
       <p>${online?.link.room?.ranked ? 'Your ranked match' : 'Your match'} starts in</p><p id="starts" class="block"></p>
     </section>`
   }
@@ -481,8 +488,8 @@ function start() {
       <p class="note">They open the link, or type in the code under “Enter a code”.</p>`
     return `
     <section class="card">
-      <h2>${ranked ? 'Looking for a ranked match' : hostedSort ? `${named(current())}, weekly challenge` : named(current())}</h2>
-      ${hosted && !hostedSort ? chips(hosted) : `<p>${hostedSort ? about(ruleBy(hosted)) : 'First to 7, by the standard rules.'}</p>`}
+      <h2>${ranked ? 'Looking for a ranked match' : hostedSort ? [weekBy(hosted)?.name, 'weekly challenge'].filter(Boolean).join(', ') : named(current())}</h2>
+      ${hosted && !hostedSort ? chips(hosted) : `<p>${hostedSort ? about(weekBy(hosted)) : 'First to 7, by the standard rules.'}</p>`}
       <div class="seats"><p>${dot(saved.name)}<b>${saved.name}</b><small>You</small></p><p${foe ? '' : ' class="empty"'}>${awaited}</p></div>
       ${foe ? '' : ranked ? `<p class="note">${widened ? 'Nobody at your level is looking right now, so you’ll play whoever turns up. Losing to somebody much better costs very little.' : SEEN}</p>` : invite}
       <div class="row">${held ? '<button data-do="resume" data-first class="main">Back to the match</button>' : foe ? '' : '<button data-do="practice" class="main">Play an AI while you wait</button>'}<button data-do="home">Main menu</button><button data-do="stop">Leave lobby</button></div>
@@ -543,7 +550,7 @@ function start() {
     return `
     <section class="card">
       <h2>${invitation?.open ? 'You’re invited' : invitation ? 'Somebody was faster' : invitation === null ? 'That game is over' : 'Looking for your game'}</h2>
-      ${invitation?.open ? `<p class="big">${dot(name!)}${name}</p><p role="status">wants to play Opposition with you: a paddle duel${invitation.mode ? ' by the rules of the weekly challenge' : invitation.custom ? ' with custom rules' : ', first to 7'}.</p>${chips(invitation.custom, invitation.mode)}` : `<p role="status">${invitation ? `${name}’s game already has two players.` : invitation === null ? 'Your friend has left it. Ask them for a new link.' : 'This takes a moment.'}</p>`}
+      ${invitation?.open ? `<p class="big">${dot(name!)}${name}</p><p role="status">wants to play Opposition with you: a paddle duel${invitation.mode ? ` by the rules of ${isPast(invitation.custom!) ? 'a past' : 'the'} weekly challenge` : invitation.custom ? ' with custom rules' : ', first to 7'}.</p>${chips(invitation.custom, invitation.mode)}` : `<p role="status">${invitation ? `${name}’s game already has two players.` : invitation === null ? 'Your friend has left it. Ask them for a new link.' : 'This takes a moment.'}</p>`}
       <div class="row">${invitation?.open ? '<button data-do="accept" data-first class="main">Join the match</button>' : ''}<button data-do="home" ${invitation?.open ? '' : 'data-first'}>Main menu</button></div>
       ${invitation?.open ? `<h3>Controls</h3><dl class="keys">${controls()}</dl>` : ''}
     </section>`
@@ -552,6 +559,7 @@ function start() {
     gone: ['That game is over', 'The other player has left it.'],
     full: ['Somebody was faster', 'That game already has two players.'],
     account: ['You’re signed out', 'Ranked matches need an account.'],
+    past: ['No longer available', 'Only the challenges of this week and the last three months can be played.'],
     busy: ['It’s busy', 'Too many players are looking right now. Try again in a minute.'],
     left: ['They left', 'The other player has left the game.'],
     lost: ['Connection lost', 'Nothing has been heard from the other player for a while.'],
@@ -687,7 +695,7 @@ function start() {
   let pressed: string | null = null
   /** Go to a lobby for the game that was chosen. If one is open already, it stays. */
   function gather(to: 'host' | 'private' | 'rank') {
-    const lobby: Lobby = { way: to, rules: custom, mode: sort }
+    const lobby: Lobby = { way: to, rules: custom, mode: sort, name: weekBy(custom)?.name }
     if (waiting() && alike(current(), lobby)) {
       hostedRoot = root
       if (to === 'host') admit(true)
@@ -728,7 +736,7 @@ function start() {
     hosted = rules
     hostedRoot = root
     hostedSort = sort
-    const what = { ...(rules && { rules }), ...(sort && { mode: sort }) }
+    const what = { ...(rules && { rules }), ...counted(sort, !!sort && isPast(rules)) }
     save()
     if (!tries) since = performance.now()
     if (!tries && typeof to === 'string' && !sort) keep(used(saved, rules))
@@ -773,7 +781,7 @@ function start() {
         }
         if (typeof way === 'string' && !duel) {
           // That one came to nothing. There may be others.
-          if (tries < 3 && reason !== 'unstarted') return goOnline(way, rules, sort, tries + 1)
+          if (tries < 3 && reason !== 'unstarted' && reason !== 'past') return goOnline(way, rules, sort, tries + 1)
           missed = reason
           if (held) return show('pause')
           if (mode !== 'wait' && !(reason === 'unstarted' && inMenu())) return paint()
@@ -794,8 +802,8 @@ function start() {
     })
   }
 
-  /** Whoever waits for somebody to play that with, besides this player. */
-  const takers = () => (games ?? []).filter((g) => g.mode === sort && g.custom === custom && g.id !== online?.link.room?.id)
+  /** Whoever waits for somebody to play a weekly challenge by these rules with, besides this player. */
+  const takers = (rules: string) => (games ?? []).filter((g) => g.mode === 'weekly' && g.custom === rules && g.id !== online?.link.room?.id)
   let unfollow = () => {}
   /** Keep the list of games up to date for as long as it is on the screen. */
   function look() {
@@ -838,6 +846,8 @@ function start() {
     shots = {}
     boosts = 0
     ending = 0
+    reward = playing() && earns(match.custom)
+    older = !!playing() && isPast(match.custom)
     earned = null
     ask = holder = null
     asking = staying = aside = ended = late = false
@@ -913,9 +923,22 @@ function start() {
   }
 
   /** The screen on which the game was chosen. Without online play, the start screen leads straight to the AIs. */
-  const hub = (from = root) => does[from === 'versus' && !canMeet ? 'home' : from]()
+  const hub = (from = root, rules = custom) => (from === 'weekly' ? openWeek(rules) : does[from === 'versus' && !canMeet ? 'home' : from]())
+  /** The screen of the past week with these rules, or of this week. */
+  function openWeek(rules = '') {
+    if (!waiting()) quit()
+    rival = null
+    notice()
+    past = (isPast(rules) && weekBy(rules)) || null
+    custom = (past ?? thisWeek())?.custom ?? ''
+    sort = root = 'weekly'
+    games = null
+    backdrop(custom)
+    show('weekly')
+    if (canMeet) look()
+  }
   /** One step up from an online game: to where it was started. */
-  const whence = () => (typeof way === 'object' ? does[from]() : hub(hostedRoot))
+  const whence = () => (typeof way === 'object' ? does[from]() : hub(hostedRoot, hosted))
   /** From now on, play by the rules of the last online game. */
   function sameAgain() {
     custom = hosted
@@ -970,6 +993,11 @@ function start() {
     else if (mode === 'lost' || mode === 'over' || joins()) whence()
     else if (mode === 'custom' && canMeet) does.online()
     else if (mode === 'account') does.versus()
+    else if (mode === 'weekly' && past) {
+      const spot = `[data-week="${past.custom}"]`
+      does.weekly()
+      $('sheet').querySelector<HTMLElement>(spot)?.focus()
+    }
     else if (mode !== 'home') does.home()
   }
 
@@ -1002,17 +1030,7 @@ function start() {
     filter: () => { filtering = true; step(); paint(true) },
     sifted: () => { filtering = false; step(); paint(true); focusOn('filter') },
     clear: () => { filter = ''; paint(); if (!filtering) focusOn('filter') },
-    weekly: () => {
-      if (!waiting()) quit()
-      rival = null
-      notice()
-      custom = ruleOf(thisWeek()).custom
-      sort = root = 'weekly'
-      games = null
-      backdrop(custom)
-      show('weekly')
-      if (canMeet) look()
-    },
+    weekly: () => openWeek(),
     ...Object.fromEntries((Object.keys(COSMETICS) as Cosmetic[]).flatMap((c) => [[`${c}-on`, () => { wear(c, true); if (c === 'firework') court.celebrate() }], [`${c}-off`, () => wear(c, false)]])),
     anybody: () => gather('host'),
     unranked: () => { visit('versus'); gather('host') },
@@ -1118,6 +1136,7 @@ function start() {
     if (!b) return
     if (b.dataset.level) begin(+b.dataset.level)
     else if (b.dataset.join) { const game = games?.find((g) => g.id === b.dataset.join); if (game) joinGame(game, 'online') }
+    else if (b.dataset.week) openWeek(b.dataset.week)
     else if (b.classList.contains('tags')) { if (!spelled.delete(b.id)) spelled.add(b.id); paint() }
     else if (b.dataset.do?.includes(':')) turn(b.dataset.do)
     else if (b.dataset.do) does[b.dataset.do]()
@@ -1186,8 +1205,8 @@ function start() {
   function hint() {
     let text = ''
     if (mode === 'play' && resting() && !online?.duel?.stuck) text = ended ? `${rival?.name} resumed. Get ready…` : 'Get ready…'
-    else if (mode === 'play' && online?.duel && match.winner === null && (online.duel.stuck || match.tick < 170)) text = online.duel.stuck ? `Waiting for ${online.link.foe?.name}…` : `You play ${online.link.foe?.name}. First to ${match.target}.${playing() ? ` ${about(ruleBy(match.custom))}` : match.custom ? ' Custom rules.' : ''}${online.ranked?.counts ? ' This one is ranked.' : ''}`
-    else if (mode === 'play' && playing() && match.tick < 240) text = about(ruleBy(match.custom))
+    else if (mode === 'play' && online?.duel && match.winner === null && (online.duel.stuck || match.tick < 170)) text = online.duel.stuck ? `Waiting for ${online.link.foe?.name}…` : `You play ${online.link.foe?.name}. First to ${match.target}.${playing() ? ` ${about(weekBy(match.custom))}` : match.custom ? ' Custom rules.' : ''}${online.ranked?.counts ? ' This one is ranked.' : ''}`
+    else if (mode === 'play' && playing() && match.tick < 240) text = about(weekBy(match.custom))
     else if (mode === 'play' && waiting() && match.tick < 240) text = `Play ${bot().name} until ${way === 'private' ? 'your friend is here' : 'somebody is found'}.`
     else if (mode === 'play' && match.winner === null) {
       const tired = LESSONS[4]
@@ -1261,8 +1280,7 @@ function start() {
       if (e.type === 'over') {
         if (online?.duel) online.wins[e.who]++
         else if (!match.custom) (e.who ? saved.lost : saved.won)[saved.level]++
-        const cosmetic = playing() && earns(match.custom)
-        if (cosmetic && !(cosmetic in saved.cosmetics)) wear((earned = cosmetic), true)
+        if (reward && !(reward in saved.cosmetics)) wear((earned = reward), true)
         save()
         const { score, tick, best } = online?.duel?.live ?? match
         report('match_over', { ...kind(), won: !e.who, score: score[0], score_against: score[1], seconds: Math.round(tick * TICK), longest_rally: best, bursts: boosts, ...Object.fromEntries(Object.entries(shots).map(([shot, n]) => [`shots_${shot}`, n])) })
@@ -1310,10 +1328,6 @@ function start() {
     indicate()
     showTime()
     showStop()
-    if (turned()) {
-      if (mode === 'weekly') does.weekly()
-      else paint()
-    }
     if (mode === 'pause') tell()
     if (ending > 0 && (ending -= dt) <= 0 && (mode === 'play' || mode === 'pause')) show('over')
     if (mode === 'replay' && !inSettings && at >= tape.inputs.length && (ending = ending > 0 ? ending : 1.2) - dt <= 0) show('over')
@@ -1383,11 +1397,26 @@ function start() {
       does.rank()
     }
   }
-  if (new URLSearchParams(asked).has('weekly')) {
+  /** The day on which the week began that the address asks for. It may take a moment until that week is known. */
+  let wanting = new URLSearchParams(asked).get('weekly')
+  if (wanting !== null) {
     history.replaceState(history.state, '', location.pathname)
     does.weekly()
   }
-  // Rules to try, such as those of a week. It is a custom game like any other.
+  const seek = () => {
+    const week = pastWeeks().find((one) => dayOf(one) === wanting)
+    if (week) openWeek(week.custom)
+    if (week || mode !== 'weekly') wanting = null
+    return !!week
+  }
+  seek()
+  void followWeeks(() => {
+    if (wanting && seek()) return
+    // The week on the screen may have ended.
+    if (mode === 'weekly' && custom !== ((past ? weekBy(past.custom) : thisWeek())?.custom ?? '')) does.weekly()
+    else paint()
+  })
+  // Rules to try. It is a custom game like any other.
   const tried = new URLSearchParams(asked).get('custom')
   if (tried !== null) {
     history.replaceState(history.state, '', location.pathname)

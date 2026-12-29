@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one boost of speed, from the Parallax universe. The front page shows grandmasters playing with and without anomalies, a live match with every anomaly to switch on and off, how the shots work, a live match between any two bots and the weekly challenges of the year. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
+A paddle duel with stamina, spin and one boost of speed, from the Parallax universe. The front page shows grandmasters playing with and without anomalies, a live match with every anomaly to switch on and off, how the shots work, a live match between any two bots, and the weekly challenge with those of the last three months. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
 
 ## Run
 
@@ -63,7 +63,7 @@ Everybody gets a random name, such as Blue Hippopotamus.
 The start screen asks what to play, and the next one who to play with:
 
 - **Versus** is the standard game: **Ranked**, **Unranked**, **Invite a friend** or **Against AI**.
-- **Weekly challenge** plays by the rules of the week: **Find a player**, **Invite a friend** or **Against AI**.
+- **Weekly challenge** plays by the rules of this week or a past one: **Find a player**, **Invite a friend** or **Against AI**.
 - **Custom** has **Create a game** at the top, which changes the rules, and then **Create lobby** opens one for them. The custom games that are open to anybody are listed below it.
 
 Everything but a match against an AI starts in a lobby. It names the kind of game and shows who is there and who is awaited:
@@ -81,7 +81,12 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 ## Weekly challenge
 
-**Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody from Monday to Sunday, UTC. There are 24, mostly of one or two [anomalies](#custom-games), and no two in a row have an anomaly in common. They take turns in this order, so each comes up twice a year. The first is Binary stars, on January 4, 2027:
+**Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody. A week begins on Monday at 10:00 UTC, which is 5 am in New York in winter and 6 am in summer, so that Sunday is over in all of America.
+
+The database picks the challenge when the week begins and records it: when it began, and a copy of its name, texts, rules and holiday. It never changes after that, so challenges, anomalies and power-ups can come and go in the code at any time. [`convex/crons.ts`](convex/crons.ts) starts that on time, and the first browser that finds no challenge for the week does it too. Two at once still give one week. Nobody sees a week before it begins.
+
+- If the week has a holiday, from its Monday to its Sunday, the challenge is that holiday’s.
+- Otherwise it is any of these 24, mostly of one or two [anomalies](#custom-games), but none from the last 12 weeks and, if possible, none that shares an anomaly with the week before:
 
 | | | What it changes |
 | --- | --- | --- |
@@ -110,7 +115,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | Free fall | No floor. What drops out at the bottom comes in at the top. | `walls:off, gravity:low` |
 | Solar storm | Meteors, a whirl and wild spin, all at once. | `points:15, spin:wild, meteors:on, twister:on` |
 
-Four holidays take the whole week that has their day, every year. The turn that would have come waits until after it. Finishing one match of a holiday week, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
+Four holidays come back every year. Finishing one match in the holiday’s own week, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
 
 | | The week with | What happens | Earns |
 | --- | --- | --- | --- |
@@ -122,16 +127,34 @@ Four holidays take the whole week that has their day, every year. The turn that 
 - The landing marks know the dark stars, the gravity, the missing walls, the snow and whatever drifts over the court. Spin and a Well still fool them.
 - Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
 - A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
-- A match keeps its rules when the week ends, and so does its rematch. It still earns the reward.
+- A match keeps its rules when the week ends. It still earns the reward if it began before that.
 - These matches don’t count in the results against bots.
 
-[`src/core/weekly.ts`](src/core/weekly.ts) has the calendar and the rules that take turns. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the holidays, and [`src/play/weekly.ts`](src/play/weekly.ts) draws the screens. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
+### Past weeks
 
-Every rule is a custom game. To add one, give it a line in `TURNS`, with the text that a custom game by the same rules has. Something new first needs a choice in [`src/core/custom.ts`](src/core/custom.ts) and numbers in `termsOf`. Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. The game server reads the rules too, and it can’t load `now.ts`.
+The 13 weeks before this one can still be played, holidays too, against anybody, a friend or an AI. The weekly screen lists them below this week, those where somebody waits for an opponent first. `/play?weekly=2027-01-04` opens the week that began on that day. The game server only opens a weekly match by the rules of this week or one of these.
 
-The front page shows a year of weeks as tiles at [`/#year`](http://localhost:5292/#year), which the weekly screen links to. They begin with this week and scroll sideways, by swiping, with the two buttons or with the arrow keys. A tile has the shape of the court. The week that somebody points at, focuses or taps shows two bots playing by its rules behind its text. **Try it** opens a custom game with those rules at `/play?custom=…`. This week and the holidays are twice as wide and twice as high, except on phones. This week has **Play it now**, and a holiday, which can only be played in its own week, says when that is. [`src/site/year.ts`](src/site/year.ts) makes the tiles from `ruleOf` and `partsOf` in `src/core/weekly.ts`, and [`src/site/pack.ts`](src/site/pack.ts) places them in order and without a hole. [`src/site/live.ts`](src/site/live.ts) draws the match with the game’s own [`src/play/court.ts`](src/play/court.ts). It loads when the first week is picked. With reduced motion it is a still picture, and without WebGL 2 there is only the text.
+A past week whose rules this version can’t play exactly stays on the list as “No longer available”. That happens when a part of its rules is gone from [`src/core/custom.ts`](src/core/custom.ts). A choice that stays but comes to mean something else should get another name in the text, so that past weeks with the old one close.
 
-With `npm run dev`, `now` tries another week on either page, such as [`/play?weekly&now=2027-01-04`](http://localhost:5292/play?weekly&now=2027-01-04). Builds, such as the live site, ignore it.
+The browser keeps the weeks it has seen. Without a connection, they can be played against AIs.
+
+### Change the challenges
+
+[`src/core/weekly.ts`](src/core/weekly.ts) has the challenges, the holidays and how one is picked, and [`convex/weeks.ts`](convex/weeks.ts) records it. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the holidays. [`src/net/weeks.ts`](src/net/weeks.ts) tells the pages which weeks there are, and [`src/play/weekly.ts`](src/play/weekly.ts) draws the screens. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
+
+Every challenge is a custom game. To add one, give it a line in `CHALLENGES`, with the text that a custom game by the same rules has. Something new first needs a choice in `custom.ts` and numbers in `termsOf`. Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. Nothing here may use `import.meta`, because the game server reads it too.
+
+If this week’s challenge turns out to be broken, replace it by hand. In the [Convex dashboard](https://dashboard.convex.dev), choose the game’s production deployment, then **Functions**, `weeks:replace` and **Run function**. `{}` picks another one, and `{ "name": "Nebula" }` that one. Open pages change within a second, and matches that have begun go on by the old rules. On a local database, this also shows how any challenge or holiday looks:
+
+```sh
+npx convex run weeks:replace '{"name":"Eclipse"}'
+```
+
+### On the front page
+
+Tiles show this week and the past ones, the newest first. They scroll sideways, by swiping, with the two buttons or with the arrow keys. This week and the holidays are twice as wide and twice as high as the others. The tiles are in two rows, read column by column and always in the order of the weeks. Where only one is left for a column, it takes both rows. During a holiday week, a banner below the headline says so and what it earns.
+
+The week that somebody points at, focuses or taps shows two bots playing by its rules behind its text. [`src/site/weeks.ts`](src/site/weeks.ts) makes the tiles and [`src/site/shapes.ts`](src/site/shapes.ts) picks their shapes. [`src/site/live.ts`](src/site/live.ts) draws the match with the game’s own [`src/play/court.ts`](src/play/court.ts). It loads when the first week is picked. With reduced motion it is a still picture, and without WebGL 2 there is only the text.
 
 ## Custom games
 
@@ -222,14 +245,14 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` from a lobby that anybody could join by then, `private` from one that only a friend could, `rank`, or `join` for a game that was picked or a friend’s), `rules` of a custom game, `mode`, `searching` if it is against an AI and began while waiting for a player, who would cut it short, and `rematch` if the last match was against the same rival by the same rules |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` from a lobby that anybody could join by then, `private` from one that only a friend could, `rank`, or `join` for a game that was picked or a friend’s), `rules` of a custom game, `mode`, `past`, `searching` if it is against an AI and began while waiting for a player, who would cut it short, and `rematch` if the last match was against the same rival by the same rules |
 | `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_over` until `won` |
-| `player_searched` | Opening a lobby or joining one | `way` as the lobby was opened, `rules` of a custom game, and `mode` |
-| `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, `rules` of a custom game, and `mode` |
+| `player_searched` | Opening a lobby or joining one | `way` as the lobby was opened, `rules` of a custom game, `mode` and `past` |
+| `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, `rules` of a custom game, `mode` and `past` |
 | `game_left` | Leaving, from count.js | adds the `screen` |
 
-`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. `mode` is `weekly` for a match of the weekly challenge, whose rules are in `rules` too. Standard and custom games have none, so a standard match has neither `mode` nor `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
+`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. `mode` is `weekly` for a match of a weekly challenge, whose rules are in `rules` too, and `past` is added if that week was over when the match began or the lobby opened. Standard and custom games have none, so a standard match has neither `mode` nor `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
 
 ## Rules
 
@@ -260,7 +283,7 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 [`src/net/link.ts`](src/net/link.ts) connects the two over WebRTC, with [`convex/games.ts`](convex/games.ts) to list the games and pass on the connection details. If the browsers can’t reach each other directly, they try a Cloudflare TURN relay, and then [`api/relay.ts`](api/relay.ts) over a WebSocket. That relay only works once both players are on the same server, so they reconnect until they are. `/api/ice` gives out the TURN credentials. [`vercel.json`](vercel.json) points it at [stay-put-games](https://github.com/michaeldrotar/stay-put-games#relay-passes), which holds the key.
 
-[Convex](https://convex.dev) holds the open games, which disappear when the host leaves or has been silent for 50 seconds. It tells the browsers when something changes, so they never ask over and over: its free allowance is shared with [Margin of Error](https://github.com/michaeldrotar/margin-of-error). A match takes up to about 50 of the million calls a month. Vercel needs `CONVEX_DEPLOY_KEY` to update the database and `VITE_CONVEX_URL` for the relay, both for the production site only.
+[Convex](https://convex.dev) holds the weekly challenges and the open games, which disappear when the host leaves or has been silent for 50 seconds. It tells the browsers when something changes, so they never ask over and over: its free allowance is shared with [Margin of Error](https://github.com/michaeldrotar/margin-of-error). A match takes up to about 50 of the million calls a month. Vercel needs `CONVEX_DEPLOY_KEY` to update the database and `VITE_CONVEX_URL` for the relay, both for the production site only.
 
 After changing the rules, people with the old version open can't play people with the new one until they reload. The game tells them so.
 

@@ -9,9 +9,11 @@
  */
 
 import type * as accounts from "../accounts.js";
+import type * as crons from "../crons.js";
 import type * as games from "../games.js";
 import type * as http from "../http.js";
 import type * as ranked from "../ranked.js";
+import type * as weeks from "../weeks.js";
 
 import type {
   ApiFromModules,
@@ -21,9 +23,11 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   accounts: typeof accounts;
+  crons: typeof crons;
   games: typeof games;
   http: typeof http;
   ranked: typeof ranked;
+  weeks: typeof weeks;
 }>;
 
 /**

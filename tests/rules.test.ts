@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
 import { customOf } from '../src/core/custom'
 import { FACE, Match, shoot, W, type Ball, type Input } from '../src/core/sim'
-import { TURNS } from '../src/core/weekly'
+import { CHALLENGES } from '../src/core/weekly'
 
 const rest: Input = { to: 0, boost: false }
 const at = (y: number): Input => ({ to: Math.round(y * 1000), boost: false })
@@ -25,11 +25,11 @@ function rally(m: Match, n: number, each: (m: Match) => void = () => {}) {
 }
 
 it('a rule is a custom game in its shortest text, which is how it is recognised', () => {
-  expect(TURNS.map((rule) => customOf(rule.custom))).toEqual(TURNS.map((rule) => rule.custom))
+  expect(CHALLENGES.map((rule) => customOf(rule.custom))).toEqual(CHALLENGES.map((rule) => rule.custom))
 })
 
 describe('where a ball will land is known', () => {
-  for (const { name, custom } of TURNS)
+  for (const { name, custom } of CHALLENGES)
     it(`under ${name}`, () => {
       const m = playing(custom)
       for (const off of [-0.9, -0.2, 0.6]) for (const kind of ['set', 'curl', 'stall'] as const) {
@@ -125,7 +125,7 @@ it('Moving net takes the power-ups to both sides, and starts in the middle for e
 })
 
 describe('bots can play', () => {
-  for (const { name, custom } of TURNS)
+  for (const { name, custom } of CHALLENGES)
     it(name, () => {
       let wins = 0
       for (let seed = 0; seed < 6; seed++) {

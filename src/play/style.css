@@ -238,6 +238,13 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .sift .tags { flex: 1; min-width: 0; margin: 0; }
 .games ~ .ranks i { grid-row: auto; }
 .games ~ .ranks em { grid-row: auto; color: var(--tint); }
+/* Past weeks. Where somebody waits, it shows. */
+.ranks.past > * { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; padding: 7px 16px 8px; line-height: 1.3; --c: var(--tint); }
+.ranks.past small { grid-column: 1; }
+.ranks.past em { grid-area: 1 / 2 / span 2; display: flex; align-items: center; gap: 14px; font-weight: 500; }
+.past .pulse { --reach: 10px; width: 9px; height: 9px; margin: 0; background: var(--tint); box-shadow: none; }
+.ranks.past .taken { border-color: var(--tint); }
+.past div { border: 1px solid var(--line); border-radius: 12px; opacity: 0.65; }
 .game { border: 1px solid var(--line); border-radius: 12px; background: rgba(140, 160, 230, 0.1); }
 .game:has([data-join]:hover, [data-join]:focus-visible) { border-color: var(--c); }
 .game [data-join] { width: 100%; border: 0; }

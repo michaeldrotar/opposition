@@ -1,9 +1,8 @@
 /** Open games: brings two players together and passes on what their browsers need to connect. */
 import { v } from 'convex/values'
-import { customOf, madeOf } from '../src/core/custom'
+import { madeOf } from '../src/core/custom'
 import { NEAR } from '../src/core/rank'
 import { RULES } from '../src/core/sim'
-import { ruleBy } from '../src/core/weekly'
 import { isName } from '../src/net/names'
 import { CODE_LENGTH, CODE_LETTERS, leaseMs, signalLimit, toCode, type GameMode, type Invitation, type OpenGame, type Room, type RoomResponse } from '../src/net/room'
 import { internal } from './_generated/api'
@@ -11,6 +10,7 @@ import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { breakOff, placeOf, start, type Side } from './ranked'
 import { gameMode } from './schema'
+import { isOpen } from './weeks'
 
 const maxOpen = 100
 const isToken = (token: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(token)
@@ -91,12 +91,11 @@ export const invitation = query({
   },
 })
 
-/** What a game may say about itself. A `mode` only counts with rules that belong to it, and only then may they have what a holiday brings. */
-function kindOf(asked?: string, mode?: GameMode) {
-  const rules = customOf(asked)
-  const weekly = mode && ruleBy(rules) && { mode }
-  const custom = weekly ? rules : madeOf(rules)
-  return { ...(custom && { custom }), ...weekly }
+/** What a game may say about itself. `null` for a weekly challenge that can’t be played now. Only those may have what a holiday brings. */
+async function kindOf(ctx: QueryCtx, asked?: string, mode?: GameMode) {
+  if (mode) return asked && (await isOpen(ctx, asked)) ? { custom: asked, mode } : null
+  const custom = madeOf(asked)
+  return custom ? { custom } : {}
 }
 
 /** Open a lobby. If anybody can join, that means playing whoever already waits for the same kind of game. Both in one step, so that two who look at once find each other. */
@@ -106,7 +105,9 @@ export const host = mutation({
   handler: async (ctx, { token, name, rules, unlisted, code, custom, mode }): Promise<RoomResponse> => {
     const member = newMember(token, name)
     if (await seatOf(ctx, token)) return { status: 'gone' }
-    const kind = { rules, ...kindOf(custom, mode) }
+    const what = await kindOf(ctx, custom, mode)
+    if (!what) return { status: 'past' }
+    const kind = { rules, ...what }
     const games = await openOnes(ctx)
     const foe = !unlisted && findSame(games, kind)
     if (foe) return enter(ctx, foe._id, member)

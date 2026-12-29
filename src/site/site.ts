@@ -6,7 +6,7 @@ import { POWERUPS } from '../core/powerups'
 import { FACE, HALF, Match, randoms, shoot, SHOTS, TICK, trace, W, type Ball, type MatchEvent, type ShotKind } from '../core/sim'
 import './chaos'
 import './pictures'
-import './year'
+import './weeks'
 
 type Point = [number, number]
 const $ = <T extends HTMLElement>(i: string) => document.getElementById(i) as T

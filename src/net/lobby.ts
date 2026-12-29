@@ -1,8 +1,9 @@
 import { ConvexClient, ConvexHttpClient } from 'convex/browser'
-import type { FunctionReturnType } from 'convex/server'
+import type { FunctionReference, FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { RULES } from '../core/sim'
+import type { Week } from '../core/weekly'
 import type { GameMode, Invitation, OpenGame, RoomResponse, Way } from './room'
 import { newKeys, publicKey, type Proof } from './witness'
 
@@ -10,7 +11,7 @@ const { VITE_CONVEX_URL: url } = import.meta.env as { VITE_CONVEX_URL?: string }
 /** Without a database there is nowhere to find each other, and the game is against bots alone. */
 export const canMeet = !!url
 
-const { games, ranked } = api
+const { games, ranked, weeks } = api
 let live: ConvexClient | undefined
 const client = () => (live ??= new ConvexClient(url!, { unsavedChangesWarning: false }))
 /** Its requests still arrive when the page closes right after. */
@@ -29,10 +30,10 @@ const matchOf = (id: string) => id as Id<'matches'>
 /** Play as somebody with an account from now on. `token` is asked for a fresh proof of who they are whenever one is needed. */
 export const signAs = (token: () => Promise<string | null>, on: (ok: boolean) => void) => client().setAuth(token, on)
 
-/** Who is waiting for somebody to join, now and on every change. `null` while the website cannot be reached. Returns how to stop. */
-export function followGames(on: (games: OpenGame[] | null) => void) {
-  let known: OpenGame[] | undefined
-  const stopGames = client().onUpdate(games.list, {}, (found) => {
+/** What a list says, now and on every change. `null` while the website cannot be reached. Returns how to stop. */
+function followList<T>(list: FunctionReference<'query', 'public', Record<string, never>, T[]>, on: (found: T[] | null) => void) {
+  let known: T[] | undefined
+  const stopList = client().onUpdate(list, {}, (found) => {
     known = found
     on(found)
   }, () => on(null))
@@ -41,10 +42,16 @@ export function followGames(on: (games: OpenGame[] | null) => void) {
     else if (isWebSocketConnected && known) on(known)
   })
   return once(() => {
-    stopGames()
+    stopList()
     stopState()
   })
 }
+/** Who is waiting for somebody to join. */
+export const followGames = (on: (games: OpenGame[] | null) => void) => followList(games.list, on)
+/** The weekly challenges so far, the newest first. */
+export const followWeeks = (on: (weeks: Week[] | null) => void) => followList(weeks.list, on)
+/** Have this week’s picked, unless it has been. Says when the week began. */
+export const beginWeek = () => client().mutation(weeks.begin, {})
 
 /** Which game a code leads to. `null` if none does. */
 export const findGame = (code: string) => client().query(games.invitation, { code })
@@ -69,7 +76,7 @@ export class Seat {
   private id = ''
   /** What a ranked match is signed with. */
   keys: CryptoKeyPair | null = null
-  /** `custom`: what a game hosted from here changes about the rules, and `mode` whether that is the weekly challenge. */
+  /** `custom`: what a game hosted from here changes about the rules, and `mode` whether that is a weekly challenge. */
   constructor(private name: string, private custom?: string, private mode?: GameMode) {}
 
   async take(way: Way): Promise<RoomResponse> {

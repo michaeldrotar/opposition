@@ -28,6 +28,17 @@ const contender = v.object({
 })
 
 export default defineSchema({
+  /** The weekly challenges, each as it was when its week began. Later changes to the game leave them alone. */
+  weeks: defineTable({
+    began: v.number(),
+    name: v.string(),
+    about: v.string(),
+    tall: v.optional(v.string()),
+    custom: v.string(),
+    /** Only a holiday has these. */
+    season: v.optional(v.string()),
+    cosmetic: v.optional(v.string()),
+  }).index('by_began', ['began']),
   /** A game is `open` until somebody joins, and again if they leave. */
   games: defineTable({
     host: member,
@@ -39,7 +50,7 @@ export default defineSchema({
     unlisted: v.optional(v.literal(true)),
     /** What a custom game changes about the rules. */
     custom: v.optional(v.string()),
-    /** Those rules are the weekly challenge’s. */
+    /** Those rules are the ones of a weekly challenge. */
     mode: v.optional(gameMode),
     /** It is not on the list either: its host is looking for a ranked match. */
     ranked: v.optional(v.literal(true)),
