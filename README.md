@@ -44,7 +44,12 @@ Five minutes after a match without a rematch, the connection closes.
 
 Everybody gets a random name, such as Blue Hippopotamus.
 
-**Play online** lists everybody who is waiting for a match. Pick one, or host a game: **Public** puts it on the list, and **Private** leaves it off. Either has a five-letter code to type in and a link to send, which opens straight on the invitation. Whoever waits can play a bot in the meantime, with a badge that shows they are still in line and leads back. When somebody joins, both players see who it is and count down five seconds to the match. Leaving frees the place.
+The start screen asks what to play, and the next one who to play with:
+
+- **Versus** is the standard game: **Ranked**, **Unranked**, **Invite a friend** or **Against AI**.
+- **Custom** lists the custom games that are open to anybody. **Create a game** changes the rules, and then offers **Open to anybody**, **Invite a friend** or **Against AI**.
+
+Whoever looks for somebody plays the one who has waited longest for the same kind of game, or waits for the next. Meanwhile a match against an AI by the same rules starts right away, with a badge that shows the search is still on and leads to the button that stops it. When somebody is found, both players see who it is and count down five seconds to the match. An invited friend gets a link, which opens straight on the invitation, or a five-letter code to type in under **Enter a code** on the start screen. Leaving frees the place.
 
 The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
 
@@ -73,7 +78,7 @@ A daily rule is a custom game. To add one, give it a choice in [`src/core/custom
 
 ## Custom games
 
-**Custom game** changes the rules, for a match against a bot or one hosted online, public or private. The match in the background plays by them. The browser keeps the last ones.
+**Create a game** under **Custom** changes the rules, for a match against anybody, a friend or an AI. The match in the background plays by them. The browser keeps the last ones.
 
 | | Choices, the standard one in bold |
 | --- | --- |
@@ -141,7 +146,7 @@ To try one on another day, run `npm run dev` and open `/play?event=eclipse`, or 
 
 ## Ranked matches
 
-**Play ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the ranks and the limits.
+**Ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the ranks and the limits.
 
 - For the first 30 seconds only somebody with a similar rating will do. After that the game says so and takes anybody else who is looking. Losing to a much better player costs very little: 2 points if they are 400 ahead, instead of 12 against an equal.
 - The database picks the seed once both players are connected.
@@ -169,7 +174,7 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private`, `rank` or `join`), `rules` of a custom game, `mode`, whether it was the `scored` try for the daily challenge, and `rematch` if the last match was against the same rival by the same rules |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` for whoever is online next, `private` for a friend, `rank`, or `join` for a game that was picked or a friend’s), `rules` of a custom game, `mode`, whether it was the `scored` try for the daily challenge, `searching` if it is against an AI and began while waiting for a player, who would cut it short, and `rematch` if the last match was against the same rival by the same rules |
 | `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_over` until `won` |
 | `player_searched` | Looking for somebody online | `way`, `rules` of a custom game, and `mode` |

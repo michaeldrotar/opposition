@@ -6,7 +6,7 @@ import { TWISTS } from '../src/core/twists'
 import { NEAR } from '../src/core/rank'
 import { RULES } from '../src/core/sim'
 import { isName } from '../src/net/names'
-import { CODE_LENGTH, CODE_LETTERS, leaseMs, signalLimit, toCode, type Invitation, type OpenGame, type Room, type RoomResponse } from '../src/net/room'
+import { CODE_LENGTH, CODE_LETTERS, leaseMs, signalLimit, toCode, type GameMode, type Invitation, type OpenGame, type Room, type RoomResponse } from '../src/net/room'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
@@ -88,17 +88,37 @@ export const invitation = query({
   },
 })
 
+/** What a game may say about itself. A `mode` only counts with rules that belong to it. */
+function kindOf(asked?: string, mode?: GameMode) {
+  const custom = customOf(asked)
+  return { ...(custom && { custom }), ...(mode && (mode === 'daily' ? DAILY : Object.values(TWISTS)).some((rule) => rule.custom === custom) && { mode }) }
+}
+
+/** Host a game for a friend. */
 export const host = mutation({
   /** `code`: the one this host had before, to keep links to it working. */
   args: { token: v.string(), name: v.string(), unlisted: v.optional(v.literal(true)), code: v.optional(v.string()), custom: v.optional(v.string()), mode: v.optional(gameMode) },
-  handler: async (ctx, { token, name, unlisted, code, custom: asked, mode }): Promise<RoomResponse> => {
+  handler: async (ctx, { token, name, unlisted, code, custom, mode }): Promise<RoomResponse> => {
     const member = newMember(token, name)
     if (await seatOf(ctx, token)) return { status: 'gone' }
     if ((await openOnes(ctx)).length >= maxOpen) return { status: 'busy' }
-    const custom = customOf(asked)
     let free = code && toCode(code)
     while (!free || (await byCode(ctx, free))) free = [...crypto.getRandomValues(new Uint8Array(CODE_LENGTH))].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('')
-    return open(ctx, member, { code: free, ...(unlisted && { unlisted }), ...(custom && { custom }), ...(mode && (mode === 'daily' ? DAILY : Object.values(TWISTS)).some((rule) => rule.custom === custom) && { mode }) })
+    return open(ctx, member, { code: free, ...(unlisted && { unlisted }), ...kindOf(custom, mode) })
+  },
+})
+
+/** Play whoever has waited longest for the same kind of game, or wait for the next to look for it. Both in one step, so that two who look at once find each other. */
+export const find = mutation({
+  args: { token: v.string(), name: v.string(), rules: v.number(), custom: v.optional(v.string()), mode: v.optional(gameMode) },
+  handler: async (ctx, { token, name, rules, custom, mode }): Promise<RoomResponse> => {
+    const member = newMember(token, name)
+    if (await seatOf(ctx, token)) return { status: 'gone' }
+    const kind = kindOf(custom, mode)
+    const games = await openOnes(ctx)
+    const foe = games.find((g) => !g.unlisted && g.rules === rules && g.custom === kind.custom && g.mode === kind.mode)
+    if (foe) return enter(ctx, foe._id, member)
+    return games.length >= maxOpen ? { status: 'busy' } : open(ctx, member, { rules, ...kind })
   },
 })
 
