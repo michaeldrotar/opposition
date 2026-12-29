@@ -87,7 +87,7 @@ Four holidays take the whole week that has their day, every year. The turn that 
 | First snow | December 25 | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
 | Midnight | January 1 | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
 
-- The landing marks know the dark stars, the gravity, the missing walls and the snow. Spin and a Well still fool them.
+- The landing marks know the dark stars, the gravity, the missing walls, the snow and whatever drifts over the court. Spin and a Well still fool them.
 - Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
 - A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
 - A match keeps its rules when the week ends, and so does its rematch. It still earns the reward.
@@ -131,6 +131,11 @@ Mutators can be switched on in any mix:
 | Low gravity | `gravity:low` | Every ball falls to one side. |
 | Moving net | `net:drifts` | The centre line drifts, and power-ups go with it. Without power-ups it can’t be switched on. |
 | Wild spin | `spin:wild` | Every shot bends twice as much. |
+| Runaway | `rally:fast` | Every hit makes the ball 6% faster than it was at the serve, up to 120%, instead of 1.5% and 45%. |
+| Shields | `shields:on` | A shield behind each paddle stops the first ball that gets past, and sends it back. Both are there again for the next point. |
+| Slow zones | `zones:slow` | Two patches circle the middle on opposite sides, and take 62% of the speed of a ball inside them. |
+| Twister | `twister:on` | A whirl wanders over the court and takes along any ball that touches it, the way it turns. |
+| Chaos | `chaos:on` | Another mutator for every point, announced before the serve. It leaves out those that are on already, and never picks the same twice in a row. |
 
 Power-ups are `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. **Choose which** leaves some out: `quicken:off`, `split:off`, `charge:off`, `lantern:off`, `well:off` and `veil:off`.
 
@@ -140,9 +145,9 @@ Power-ups are `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. *
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
 - Bots play by the same rules. Their hands are slower than the fastest paddles.
 
-[`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does. `rally:fast`, by which rallies speed up more quickly, and the `event` of a holiday aren’t on the screen.
+[`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does. The `event` of a holiday isn’t on the screen.
 
-[`src/core/mutators.ts`](src/core/mutators.ts) lists the mutators. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
+[`src/core/mutators.ts`](src/core/mutators.ts) lists the mutators. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
 
 ## Ranked matches
 

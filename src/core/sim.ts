@@ -1,4 +1,5 @@
 import { customOf, moot, readOptions } from './custom'
+import { MUTATORS, type Mutator } from './mutators'
 
 /**
  * One match. The same seed and the same inputs always play out the same way, in
@@ -40,6 +41,15 @@ const ORBIT = 0.15
 export const DRIFTS = { cols: 20, rows: 12, size: 0.1 }
 const SETTLE = 60 * 20
 const DRAG = 0.45
+/** How big a slow zone is, and how much of a ball's speed it takes. */
+export const ZONE = 0.17
+const THICK = 0.62
+/** How far around its middle a twister throws a ball, how hard, and the steepest that it makes one. */
+export const WHIRL = 0.13
+const THROW = 4.6
+const STEEP = 1.25
+/** Where a ball meets a shield, and how fast it comes back. */
+const SHIELD = { x: 1.06, back: 0.8 }
 /** How far the centre line drifts, and the seconds it takes to go to both sides and back. */
 const DRIFT = 0.42
 const TIDE = 14
@@ -100,9 +110,11 @@ export interface Lamp extends Star { a: number; near: number; rally?: number }
 export interface Well extends Star { left: number }
 /** When a ball last went through every square of the court, and what time it is, in ticks of play. */
 export interface Snow { cleared: number[]; now: number }
-/** What the rules of a match do to every flight: stars that bend it, no walls, gravity to one side, and snow that slows it. `swift`: balls can be so fast that a paddle meets them between two ticks. A new one replaces it, it never changes. */
-export interface Sky { stars: Star[]; open: boolean; fall: number; snow: Snow | null; swift: boolean }
-const CLEAR: Sky = { stars: [], open: false, fall: 0, snow: null, swift: false }
+/** Slow zones and a twister, which wander from where they are at a serve. `way` and `side` say to which side, `from` how far along they start, and `now` is in ticks of play. */
+export interface Drift { zones: boolean; twister: boolean; way: 1 | -1; side: 1 | -1; from: number; now: number }
+/** What the rules of a match do to every flight: stars that bend it, no walls, gravity to one side, snow that slows it, and whatever drifts over the court. `swift`: balls can be so fast that a paddle meets them between two ticks. A new one replaces it, it never changes. */
+export interface Sky { stars: Star[]; open: boolean; fall: number; snow: Snow | null; drift: Drift | null; swift: boolean }
+const CLEAR: Sky = { stars: [], open: false, fall: 0, snow: null, drift: null, swift: false }
 export interface Player {
   y: number; py: number; vel: number
   stamina: number; tired: boolean
@@ -113,6 +125,8 @@ export interface Player {
   /** Seconds a burst still waits for a direction. */
   armed: number
   held: boolean
+  /** Stops the next ball that gets past, once. */
+  shield: boolean
   /** Hits that Quicken still speeds up, that Veil still hides, and that Lantern still lights the way to. */
   quick: number; veil: number; lantern: number
   past: number[]
@@ -124,6 +138,7 @@ export type MatchEvent =
   | { type: 'hit'; who: 0 | 1; kind: ShotKind; x: number; y: number; rally: number }
   | { type: 'wall'; x: number; y: number }
   | { type: 'mote'; who: 0 | 1; kind: MoteKind; x: number; y: number }
+  | { type: 'shield'; who: 0 | 1; x: number; y: number }
   | { type: 'point'; who: 0 | 1; x: number; y: number }
   | { type: 'burst'; who: 0 | 1; y: number }
   | { type: 'serve' }
@@ -180,12 +195,37 @@ function squareOf(b: Ball) {
 /** How deep the snow lies in a square, from 0 to 1. */
 export const depthOf = ({ cleared, now }: Snow, square: number, ahead = 0) => Math.min(1, (now + ahead - cleared[square]) / SETTLE)
 
+/** Where the slow zones are, `ahead` ticks from now. They circle the middle on opposite sides, so each is to one player what the other is to the other. */
+export function zonesOf(d: Drift | null, ahead = 0): Star[] {
+  if (!d?.zones) return []
+  const t = (d.now + ahead) * TICK
+  const at = d.side * (d.from * 2 * Math.PI + t * 0.42)
+  const out = 0.85 + 0.15 * wave(t * 0.9)
+  const [x, y] = [d.way * 0.5 * out * wave(at + Math.PI / 2), 0.33 * out * wave(at)]
+  return [{ x, y }, { x: -x, y: -y }]
+}
+/** Where the twister is, `ahead` ticks from now, and which way it turns: 1 is clockwise. */
+export function whirlOf(d: Drift | null, ahead = 0): (Star & { turn: 1 | -1 }) | null {
+  if (!d?.twister) return null
+  const t = (d.now + ahead) * TICK
+  return { x: d.way * 0.42 * wave(t * 0.55), y: d.side * 0.34 * wave(t * 0.37 + Math.PI / 2), turn: d.way * d.side > 0 ? 1 : -1 }
+}
+const apart = (a: Star, b: Star) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y))
+
 /** Move a ball by one tick. True if it touched a wall. `ahead`: how many ticks from now this is. */
 export function fly(b: Ball, well: Well | null = null, sky = CLEAR, ahead = 0) {
   b.px = b.x
   b.py = b.y
   let v = BASE * b.quick * SHOTS[b.kind].pace((b.x * b.dir + 1) / 2)
   if (sky.snow) v *= 1 - DRAG * smooth(0.25, 1, depthOf(sky.snow, squareOf(b), ahead))
+  // The thickest of them counts.
+  if (sky.drift) v *= 1 - THICK * Math.max(0, ...zonesOf(sky.drift, ahead).map((zone) => 1 - smooth(ZONE * 0.75, ZONE, apart(b, zone))))
+  const whirl = whirlOf(sky.drift, ahead)
+  if (whirl) {
+    // It takes the ball along the way it turns, further the longer the ball's path through it is.
+    const push = whirl.turn * b.dir
+    if (b.dy * push < STEEP) b.dy = push * Math.min(STEEP, b.dy * push + THROW * v * TICK * (1 - smooth(WHIRL * 0.6, WHIRL, apart(b, whirl))))
+  }
   b.dy += b.bend * TICK * Math.min(1.4, v)
   if (well) pull(b, well)
   for (const star of sky.stars) pull(b, star)
@@ -242,6 +282,7 @@ function termsOf(custom: string) {
   const half = HALF * share(o.size)
   const pace = share(o.ball)
   const speed = share(o.paddle)
+  const cap = o.rally === 'fast' ? 1.2 : 0.45
   return {
     /** Half of a paddle, and how far its middle can go. */
     half,
@@ -260,8 +301,9 @@ function termsOf(custom: string) {
     most: { off: 0, rare: 1, normal: 2, often: 5 }[o.powerups],
     pace,
     /** How much faster every hit of a rally makes the ball, and the most that adds up to. */
-    gain: { normal: 0.015, fast: 0.04 }[o.rally],
-    cap: o.rally === 'fast' ? 0.8 : 0.45,
+    gain: { normal: 0.015, fast: 0.06 }[o.rally],
+    cap,
+    runaway: o.rally === 'fast',
     spin: { normal: 1, wild: 2 }[o.spin],
     /** Only the ball gives light, so nothing marks where it lands. */
     night: o.light === 'ball',
@@ -275,16 +317,21 @@ function termsOf(custom: string) {
     snow: o.event === 'snow',
     /** Every hit sets one off, which gives light for a moment. */
     fireworks: o.event === 'midnight',
+    zones: o.zones === 'slow',
+    twister: o.twister === 'on',
+    /** Each paddle has a shield behind it at every serve. */
+    shields: o.shields === 'on',
+    chaos: o.chaos === 'on',
     drifts: o.net === 'drifts',
     points: o.points === 'normal' ? 0 : Number(o.points),
     /** How far behind the paddle's face a ball can still be hit. A custom ball can be fast enough to skip the usual stretch in one tick. */
     deep: custom ? Math.max(1.12, FACE + 0.118 * pace) : 1.02,
-    swift: pace > 1.35,
+    swift: pace * (1 + cap) > 1.96,
   }
 }
 export type Terms = ReturnType<typeof termsOf>
 
-const player = (charge: number): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge, dash: 0, hot: 0, lean: 1, armed: 0, held: false, quick: 0, veil: 0, lantern: 0, past: Array(8).fill(0) })
+const player = (charge: number): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge, dash: 0, hot: 0, lean: 1, armed: 0, held: false, shield: false, quick: 0, veil: 0, lantern: 0, past: Array(8).fill(0) })
 
 /** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. `custom` is what a custom game changes. `even` deals everybody the same serves, power-ups and meteors for a seed, however they play. */
 export interface Setup { target?: number; flip?: boolean; wait?: number; custom?: string; even?: boolean }
@@ -327,7 +374,10 @@ export class Match {
   target: number
   /** What this match changes about the standard rules, if anything. */
   custom = ''
+  /** In numbers. Chaos changes them for every point. */
   terms: Terms
+  /** What Chaos has picked for this point. */
+  twist: Mutator | null = null
 
   constructor(public seed: number, { target = 7, flip = false, wait, custom, even }: Setup = {}) {
     this.custom = customOf(custom)
@@ -337,7 +387,7 @@ export class Match {
     this.dice = seed | 0
     this.lots = even ? [~seed, ~seed ^ 0x55555555] : null
     this.toward = this.rnd() < 0.5 !== flip ? 1 : -1
-    this.sky = { stars: [], open: this.terms.open, fall: this.terms.fall, snow: this.terms.snow ? { cleared: Array(DRIFTS.cols * DRIFTS.rows).fill(-SETTLE * 0.6), now: 0 } : null, swift: this.terms.swift }
+    this.sky = { ...CLEAR, snow: this.terms.snow ? { cleared: Array(DRIFTS.cols * DRIFTS.rows).fill(-SETTLE * 0.6), now: 0 } : null }
     this.serve()
     if (wait) this.wait = wait
   }
@@ -346,7 +396,7 @@ export class Match {
   adjust(custom: string) {
     const { pace } = this.terms
     this.custom = customOf(custom)
-    this.terms = termsOf(this.custom)
+    this.read()
     this.target = this.terms.points || 7
     this.sky = { ...this.sky, swift: this.terms.swift }
     for (const b of this.balls) b.quick *= this.terms.pace / pace
@@ -384,6 +434,9 @@ export class Match {
 
   /** By turns to each side, from the middle and gently. */
   private serve() {
+    if (this.terms.chaos) this.stir()
+    const { open, fall, swift, zones, twister, shields } = this.terms
+    this.sky = { ...this.sky, stars: [], open, fall, swift, drift: null }
     const back = this.toward === 1 ? -1 : 1
     this.balls = [{ ...this.launch(0, 0, this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }]
     if (this.terms.stars) {
@@ -392,15 +445,27 @@ export class Match {
       const y = (0.12 + 0.12 * this.rnd()) * (this.rnd() < 0.5 ? 1 : -1)
       this.sky = { ...this.sky, stars: [{ x, y }, { x: -x, y: -y }] }
     }
+    if (zones || twister) this.sky = { ...this.sky, drift: { zones, twister, way: this.toward, side: this.rnd() < 0.5 ? 1 : -1, from: this.rnd(), now: 0 } }
+    for (const p of this.p) p.shield = shields
     this.tide = this.toward
     this.net = this.since = 0
     if (this.terms.moon) this.rise()
     this.rainIn = 2.5
     this.toward = back
     this.well = null
-    this.wait = 1.1
+    // Long enough to read what comes.
+    this.wait = this.twist ? 2.4 : 1.1
     this.rally = 0
   }
+
+  /** Another mutator for the next point: none that is on already or would change nothing, and never the same twice in a row. */
+  private stir() {
+    const own = this.custom
+    const others = Object.values<Mutator>(MUTATORS).filter((m) => m !== this.twist && customOf(`${own}, ${m.custom}`) !== own)
+    this.twist = others.length ? others[Math.floor(this.rnd() * others.length)] : null
+    this.read()
+  }
+  private read() { this.terms = termsOf(this.twist ? customOf(`${this.custom}, ${this.twist.custom}`) : this.custom) }
 
   /** A shot by the rules of this match. */
   launch(x: number, y: number, dir: 1 | -1, off: number, kind: ShotKind, m: number, quick = 1, r = 0): Ball {
@@ -474,8 +539,9 @@ export class Match {
       return
     }
     const { motes, every, most, meteors, perseids, drifts, moon } = this.terms
-    const { snow } = this.sky
+    const { snow, drift } = this.sky
     this.since++
+    if (drift) this.sky = { ...this.sky, drift: { ...drift, now: this.since } }
     if (snow) this.sky = { ...this.sky, snow: { ...snow, now: snow.now + 1 } }
     if (moon) this.rise()
     if (drifts) {
@@ -593,6 +659,11 @@ export class Match {
       }
       if (this.terms.fireworks) this.firework(b.dir * FACE, y)
       this.events.push({ type: 'hit', who: i, kind, x: b.dir * FACE, y, rally: this.rally })
+    } else if (p.shield && !b.loose && b.x * b.dir > SHIELD.x) {
+      p.shield = false
+      // It bounces off like off a wall, and doesn't count as a hit.
+      this.balls[this.balls.indexOf(b)] = { ...this.launch(b.dir * SHIELD.x, b.y, b.dir > 0 ? -1 : 1, b.dy, 'set', 0, SHIELD.back, b.r), id: ++this.ids }
+      this.events.push({ type: 'shield', who: i, x: b.dir * SHIELD.x, y: b.y })
     } else if (b.x * b.dir > 1.06 && !this.guess) {
       if (b.loose) {
         this.balls = this.balls.filter((x) => x !== b)
