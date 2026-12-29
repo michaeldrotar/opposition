@@ -88,6 +88,18 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 To try one on another day, run `npm run dev` and open `/play?event=midnight`. `?event=none` turns them off. Builds, such as the live site, ignore both.
 
+## Daily challenge
+
+**Daily challenge**, also at `/play?challenge`, is one match to 7 by the standard rules, the same for everybody that day. Days change at midnight UTC. The rival climbs from Proxima on Monday to Alnitak on Sunday, and the day also picks the seeds.
+
+- Everybody gets the same serves and power-ups in the same order. `even` in the `Setup` of [`src/core/sim.ts`](src/core/sim.ts) gives the power-ups dice of their own, so that how somebody plays changes neither.
+- The first match of a day is the scored try. Starting it uses it up. If it isn't played to the end, there is no score. After that the match can be played again without scoring.
+- The score is the average of what the points are worth, up to 1000. A point won is worth 1000, less 50 for every return after the first, but at least 600. A point lost is worth 80 for every return, up to 400.
+- The shared text has the challenge's number, the score, a square for every point and the link, but not who the rival is.
+- The last scored try is kept in the browser. Challenge matches don't count in the results against bots.
+
+[`src/core/challenge.ts`](src/core/challenge.ts) makes the match, the score and the text, and [`src/play/challenge.ts`](src/play/challenge.ts) keeps the try and draws the screens. With `npm run dev`, `/play?challenge&now=2027-01-03T23:59:50Z` starts the clock at another time, for the events too. It goes together with `event`. The built site ignores both.
+
 ## Ranked matches
 
 **Play ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the ranks and the limits.
@@ -118,7 +130,7 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private`, `rank` or `join`), `rules` of a custom game, and `rematch` if the last match was against the same rival by the same rules |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private`, `rank` or `join`), `rules` of a custom game, `mode` (`challenge`) and whether it was the `scored` try for the daily challenge, and `rematch` if the last match was against the same rival by the same rules |
 | `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_over` until `won` |
 | `player_searched` | Looking for somebody online | `way`, and `rules` of a custom game |

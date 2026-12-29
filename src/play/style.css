@@ -198,3 +198,29 @@ article.event { margin-top: 18px; padding: 14px 16px 18px; }
 .found .big .rank { font: 400 16px/1 'Outfit Variable', system-ui, sans-serif; }
 @media (max-width: 700px) { #who .rank span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 1399px) { #who:has(.rank) ~ #legend { display: none !important; } }
+
+/* The daily challenge: how each point went, taller for those that were won. */
+.course { display: flex; justify-content: center; align-items: end; gap: 5px; height: 26px; margin: 4px 0 14px; }
+.lobby .course { justify-content: start; }
+.course i { width: 14px; height: 12px; border-radius: 4px; background: #ff9a4d; }
+.course .won { height: 26px; background: #6ea8ff; }
+.score small, .big small { color: var(--dim); font: 400 17px/1 'Outfit Variable', system-ui, sans-serif; }
+.menu .ask, .menu .big ~ p { margin-top: 12px; }
+.message { white-space: pre-wrap; }
+.next { min-height: 21px; font-variant-numeric: tabular-nums; }
+
+/* The start screen: playing an AI first, and the other ways to play in pairs. */
+.tiles { grid-template-columns: 1fr 1fr; }
+.tiles :is(button:first-child, button:last-child:nth-child(even)) { grid-column: 1 / -1; }
+.tiles button { grid-template-columns: 26px 1fr; gap: 2px 8px; align-content: start; padding: 10px 12px 11px; }
+.tiles svg { grid-row: auto; width: 24px; }
+.tiles b { font-size: 17px; }
+.tiles small { grid-column: 1 / -1; line-height: 1.25; }
+.tiles button:first-child small { grid-column: 2; }
+@media (max-width: 480px) {
+  .tiles { gap: 6px; margin-top: 12px; }
+  .tiles button { grid-template-columns: 22px 1fr; gap: 0 7px; padding: 8px 10px 9px; }
+  .tiles svg { width: 22px; }
+  .tiles b { font-size: 16px; }
+  .tiles small { font-size: 13.5px; line-height: 1.2; }
+}
