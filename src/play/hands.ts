@@ -1,9 +1,9 @@
-import { TICK, type Input, type Match } from '../core/sim'
+import { TICK, WALK, type Input, type Match } from '../core/sim'
 
 export type Means = 'mouse' | 'touch' | 'keys'
 
-/** How fast the keys move a paddle that follows a pointer at once. */
-const KEYS = 1.1
+/** Ticks for which a key has to be held before a fast paddle goes at full speed, so that a tap moves it only a little. */
+const PRESS = 15
 
 /** The player's hands: a mouse, fingers or keys, turned into the same input. */
 export class Hands {
@@ -15,6 +15,8 @@ export class Hands {
   onChange = () => {}
   private up = false
   private down = false
+  /** Ticks for which the keys have been held. */
+  private held = 0
   private finger: number | null = null
   private pressed = false
 
@@ -83,8 +85,10 @@ export class Hands {
   /** Once per tick. */
   read({ p: [me], terms: { lim, walk } }: Match): Input {
     const dir = Number(this.down) - Number(this.up)
-    const y = this.target ?? (walk === Infinity ? me.y + dir * KEYS * TICK : dir ? dir * lim : me.y)
     const burst = this.pressed
+    this.held = dir ? this.held + 1 : 0
+    const slowly = walk > WALK && this.held < PRESS && !burst && me.armed <= 0 && me.dash <= 0
+    const y = this.target ?? (slowly ? me.y + dir * (WALK + ((walk - WALK) * this.held) / PRESS) * TICK : dir ? dir * lim : me.y)
     this.pressed = false
     return { to: Math.round(Math.max(-lim, Math.min(lim, y)) * 1000), burst }
   }

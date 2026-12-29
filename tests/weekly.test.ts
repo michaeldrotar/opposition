@@ -16,7 +16,7 @@ describe('a week', () => {
   })
   it('is Midnight first, and then the rules take turns', () => {
     expect(nameAt('2026-12-28')).toBe('Midnight')
-    expect(Array.from({ length: 9 }, (_, i) => ruleOf(WEEK + i).name)).toEqual([...TURNS, TURNS[0]].map((rule) => rule.name))
+    expect(Array.from({ length: TURNS.length + 1 }, (_, i) => ruleOf(WEEK + i).name)).toEqual([...TURNS, TURNS[0]].map((rule) => rule.name))
   })
   it.each([2027, 2028, 2029, 2033])('belongs to a holiday if it has its day, in %i', (year) => {
     expect([`${year}-08-12`, `${year}-10-31`, `${year}-12-25`, `${year + 1}-01-01`].map(nameAt)).toEqual(['Perseids', 'Eclipse', 'First snow', 'Midnight'])
@@ -64,9 +64,10 @@ describe('the match against the AI', () => {
       expect(all.slice(0, n)).toEqual(strong[i].slice(0, n))
     })
   })
-  it('differs from the one eight weeks later by the same rule', () => {
-    expect(ruleOf(WEEK + 8).name).toBe(ruleOf(WEEK).name)
-    expect(challengeOf(WEEK).tape.start().balls[0].dy).not.toBe(challengeOf(WEEK + 8).tape.start().balls[0].dy)
+  it('differs from the one of the next turn by the same rule', () => {
+    const next = WEEK + TURNS.length
+    expect(ruleOf(next).name).toBe(ruleOf(WEEK).name)
+    expect(challengeOf(WEEK).tape.start().balls[0].dy).not.toBe(challengeOf(next).tape.start().balls[0].dy)
   })
 })
 

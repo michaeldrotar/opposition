@@ -95,15 +95,6 @@ $('turns').innerHTML = [
       .join(''),
   pad(76, 66) + pt('M12 88Q92 -44 182 78') + bl(98, 20),
   pad(80, 20) + `<path d="M8 74V22" stroke="#ffb65c" stroke-width="5" opacity=".45" stroke-dasharray="1 9"/>` + pt('M186 32L24 88', '#ffb65c') + bl(60, 75),
-  pad(40, 60) +
-    [
-      [40, 58, 4],
-      [76, 40, 7],
-      [116, 66, 11],
-      [156, 78, 16],
-    ]
-      .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#e6f2ff" opacity="${0.35 + r / 28}"/>`)
-      .join(''),
   `<path d="M100 8V118" stroke="#07131c" stroke-width="4"/><path d="M58 8V118" stroke="#6fa4ea" stroke-dasharray="7 7"/><path d="M96 62H68m6-6l-6 6l6 6" stroke="#6fa4ea" stroke-width="2"/>` +
     pad(30, 60) +
     `<circle cx="58" cy="90" r="9" stroke="#b373ff" stroke-width="2"/>` +

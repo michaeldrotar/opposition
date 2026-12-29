@@ -118,7 +118,7 @@ export class Court {
         if (!quiet) s.note(-3, { vol: 0.16, pan, dur: 0.7 })
       } else if (e.type === 'mote') {
         this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
-        this.say(e.kind === 'charge' && !m.terms.refill ? 'Charge · stamina full' : TOLD[e.kind], e.x, e.y - 0.08, MOTE[e.kind])
+        this.say(e.kind === 'charge' && !m.terms.bursts ? 'Charge · stamina full' : TOLD[e.kind], e.x, e.y - 0.08, MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
       } else if (e.type === 'burst') {
         this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
@@ -239,12 +239,6 @@ export class Court {
 
     for (const star of m.sky.stars) this.star(g, star, MOTE.charge, light(star.x, star.y))
     if (m.well) this.star(g, m.well, MOTE.well, ease(clamp(m.well.left / 60)) * Math.max(0.35, light(m.well.x, m.well.y)))
-    if (m.terms.time < Infinity) {
-      const s = Math.ceil(m.left)
-      const text = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : m.score[0] === m.score[1] ? 'Next point wins' : 'Last rally'
-      const [x, y] = this.tall ? [W - 0.1, 0.05] : [0.03, W - 0.05]
-      g.text(text, x, y, big * (s ? 0.5 : 0.36), s > 10 ? WALL : [1, 0.62, 0.3], 0.85, !this.tall ? 'left' : s ? 'center' : 'right', 500)
-    }
 
     for (const o of m.motes) {
       const early = o.age < 0
@@ -273,7 +267,7 @@ export class Court {
     // Where a ball looks as if it will land. Spin and a Well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will.
     // In a ranked match it is always blue, because some stars look like a lantern.
     const guide = lit ? MOTE.lantern : this.marked ? YOU : this.you
-    if (this.marker && (m.terms.guide || lit) && m.wait <= 0)
+    if (this.marker && (!night || lit) && m.wait <= 0)
       for (const b of m.balls) {
         if (b.dir > 0 || (!lit && (m.hides(b) || (b.dark && b.x < m.net)))) continue
         const path: [number, number][] = []
@@ -298,7 +292,6 @@ export class Court {
       }
       const a = shown(b)
       const strong = b.kind === 'comet' || b.kind === 'stall'
-      const grown = Math.max(0, b.r)
       const trail = this.trails.get(b.id)
       // The moon itself hides what is behind it of a trail.
       const seen = m.hides(b) ? 1 : a
@@ -307,14 +300,10 @@ export class Court {
         if (this.wears.aurora) aurora(g, trail.pts, this.tall, seen)
         if (this.wears.meteor) sparks(g, trail.pts, 0.0135 + b.r, seen, a)
       }
-      trail?.draw(g, ((strong ? 0.015 : 0.011) + b.r * 0.8) * (m.terms.perseids && b.loose ? 1.5 : 1), c, ((strong ? 0.9 : 0.6) * seen) / (1 + grown * 12))
+      trail?.draw(g, ((strong ? 0.015 : 0.011) + b.r * 0.8) * (m.terms.perseids && b.loose ? 1.5 : 1), c, (strong ? 0.9 : 0.6) * seen)
       // Out on one side, it is already coming in on the other.
-      const edge = W - 0.03 - grown
-      const ys = open && Math.abs(y) > edge ? [y, y - Math.sign(y) * 2 * W] : [y]
-      for (const v of ys) {
-        g.disc(X(x, v), Y(x, v), 0.0135 + b.r, scale(mix(c, WHITE, b.loose ? 0.2 : 0.55), 1.5 / (1 + grown * 14)), a, strong ? 0.15 : 0.1, 0.5, grown ? 1 : 0)
-        if (grown) g.ring(X(x, v), Y(x, v), 0.0125 + b.r, 0.002, mix(c, WHITE, 0.4), a)
-      }
+      const ys = open && Math.abs(y) > W - 0.03 ? [y, y - Math.sign(y) * 2 * W] : [y]
+      for (const v of ys) g.disc(X(x, v), Y(x, v), 0.0135 + b.r, scale(mix(c, WHITE, b.loose ? 0.2 : 0.55), 1.5), a, strong ? 0.15 : 0.1, 0.5)
     }
     for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
     if (m.moon) this.skies.moon(g, X(m.moon.x, m.moon.y), Y(m.moon.x, m.moon.y), lit)
@@ -346,8 +335,8 @@ export class Court {
     if (m.wait > 0) g.text('You', this.X(-0.84, y), this.Y(-0.84, y), 18, WHITE, 1, 'center', 500)
   }
 
-  /** Lit from within by the stamina it has left, with its burst in a small ring behind it. */
-  private paddle(g: Gfx, p: Player, i: number, k: number, { half, refill }: Terms) {
+  /** Lit from within by the stamina it has left, with its bursts in a small ring behind it: a part of the ring and a dot for each in store. */
+  private paddle(g: Gfx, p: Player, i: number, k: number, { half, bursts }: Terms) {
     const u = (i ? 1 : -1) * (FACE + 0.018)
     const y = p.py + (p.y - p.py) * k
     const c = i ? this.foe : this.you
@@ -359,12 +348,20 @@ export class Court {
     const len = half - 0.0125
     bar(y, len, 0.0125, scale(body, 0.34), 1, 0.05 + flash * 0.08, (0.3 + flash) * a)
     if (p.stamina > 0.02) bar(y, len * p.stamina, 0.0075, scale(mix(p.hot > 0 ? [1, 0.6, 0.2] : body, WHITE, 0.35 + flash * 0.3), 1.1 + flash), a, 0.05, 0.5)
-    if (!refill) return
-    const x = this.X(u * 1.075, y)
-    const z = this.Y(u * 1.075, y)
-    const ready = p.charge >= 1
-    g.ring(x, z, 0.018, 0.0014, [1, 0.6, 0.2], 0.25)
-    g.arc(x, z, 0.018, 0.003, -Math.PI / 2, TAU * p.charge, [1, 0.6, 0.2], ready ? 1 : 0.6, ready ? 0.03 : 0)
-    if (ready) g.disc(x, z, 0.0075 + 0.001 * Math.sin(g.t * 4), [1.6, 0.95, 0.35], 1, 0.03)
+    if (!bursts) return
+    const at = u * (bursts > 1 ? 1.082 : 1.075)
+    const x = this.X(at, y)
+    const z = this.Y(at, y)
+    const stored = Math.floor(p.charge)
+    // With more than one, there has to be room to count them.
+    const [r, gap] = bursts > 1 ? [0.024, 0.5] : [0.018, 0]
+    g.ring(x, z, r, 0.0014, [1, 0.6, 0.2], 0.25)
+    for (let n = 0; n < bursts; n++) {
+      const full = n < stored
+      g.arc(x, z, r, 0.003, -Math.PI / 2 + (n * TAU) / bursts + gap / 2, (TAU / bursts - gap) * clamp(p.charge - n), [1, 0.6, 0.2], full ? 1 : 0.6, full ? 0.03 / bursts : 0)
+      const turn = (n * TAU) / stored - Math.PI / 2
+      const out = stored > 1 ? 0.0105 : 0
+      if (full) g.disc(x + out * Math.cos(turn), z + out * Math.sin(turn), (bursts > 1 ? 0.0045 : 0.0075) + 0.001 * Math.sin(g.t * 4), [1.6, 0.95, 0.35], 1, bursts > 1 ? 0 : 0.03)
+    }
   }
 }

@@ -65,8 +65,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | Open sky | No walls. A ball that goes out at the top comes in at the bottom. |
 | Meteor shower | Every seven seconds a small ball falls towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other. First to 11. |
 | Low gravity | Every ball falls towards the bottom, or to the right of a tall screen. |
-| Heavy legs | Half the stamina, and bursts come back twice as fast. |
-| Snowball | The ball grows with every hit, until it is a little wider than a paddle. |
+| Heavy legs | Half the stamina, and two bursts in store. |
 | Moving net | The centre line drifts to one side and then the other, and power-ups go with it. A Well stays where it was taken. |
 
 Four holidays take the whole week that has their day, every year. The turn that would have come waits until after it. Finishing one match of a holiday week, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
@@ -91,7 +90,7 @@ Four holidays take the whole week that has their day, every year. The turn that 
 
 [`src/core/weekly.ts`](src/core/weekly.ts) has the calendar, the rules that take turns, the match against the AI and its score. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the holidays, and [`src/play/weekly.ts`](src/play/weekly.ts) keeps the best score and draws the screens. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still, and the light of a firework comes up more slowly.
 
-Every rule is a custom game. To add one, give it a choice in [`src/core/custom.ts`](src/core/custom.ts), numbers in `termsOf`, and a line in `TURNS`. The Custom screen doesn’t show the choices of the holidays. Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. The game server reads the rules too, and it can’t load `now.ts`.
+Every rule is a custom game. To add one, give it a choice in [`src/core/custom.ts`](src/core/custom.ts), numbers in `termsOf`, and a line in `TURNS`. Most turns are [mutators](#custom-games). Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. The game server reads the rules too, and it can’t load `now.ts`.
 
 With `npm run dev`, `now` tries another week on either page, such as [`/play?weekly&now=2027-01-04`](http://localhost:5292/play?weekly&now=2027-01-04). Builds, such as the live site, ignore it.
 
@@ -99,36 +98,40 @@ With `npm run dev`, `now` tries another week on either page, such as [`/play?wee
 
 **Create a game** under **Custom** changes the rules, for a match against anybody, a friend or an AI. The match in the background plays by them. The browser keeps the last ones.
 
-| | Choices, the standard one in bold |
-| --- | --- |
-| Points to win | 3, 5, **7**, 11, 15 |
-| Time limit | **none**, 1, 2, 3 or 5 minutes |
-| Ball speed | slow, **normal**, fast, very fast |
-| Long rallies speed up | never, **normally**, quickly |
-| Balls | **1**, 2, 3 |
-| Spin | off, **normal**, wild |
-| Ball size | **normal**, grows with every hit |
-| Landing marks | **on**, off |
-| Paddle speed | **normal**, fast, follows you: the paddle is always where the pointer is, and doesn't tire |
-| Paddle size | small, **normal**, large |
-| Stamina | **on**, half, off |
-| Burst | off, **normal**, twice, quick refill |
-| Dark stars | **none**, two |
-| Gravity | **none**, low |
-| Meteors | **none**, shower |
-| Walls | **on**, off |
-| Light | **normal**, only the ball |
-| Centre line | **still**, drifts |
-| Quicken, Split, Charge, Lantern, Well and Veil | **on** or off, each by itself |
-| Power-ups appear | rarely, **normally**, often |
+Six sliders set the basics. A mark shows where the standard game is:
 
-- When time is up, the rally in play decides. If that makes it even, the next point wins.
+| | In the text | Choices, the standard one in bold |
+| --- | --- | --- |
+| Points to win | `points` | `3` to `15`, **7** |
+| Ball speed | `ball` | `60`, `80`, **100**, `115`, `135`, `165` or `200`% |
+| Paddle speed | `paddle` | **100**, `150`, `200`, `300`, `500` or `800`%. The fastest is with the hand almost at once. |
+| Paddle size | `size` | `60`, `80`, **100**, `130` or `160`% |
+| Stamina | `stamina` | `half`, **normal**, `double`, or `off`: paddles never tire |
+| Bursts | `bursts` | `0`, **1**, `2` or `3` in store |
+
+Mutators can be switched on in any mix:
+
+| | In the text | |
+| --- | --- | --- |
+| Twin wells | `stars:twin` | Two dark stars bend every shot. |
+| Long night | `light:ball` | Only the ball gives light. A Lantern still shows where it will land. |
+| Open sky | `walls:off` | A ball that goes out at the top comes in at the bottom. |
+| Meteor shower | `meteors:on` | Small balls rain in. Missing one costs nothing. |
+| Low gravity | `gravity:low` | Every ball falls to one side. |
+| Moving net | `net:drifts` | The centre line drifts, and power-ups go with it. Without power-ups it can’t be switched on. |
+| Wild spin | `spin:wild` | Every shot bends twice as much. |
+
+Power-ups are `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. **Choose which** leaves some out: `quicken:off`, `split:off`, `charge:off`, `lantern:off`, `well:off` and `veil:off`.
+
+- Using a burst leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Burst button has a part for each.
+- The speed of a paddle is the same for a mouse, a finger and keys. A faster one gets further before it tires. With keys, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
 - The list of games, the invitation and the countdown show what a hosted game changes. A rematch keeps it.
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
-- Without landing marks, or with light only from the ball, a Lantern still shows where the ball will land.
-- Bots play by the same rules. They move a paddle that follows the hand no faster than a person would.
+- Bots play by the same rules. Their hands are slower than the fastest paddles.
 
-[`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:3, stamina:off`, which holds only what differs from the standard game. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
+[`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does. `rally:fast`, by which rallies speed up more quickly, and the `event` of a holiday aren’t on the screen.
+
+[`src/core/mutators.ts`](src/core/mutators.ts) lists the mutators. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
 
 ## Ranked matches
 

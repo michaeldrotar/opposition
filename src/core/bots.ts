@@ -37,7 +37,7 @@ export const LEVELS: Level[] = [
   { name: 'Alnitak', label: 'Pro', about: 'Reads everything. Knows when you are tired.', color: '#7ea6ff', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
 ]
 
-/** As fast as a bot moves a paddle that follows the hand. */
+/** As fast as a bot's hand moves, which is slower than the fastest paddles. */
 const HAND = 1.4
 
 /** `y`, `straight` and `near` are what it last saw of the ball: where it was, where it seemed to go and how close it had come. `land` is where it knew then, at `seen`, that the ball would land. */
@@ -62,7 +62,7 @@ export class Bot {
     const round = (y: number) => (open && Math.abs(y) > W ? y - Math.sign(y) * 2 * W : y)
     const pace = Math.min(walk, HAND)
     const go = (y: number): Input => {
-      const to = walk === Infinity ? Math.max(me.y - HAND * TICK, Math.min(me.y + HAND * TICK, y)) : y
+      const to = walk > HAND && !this.pressed && me.dash <= 0 ? Math.max(me.y - HAND * TICK, Math.min(me.y + HAND * TICK, y)) : y
       return { to: Math.round(Math.max(-lim, Math.min(lim, to)) * 1000), burst: this.pressed > 0 }
     }
     let ball: Ball | null = null
@@ -122,7 +122,7 @@ export class Bot {
     let far = -1
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
-      const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, g.grown(ball))).y
+      const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r)).y
       const d = Math.abs(to - across) * l.aim + r() * 0.7 * (1 - l.aim)
       if (d > far) { far = d; off = o }
     }
