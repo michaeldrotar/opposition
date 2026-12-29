@@ -2,7 +2,7 @@
 import { v } from 'convex/values'
 import { carry, change, leagueOf, MEETINGS, PLACEMENT, seasonOf, START } from '../src/core/rank'
 import { Match, ONLINE, RULES } from '../src/core/sim'
-import { fromFilm, signed } from '../src/net/witness'
+import { fromFilm, signed, type Proof } from '../src/net/witness'
 import type { Leagues, Standing, Verdict } from '../src/net/room'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
@@ -23,6 +23,9 @@ const filmMs = 30 * 24 * 60 * 60_000
 const dayMs = 24 * 60 * 60_000
 const listed = 100
 
+/** One player says that the match never began, and nothing shows that it did for both. */
+const neverBegan = ({ broken }: Ranked) => broken.some((b) => b.begun === false) && !broken.some((b) => b.begun)
+
 /** From the last season in which they played. */
 const playerOf = (ctx: QueryCtx, user: string) =>
   ctx.db.query('players').withIndex('by_user', (q) => q.eq('user', user)).order('desc').first()
@@ -34,7 +37,7 @@ export async function start(ctx: MutationCtx, host: Member, guest: Member) {
   }
   const pair = [host.user!, guest.user!].sort().join(' ')
   const today = await ctx.db.query('matches').withIndex('by_pair', (q) => q.eq('pair', pair).gt('_creationTime', Date.now() - dayMs)).collect()
-  const counts = today.filter((m) => m.counts && m.result?.winner !== 'void').length < MEETINGS
+  const counts = today.filter((m) => m.counts && m.result?.winner !== 'void' && !neverBegan(m)).length < MEETINGS
   const seed = crypto.getRandomValues(new Int32Array(1))[0]
   return ctx.db.insert('matches', { host: await contender(host), guest: await contender(guest), pair, seed, rules: RULES, counts, broken: [] })
 }
@@ -85,27 +88,30 @@ export const report = mutation({
   },
 })
 
-/** One player says that the match is over before its end. Nothing is decided until the other has had time to answer. */
-export async function breakOff(ctx: MutationCtx, id: Id<'matches'>, token: string, how: 'quit' | 'lost' | 'silent') {
+/** One player says that the match is over before its end. Nothing is decided until the other has had time to answer. `proof` is `null` if the match has not begun for both, as far as they know. */
+export async function breakOff(ctx: MutationCtx, id: Id<'matches'>, token: string, how: 'quit' | 'lost' | 'silent', proof?: Proof | null) {
   const match = await ctx.db.get(id)
   const side = sideOf(match, token)
   if (!match || !side || match.result) return
   const known = match.broken.find((b) => b.side === side)
   if (known && known.how !== 'silent') return
-  await ctx.db.patch(id, { broken: [...match.broken.filter((b) => b.side !== side), { side, how }] })
+  const begun = proof ? await signed(match[otherSide(side)].key, id, proof.film, proof.signature) : proof === null ? false : undefined
+  await ctx.db.patch(id, { broken: [...match.broken.filter((b) => b.side !== side), { side, how, begun }] })
   await ctx.scheduler.runAfter(how === 'silent' ? silentMs : answerMs, internal.ranked.decide, { id })
 }
 
 /**
- * Whoever left has lost. If one player lost sight of the other and the other has nothing
- * to say, the other has lost too. If both say so there is no telling whose doing it was,
- * and both lose: a broken connection must never be better than a defeat.
+ * A match that never began for one of them counts for neither. Otherwise, whoever left
+ * has lost. If one player lost sight of the other and the other has nothing to say, the
+ * other has lost too. If both say so there is no telling whose doing it was, and both
+ * lose: a broken connection must never be better than a defeat.
  */
 export const decide = internalMutation({
   args: { id: v.id('matches') },
   handler: async (ctx, { id }) => {
     const match = await ctx.db.get(id)
     if (!match || match.result) return
+    if (neverBegan(match)) return settle(ctx, match, 'void')
     const loser = (match.broken.find((b) => b.how === 'quit') ?? match.broken.find((b) => b.how === 'silent'))?.side
     if (loser) return settle(ctx, match, otherSide(loser))
     if (match.broken.length === 2) return settle(ctx, match, 'nobody')
@@ -124,10 +130,11 @@ export const follow = query({
     const match = await ctx.db.get(id)
     const side = sideOf(match, token)
     if (!match || !side) return null
-    const { seed, counts, result } = match
+    const { seed, result } = match
+    const counts = match.counts && result?.winner !== 'void'
     const player = result && (await playerOf(ctx, match[side].user))
     const leagues = { you: match[side].league, foe: match[otherSide(side)].league }
-    return { seed, counts, leagues, ...(result && { verdict: { won: result.winner === side, change: result[side], ...(player && { you: standing(player) }) } }) }
+    return { seed, counts, leagues, ...(result && { verdict: { won: result.winner === side, change: result[side], ...(result.winner === 'void' && { void: true as const }), ...(player && { you: standing(player) }) } }) }
   },
 })
 

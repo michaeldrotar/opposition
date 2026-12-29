@@ -4,7 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { RULES } from '../core/sim'
 import type { GameMode, Invitation, OpenGame, RoomResponse, Way } from './room'
-import { newKeys, publicKey } from './witness'
+import { newKeys, publicKey, type Proof } from './witness'
 
 const { VITE_CONVEX_URL: url } = import.meta.env as { VITE_CONVEX_URL?: string }
 /** Without a database there is nowhere to find each other, and the game is against bots alone. */
@@ -101,9 +101,9 @@ export class Seat {
   }
   signal(sdp?: string) { return client().mutation(games.signal, { id: idOf(this.id), token: this.token, sdp }) }
   beat() { return client().mutation(games.beat, { token: this.token }) }
-  /** `lost`: not by choice. In a ranked match, leaving by choice is a defeat. */
-  leave(match?: string, lost = false) {
-    const done = leaving().mutation(games.leave, { token: this.token, ...(match && { match: matchOf(match), lost }) })
+  /** `lost`: not by choice. In a ranked match, leaving by choice is a defeat. `proof`: that it had begun for the other player too. */
+  leave(match?: string, lost = false, proof: Proof | null = null) {
+    const done = leaving().mutation(games.leave, { token: this.token, ...(match && { match: matchOf(match), lost, proof }) })
     left = done.catch(() => {})
     return done
   }

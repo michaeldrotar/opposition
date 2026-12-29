@@ -7,7 +7,7 @@ import type { Input } from '../core/sim'
  * won: nobody can invent the other's moves, or change their own afterwards.
  */
 export const LONGEST = 60 * 60 * 20
-const EVERY = 60
+export const EVERY = 60
 const ALGORITHM = { name: 'ECDSA', namedCurve: 'P-256' }
 const SIGNING = { name: 'ECDSA', hash: 'SHA-256' }
 
@@ -52,16 +52,20 @@ export async function signed(key: ArrayBuffer, match: string, film: ArrayBuffer,
 
 /** A tick, and a signature on everything up to there. */
 export type Seal = [tick: number, signature: string]
+/** A match up to some tick, with the other player's signature on it. */
+export interface Proof { film: ArrayBuffer; signature: ArrayBuffer }
 const toText = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b)))
 const fromText = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer
 
-/** Signs this player's side of a match and checks the other's. */
+/** Signs this player's side of a match and checks the other's. The first signature is due at once, and shows that the match has begun. */
 export class Witness {
   /** This player's latest, for the other. */
   seal: Seal | null = null
+  /** The other's first that holds: the match has begun for them too. */
+  first: Proof | null = null
   /** The other's latest that holds. */
   private proof: { tick: number; signature: ArrayBuffer } | null = null
-  private signedTo = 0
+  private signedTo = -1
   private waiting: Seal[] = []
   private busy = false
 
@@ -71,7 +75,7 @@ export class Witness {
 
   receive(seal: unknown) {
     if (!Array.isArray(seal) || !Number.isInteger(seal[0]) || typeof seal[1] !== 'string' || seal[1].length > 120) return
-    if (seal[0] <= (this.proof?.tick ?? 0) || this.waiting.some(([tick]) => tick === seal[0])) return
+    if (seal[0] <= (this.proof?.tick ?? -1) || this.waiting.some(([tick]) => tick === seal[0])) return
     this.waiting = [...this.waiting, seal as Seal].slice(-4)
   }
 
@@ -90,7 +94,11 @@ export class Witness {
       if (next) {
         this.waiting = this.waiting.filter((s) => s !== next)
         const signature = fromText(next[1])
-        if (await signed(this.foeKey, this.match, this.film(next[0]), signature)) this.proof = { tick: next[0], signature }
+        const film = this.film(next[0])
+        if (await signed(this.foeKey, this.match, film, signature)) {
+          this.proof = { tick: next[0], signature }
+          this.first ??= { film, signature }
+        }
       }
     } catch { /* Not a signature. */ } finally {
       this.busy = false

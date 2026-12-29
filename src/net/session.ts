@@ -1,12 +1,12 @@
 import { ARRIVAL, Duel, type DuelPacket } from './duel'
 import { Link, type End } from './link'
 import type { GameMode, Leagues, Verdict, Way } from './room'
-import { Witness } from './witness'
+import { EVERY, Witness } from './witness'
 
-/** `split`: the two have different versions. `idle`: nobody wanted another match for a while. `lapsed`: nobody came back from a pause. */
-export type Ending = End | 'split' | 'idle' | 'lapsed'
+/** `split`: the two have different versions. `idle`: nobody wanted another match for a while. `lapsed`: nobody came back from a pause. `unstarted`: a ranked match never began for one of the two. */
+export type Ending = End | 'split' | 'idle' | 'lapsed' | 'unstarted'
 
-/** How long to wait for the other player to be ready, and for their signature on the end. */
+/** How long to wait for a ranked match to begin for both, and for their signature on the end. */
 const PATIENCE = 15_000
 const LAST_WORD = 6000
 const whole = (v: unknown): v is number => Number.isInteger(v)
@@ -37,7 +37,7 @@ export class Session {
   private since = 0
 
   constructor(name: string, way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }, custom?: string, mode?: GameMode) {
-    this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : why), packet: (p) => this.receive(p) }, way, custom, mode)
+    this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : this.told && !this.link.proof ? 'unstarted' : why), packet: (p) => this.receive(p) }, way, custom, mode)
   }
 
   get way() { return this.link.way }
@@ -78,8 +78,7 @@ export class Session {
       this.since = now
       void seat.ready().catch(() => { this.told = false })
     }
-    if (!match) return now - this.since > PATIENCE ? this.link.end('failed') : undefined
-    if (!this.ranked) {
+    if (match && !this.ranked) {
       this.ranked = { counts: true }
       // Also after either player has left, until there is a result.
       const unfollow = seat.followMatch(match, (news) => {
@@ -94,14 +93,15 @@ export class Session {
       })
     }
     const { witness, duel } = this
-    if (!witness || !duel) return
-    void witness.beat()
+    void witness?.beat()
+    this.link.proof = witness?.first ?? null
+    if (!match || !witness || !duel || (!witness.first && duel.stuck)) return now - this.since > PATIENCE ? this.link.end('failed') : undefined
     if (duel.sure.winner === null || this.reported) return void (this.since = now)
     const { finished } = witness
     if (finished) {
       this.reported = this.link.settled = true
       void seat.report(match, finished.film, finished.signature).catch(() => { this.reported = false })
-    } else if (now - this.since > LAST_WORD && !this.ranked.verdict) this.link.end('left')
+    } else if (now - this.since > LAST_WORD && !this.ranked?.verdict) this.link.end('left')
   }
 
   /** The host starts a match once both want one, and the guest follows. */
@@ -126,8 +126,10 @@ export class Session {
     }
     if (!this.link.hosting && !this.link.room?.ranked && this.asked && p.round === this.round + 1 && whole(p.seed)) this.begin(p.seed)
     if (p.round !== this.round || !this.duel) return
-    this.duel.receive(p as unknown as DuelPacket)
     this.witness?.receive(p.seal)
+    // Without the other's signature they could say later that the match never began. Older pages first sign here.
+    if (this.witness && !this.witness.first && this.duel.sure.tick >= EVERY) return
+    this.duel.receive(p as unknown as DuelPacket)
     if (this.duel.split) {
       this.link.part(true)
       this.on.end('split')

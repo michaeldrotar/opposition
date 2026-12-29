@@ -266,7 +266,7 @@ function start() {
   /** On the screens of a match against a bot: what has become of the search that goes on meanwhile. */
   const still = () => waiting() ? `
       <div class="line"><i class="pulse"></i><p><b>${waits(current())}</b> <time></time><br>Your match starts by itself.</p><button data-do="lobby">Show lobby</button></div>` : missed ? `
-      <div class="line"><p role="status"><b>The search has ended.</b> ${missed === 'failed' ? 'Other players can’t be reached right now.' : ENDS[missed][1]}</p><button data-do="research">Look again</button></div>` : ''
+      <div class="line"><p role="status"><b>The search has ended.</b> ${missed === 'failed' ? 'Other players can’t be reached right now.' : missed === 'unstarted' ? ENDS[missed].join('. ') : ENDS[missed][1]}</p><button data-do="research">Look again</button></div>` : ''
   const rank = (league?: string) => (league ? `<span class="rank">${star(league)}<span>${league} rank</span></span>` : '')
   const dot = (name: string) => `<i class="dot" style="--c:${colorOf(name)}"></i>`
   const back = '<button data-do="back" class="back">' + ICON.back + 'Back</button>'
@@ -483,6 +483,7 @@ function start() {
     failed: ['Couldn’t connect', 'The two of you couldn’t be connected. Try again, or try another network.'],
     idle: ['You’re no longer connected', 'Nobody asked for a rematch for a while.'],
     lapsed: ['The match has ended', 'It was paused for too long, so nobody wins.'],
+    unstarted: ['The match didn’t start', 'It counts for neither of you.'],
     split: ['Different versions', 'The two of you have different versions of the game. Reload the page on both sides.'],
   }
   /** What a ranked match did to this player's place. */
@@ -490,6 +491,8 @@ function start() {
     const ranked = rival?.session.ranked
     if (!ranked) return ''
     const { counts, verdict } = ranked
+    if (verdict?.void) return why === 'unstarted' ? '' : '<p class="verdict" role="status">The match never started for one of you, so it doesn’t count.</p>'
+    if (mode === 'lost' && why === 'unstarted' && !verdict) return ''
     const { rating, league, placing } = verdict?.you ?? {}
     const text = !counts ? `This match didn’t count. You two had already met ${MEETINGS} times today.`
       : !verdict ? 'Checking the result…'
@@ -503,11 +506,16 @@ function start() {
     : typeof way === 'string' ? '<button data-do="another" data-first class="main">Find another match</button>'
     : from === 'online' ? '<button data-do="online" data-first class="main">More custom games</button>' : ''
   const menu = () => `<button data-do="home"${more() ? '' : ' data-first class="main"'}>Main menu</button>`
-  const lost = () => `
+  const lost = () => {
+    const known = rival?.session.ranked?.verdict
+    // The other player could show that it did start.
+    const end = ENDS[why === 'unstarted' && known && !known.void ? 'lost' : why]
+    return `
     <section class="card">${back}
-      <h2>${why === 'left' && rival ? `${rival.name} left` : ENDS[why][0]}</h2><p>${ENDS[why][1]}</p>${verdict()}
+      <h2>${why === 'left' && rival ? `${rival.name} left` : end[0]}</h2><p>${end[1]}</p>${verdict()}
       <div class="row">${more()}${menu()}</div>
     </section>`
+  }
   const STILL = 'Are you still there?'
   const warning = () => (online?.ranked?.counts ? ' Leaving counts as a defeat.' : '')
   const stay = () => `<div class="row">${online?.duel?.canStay ? '<button data-do="stay" class="main">I need more time</button>' : '<button aria-disabled="true">No more time left</button>'}</div>`
@@ -688,10 +696,10 @@ function start() {
         }
         if (typeof way === 'string' && !duel) {
           // That one came to nothing. There may be others.
-          if (tries < 3) return goOnline(way, rules, sort, tries + 1)
+          if (tries < 3 && reason !== 'unstarted') return goOnline(way, rules, sort, tries + 1)
           missed = reason
           if (held) return show('pause')
-          if (mode !== 'wait') return paint()
+          if (mode !== 'wait' && !(reason === 'unstarted' && inMenu())) return paint()
         }
         why = reason
         // A match that has been played to the end stays on the screen.
