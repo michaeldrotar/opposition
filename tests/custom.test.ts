@@ -48,6 +48,7 @@ describe('the text of a custom game', () => {
     const all = Object.values(ANOMALIES)
     expect(told([...all.slice(1).map(({ custom }) => custom), 'powerups:half', 'points:9'].join(', '))).toEqual(['First to 9', 'Half the power-ups', ...all.slice(1).map(({ name }) => name)])
     expect(told([...all.map(({ custom }) => custom), 'ball:80'].join(', '))).toEqual(['Slow ball', 'Absolute chaos: every anomaly'])
+    expect(told(all.filter(({ name }) => name !== 'Chaos').map(({ custom }) => custom).join(', '))).toEqual(['Absolute chaos: every anomaly'])
   })
   it('switches on every anomaly, each by itself and all at once', () => {
     const all = Object.values(ANOMALIES).map(({ custom }) => custom)

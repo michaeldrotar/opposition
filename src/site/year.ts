@@ -106,8 +106,7 @@ async function look(week: HTMLElement) {
   try {
     const live = await import('./live')
     if (picked !== week || !able) return
-    stop = live.hide
-    live.show(week, ruleOf(Number(week.dataset.week)), (name) => told(week, name), alone)
+    stop = live.show(week, ruleOf(Number(week.dataset.week)), (name) => told(week, name), alone)
   } catch { alone() }
 }
 function pick(week: HTMLElement) {

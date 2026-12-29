@@ -215,3 +215,33 @@ describe('bots can play', () => {
     expect(wins).toBeGreaterThan(3)
   })
 })
+
+describe('changing the rules in the middle of a point', () => {
+  const all = Object.values<Anomaly>(ANOMALIES).filter((m) => m !== chaos).map((m) => m.custom).join(', ')
+  const ball = () => ({ ...shoot(0, 0.2, 1, 0.3, 'curl', 1), id: 1 })
+  /** What the court looks like, without where things are. */
+  const court = (m: Match) => ({ stars: m.sky.stars.length, zones: zonesOf(m.sky.drift).length, twister: !!whirlOf(m.sky.drift), open: m.sky.open, falls: m.sky.fall > 0, shields: m.p.map((p) => p.shield), night: m.terms.night })
+  it('puts every anomaly on the court at once, and the ball flies on from where it is', () => {
+    const m = playing('', ball())
+    m.adjust(all)
+    expect(court(m)).toEqual({ stars: 2, zones: 2, twister: true, open: true, falls: true, shields: [true, true], night: true })
+    expect(m.balls.map(({ id, x, y }) => [id, x, y])).toEqual([[1, 0, 0.2]])
+    expect(m.balls[0].bend).toBeCloseTo(ball().bend * 2)
+    m.step(rest, rest)
+    expect(m.balls.filter((b) => b.loose)).toHaveLength(2)
+  })
+  it('takes them away again', () => {
+    const m = playing(all, ball())
+    for (let i = 0; i < 30; i++) m.step(rest, rest)
+    expect(m.net).not.toBe(0)
+    m.adjust('')
+    expect(court(m)).toEqual(court(new Match(1)))
+    expect(m.net).toBe(0)
+  })
+  it('leaves the others where they are', () => {
+    const m = playing('stars:twin, zones:slow', ball())
+    const before = [m.sky.stars, zonesOf(m.sky.drift)]
+    m.adjust('stars:twin, zones:slow, twister:on, spin:wild')
+    expect([m.sky.stars, zonesOf(m.sky.drift)]).toEqual(before)
+  })
+})

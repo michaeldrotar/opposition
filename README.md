@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one boost of speed, from the Parallax universe. The front page shows the grandmasters’ best moments, how the shots work, a live match between any two bots and the weekly challenges of the year. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
+A paddle duel with stamina, spin and one boost of speed, from the Parallax universe. The front page shows grandmasters playing with and without anomalies, a live match with every anomaly to switch on and off, how the shots work, a live match between any two bots and the weekly challenges of the year. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
 
 ## Run
 
@@ -16,7 +16,7 @@ The first time, `npx convex dev` offers to run a database on your own computer, 
 
 The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), are copies of [Parallax](https://github.com/michaeldrotar/parallax)’s.
 
-To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. The front page plays `pros.mp4`. [`scripts/media.ts`](scripts/media.ts) picks the shots.
+To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. The front page plays `pros.mp4`, and shows `chaos.jpg` where there is no WebGL 2. [`scripts/media.ts`](scripts/media.ts) picks the shots, and `npm run media -- find 6 6 "walls:off"` lists moments worth showing by any rules.
 
 Records and settings are kept in the browser. Those from the game’s old address, michaeldrotar.com/opposition, arrive through [`src/moved.ts`](src/moved.ts).
 
@@ -176,6 +176,8 @@ Above the form are settings to use again. Pressing one fills in the form. Nothin
 **Filter** above the open games leaves only those that have everything the player picks, defaults included. It has the same settings in the same order as the form, and favorites to pick as a whole. The list keeps updating meanwhile. If no game matches, **Create this game** opens the form with what was picked. [`src/play/filter.ts`](src/play/filter.ts) does that.
 
 `/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). They join the recent settings once the player creates the lobby or plays. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge and never earns a reward, whatever its rules.
+
+**Absolute chaos** on the front page shows two bots playing with every anomaly but Chaos, which only picks from the others. Visitors switch them on and off in the middle of a point, and **Play this** opens the rules at `/play?custom=…`. [`src/site/chaos.ts`](src/site/chaos.ts) has the switches. The match is the one that also plays behind the weeks, from [`src/site/live.ts`](src/site/live.ts), so there is never more than one. It stops while it is out of sight. With reduced motion it is a still picture that follows the switches.
 
 - Using a boost leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Boost button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger, keys and a controller. A faster one gets further before it tires. With keys or a d-pad, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
