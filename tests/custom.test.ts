@@ -53,11 +53,11 @@ describe('paddles', () => {
       while (m.p[0].y < LIM - 0.001) m.step(far, rest)
       return m.tick
     }
-    const times = ['', 'paddle:150', 'paddle:200', 'paddle:300', 'paddle:500', 'paddle:800'].map(ticks)
+    const times = ['', 'paddle:200', 'paddle:300', 'paddle:800'].map(ticks)
     expect(times).toEqual([...times].sort((a, b) => b - a))
-    expect(new Set(times).size).toBe(6)
-    expect(times[5]).toBeGreaterThan(1)
-    expect(times[5]).toBeLessThan(10)
+    expect(new Set(times).size).toBe(4)
+    expect(times[3]).toBeGreaterThan(1)
+    expect(times[3]).toBeLessThan(10)
   })
   it('keep going without stamina', () => {
     const m = empty('stamina:off')
@@ -103,11 +103,11 @@ describe('bursts', () => {
 })
 
 describe('the ball', () => {
-  const SPEEDS = ['ball:60', 'ball:80', '', 'ball:115', 'ball:135', 'ball:165', 'ball:200']
+  const SPEEDS = ['ball:60', 'ball:80', '', 'ball:135', 'ball:165', 'ball:200']
   it('takes less time the faster it is, by far from end to end', () => {
     const times = SPEEDS.map((custom) => trace(new Match(1, { custom }).balls[0]).t)
     expect(times).toEqual([...times].sort((a, b) => b - a))
-    expect(times[0] / times[6]).toBeGreaterThan(3)
+    expect(times[0] / times[5]).toBeGreaterThan(3)
   })
   it('cannot skip past a paddle, however fast and steep', () => {
     for (const custom of ['ball:200', 'ball:200, rally:fast']) for (let x = -0.7; x > -0.96; x -= 0.007) {

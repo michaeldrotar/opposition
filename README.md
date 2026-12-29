@@ -128,13 +128,13 @@ With `npm run dev`, `now` tries another week on either page, such as [`/play?wee
 
 **Create a game** under **Custom** changes the rules for a lobby. The match in the background plays by them. The browser keeps the last ones.
 
-Six sliders set the basics. A mark shows where the standard game is:
+The basics are a slider for the points and a row of buttons for each of the others. The default is marked, and a changed setting has a bar beside its name:
 
-| | In the text | Choices, the standard one in bold |
+| | In the text | Choices, the default in bold |
 | --- | --- | --- |
 | Points to win | `points` | `3` to `15`, **7** |
-| Ball speed | `ball` | `60`, `80`, **100**, `115`, `135`, `165` or `200`% |
-| Paddle speed | `paddle` | **100**, `150`, `200`, `300`, `500` or `800`%. The fastest is with the hand almost at once. |
+| Ball speed | `ball` | `60`, `80`, **100**, `135`, `165` or `200`% |
+| Paddle speed | `paddle` | **100**, `200`, `300` or `800`%. The fastest is with the hand almost at once. |
 | Paddle size | `size` | `60`, `80`, **100**, `130` or `160`% |
 | Stamina | `stamina` | `half`, **normal**, `double`, or `off`: paddles never tire |
 | Bursts | `bursts` | `0`, **1**, `2` or `3` in store |
@@ -156,7 +156,9 @@ Mutators can be switched on in any mix:
 | Twister | `twister:on` | A whirl wanders over the court and takes along any ball that touches it, the way it turns. |
 | Chaos | `chaos:on` | Another mutator for every point, announced before the serve. It leaves out those that are on already, and never picks the same twice in a row. |
 
-Power-ups are `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. **Choose which** leaves some out: `quicken:off`, `split:off`, `charge:off`, `lantern:off`, `well:off` and `veil:off`.
+Power-ups come `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. Each kind can be left out: `quicken:off`, `split:off`, `charge:off`, `lantern:off`, `well:off` and `veil:off`.
+
+`/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). The player's own last rules stay saved until they change something or create the lobby. The rules of a holiday work too: its `event` shows among the mutators, to take off. A custom game never counts as the weekly challenge and never earns a reward, whatever its rules.
 
 - Using a burst leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Burst button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger and keys. A faster one gets further before it tires. With keys, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
@@ -164,7 +166,7 @@ Power-ups are `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. *
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
 - Bots play by the same rules. Their hands are slower than the fastest paddles.
 
-[`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does. The `event` of a holiday isn’t on the screen.
+[`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
 
 [`src/core/powerups.ts`](src/core/powerups.ts) lists the power-ups with their names, texts, colours and icons, for the screens, the court and the front page. [`src/core/mutators.ts`](src/core/mutators.ts) does the same for the mutators. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
 
