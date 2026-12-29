@@ -59,7 +59,7 @@ Everything but a match against an AI starts in a lobby. It names the kind of gam
 - While it is on, the player meets whoever has waited longest for the same kind of game, or the next one to come. A custom game is also on the list.
 - **Invite a friend** has a link, which opens straight on the invitation, and a five-letter code to type in under **Enter a code** on the start screen. Both work whatever the switch says.
 - **Play an AI while you wait** picks a rival for a match by the same rules. The match is paused meanwhile, and **Back to the match** goes on with it.
-- **Main menu** keeps the lobby open. On every other screen a badge says what the player is waiting for and for how long, and leads back to it. So does choosing the same kind of game again. Anything that would close the lobby asks first.
+- **Main menu** keeps the lobby open. The top of every screen says how the lobby stands: looking or waiting, for how long, who is here, connecting, the match starting or the search ended. It also leads back to the lobby. So does choosing the same kind of game again. Anything that would close the lobby asks first.
 - **Leave lobby** closes it. A match against an AI that was paused for it stays.
 
 A ranked match has the same lobby without the switch and the invitation. When somebody is found, both players see who it is and count down five seconds to the match.

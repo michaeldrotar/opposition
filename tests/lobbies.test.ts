@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { HOLIDAYS } from '../src/core/weekly'
-import { alike, leaves, opens, waits, type Lobby } from '../src/play/lobbies'
+import { alike, leaves, opens, stands, waits, type Lobby, type Stage } from '../src/play/lobbies'
 
 const midnight = HOLIDAYS.find(({ name }) => name === 'Midnight')!.custom
 const eclipse = HOLIDAYS.find(({ name }) => name === 'Eclipse')!.custom
@@ -19,6 +19,20 @@ it.each([
   ['another week', { ...weekly, rules: eclipse }, 'Looking for an Eclipse match', 'Leave your Eclipse lobby?', 'look for an Eclipse match'],
 ])('says what a lobby is for: %s', (_, lobby, ...said) => {
   expect([waits(lobby), leaves(lobby), opens(lobby)]).toEqual(said)
+})
+
+it.each<[Stage, Lobby, string, string]>([
+  ['waiting', unranked, 'Unranked lobby', 'Looking for a player'],
+  ['waiting', friend, 'Unranked lobby', 'Waiting for your friend'],
+  ['waiting', ranked, 'Ranked lobby', 'Looking for a player'],
+  ['waiting', custom, 'Custom lobby', 'Looking for a player'],
+  ['waiting', weekly, 'Midnight lobby', 'Looking for a player'],
+  ['here', weekly, 'Red Otter', 'Is here'],
+  ['connecting', weekly, 'Red Otter', 'Connecting'],
+  ['starting', weekly, 'Red Otter', 'Match starting'],
+  ['ended', weekly, 'Midnight lobby', 'Search ended'],
+])('says at the top how a lobby stands: %s', (stage, lobby, ...said) => {
+  expect(stands(stage, lobby, 'Red Otter').map((text) => text.replaceAll('\u00a0', ' '))).toEqual(said)
 })
 
 it('takes another lobby for another kind of game, but not to invite a friend', () => {
