@@ -35,7 +35,7 @@ export default defineSchema({
     open: v.boolean(),
     /** What a friend can join with, by typing it or in a link. */
     code: v.optional(v.string()),
-    /** It is not on the list, and takes the code to join. */
+    /** Not everybody can join: it is not on the list, and takes the code. Its host can change that at any time. */
     unlisted: v.optional(v.literal(true)),
     /** What a custom game changes about the rules. */
     custom: v.optional(v.string()),
