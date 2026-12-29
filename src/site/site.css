@@ -367,7 +367,7 @@ dd {
   overflow: visible;
 }
 .motes p,
-.days p {
+.turns p {
   font-size: 15px;
   line-height: 1.4;
 }
@@ -418,29 +418,31 @@ figcaption {
   font-size: 14px;
   color: var(--dim);
 }
-.days {
+.turns {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 26px 20px;
   margin-top: 28px;
 }
-.days svg {
+.turns svg {
   width: 100%;
   display: block;
   border-radius: 10px;
   background: #07131c;
   margin-bottom: 10px;
 }
-.days .now svg {
+.turns .now svg {
   outline: 2px solid var(--sun);
   outline-offset: 3px;
 }
-.days h3 small {
+#weekly .on {
+  display: inline;
   margin-left: 6px;
   color: var(--sun);
 }
-#today a {
-  color: var(--ice);
+#weekly .then {
+  margin-top: 48px;
+  font: 500 26px/1.2 var(--serif);
 }
 .ev {
   display: grid;
@@ -452,11 +454,6 @@ figcaption {
   border-radius: 16px;
   overflow: hidden;
   background: #0b1024;
-}
-.ev a {
-  display: inline-block;
-  margin-top: 8px;
-  color: var(--ice);
 }
 .ev svg {
   width: 100%;
@@ -485,19 +482,19 @@ figcaption {
   font-size: 15.5px;
   margin-top: 4px;
 }
-#daily {
-  background: #0a0d1f;
+#weekly {
+  background: linear-gradient(#0a0d1f, #070a18);
 }
-#daily .two {
+#weekly .two {
   align-items: center;
 }
-#daily a {
+#weekly a {
   color: var(--ice);
 }
-#daily figure {
+#weekly figure {
   margin: 0;
 }
-#daily b {
+#weekly b {
   margin-right: 6px;
   color: var(--ink);
   font: 500 56px/1 var(--serif);
@@ -533,7 +530,7 @@ figcaption {
   .sky {
     grid-template-columns: minmax(0, 1fr);
   }
-  .days,
+  .turns,
   .ev {
     grid-template-columns: 1fr 1fr;
   }

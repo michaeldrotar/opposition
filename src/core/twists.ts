@@ -1,6 +1,6 @@
-import type { Rule } from './daily'
+import type { Rule } from './weekly'
 
-/** The rules of the events that are a game of their own. The game server reads them too, and it can't load `calendar.ts`. */
+/** The rules of the holiday weeks. */
 export const TWISTS = {
   eclipse: { name: 'Eclipse', about: 'The moon crosses the court and hides whatever passes behind it.', custom: 'event:eclipse' },
   snow: { name: 'First snow', about: 'Snow settles where the ball has not been. Deep drifts slow it down.', custom: 'ball:fast, event:snow' },

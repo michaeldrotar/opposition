@@ -1,10 +1,9 @@
 /** Open games: brings two players together and passes on what their browsers need to connect. */
 import { v } from 'convex/values'
 import { customOf } from '../src/core/custom'
-import { DAILY } from '../src/core/daily'
-import { TWISTS } from '../src/core/twists'
 import { NEAR } from '../src/core/rank'
 import { RULES } from '../src/core/sim'
+import { ruleBy } from '../src/core/weekly'
 import { isName } from '../src/net/names'
 import { CODE_LENGTH, CODE_LETTERS, leaseMs, signalLimit, toCode, type GameMode, type Invitation, type OpenGame, type Room, type RoomResponse } from '../src/net/room'
 import { internal } from './_generated/api'
@@ -91,7 +90,7 @@ export const invitation = query({
 /** What a game may say about itself. A `mode` only counts with rules that belong to it. */
 function kindOf(asked?: string, mode?: GameMode) {
   const custom = customOf(asked)
-  return { ...(custom && { custom }), ...(mode && (mode === 'daily' ? DAILY : Object.values(TWISTS)).some((rule) => rule.custom === custom) && { mode }) }
+  return { ...(custom && { custom }), ...(mode && ruleBy(custom) && { mode }) }
 }
 
 /** Host a game for a friend. */

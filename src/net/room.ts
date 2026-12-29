@@ -1,7 +1,7 @@
 /** What the game's database and the game say to each other to bring two players together. */
 export type Signal = { sdp: string } | { relay: true }
-/** `daily`: a game of the daily rule, which is what its `custom` says. `event`: one of an event, whose rules `custom` says. */
-export type GameMode = 'daily' | 'event'
+/** A game of the weekly challenge, whose rules its `custom` says. */
+export type GameMode = 'weekly'
 /** `custom`: what a custom game changes about the rules. */
 export interface OpenGame { id: string; name: string; custom?: string; mode?: GameMode }
 export interface Room {

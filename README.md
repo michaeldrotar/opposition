@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online, by the standard rules, by the rule of the day or by your own.
+A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online, by the standard rules, by those of the week or by your own.
 
 ## Run
 
@@ -28,7 +28,7 @@ Records and settings are kept in the browser. Those from the game’s old addres
 | Burst | Click | Burst button, or tap with a second finger | Space |
 | Pause | Button | Button | Esc or P |
 
-Settings open from the gear in the menus and from the pause screen. They turn the sound on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
+Settings open from the gear in the menus and from the pause screen. They turn the sound and the rewards of holiday weeks on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
 
 `M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen.
 
@@ -47,15 +47,16 @@ Everybody gets a random name, such as Blue Hippopotamus.
 The start screen asks what to play, and the next one who to play with:
 
 - **Versus** is the standard game: **Ranked**, **Unranked**, **Invite a friend** or **Against AI**.
+- **Weekly challenge** plays by the rules of the week: **Find a player**, **Invite a friend** or **Against AI**.
 - **Custom** lists the custom games that are open to anybody. **Create a game** changes the rules, and then offers **Open to anybody**, **Invite a friend** or **Against AI**.
 
 Whoever looks for somebody plays the one who has waited longest for the same kind of game, or waits for the next. Meanwhile a match against an AI by the same rules starts right away, with a badge that shows the search is still on and leads to the button that stops it. When somebody is found, both players see who it is and count down five seconds to the match. An invited friend gets a link, which opens straight on the invitation, or a five-letter code to type in under **Enter a code** on the start screen. Leaving frees the place.
 
 The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
 
-## The daily rule
+## Weekly challenge
 
-**Daily rule** plays by one of eight changes to the rules, the same for everybody, against a bot, with whoever else wants to play it or with a friend. They take turns in the order of [`src/core/daily.ts`](src/core/daily.ts), and the next one comes at midnight UTC.
+**Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody from Monday to Sunday, UTC. These take turns, starting with Twin wells on January 4, 2027:
 
 | | |
 | --- | --- |
@@ -68,13 +69,31 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | Snowball | The ball grows with every hit, until it is a little wider than a paddle. |
 | Moving net | The centre line drifts to one side and then the other, and power-ups go with it. A Well stays where it was taken. |
 
-- The landing marks know the dark stars, the gravity and the missing walls. Spin and a Well still fool them.
-- A match keeps its rule after midnight, and so does its rematch.
+Four holidays take the whole week that has their day, every year. The turn that would have come waits until after it. Finishing one match of a holiday week, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
+
+| | The week with | What happens | Earns |
+| --- | --- | --- | --- |
+| Perseids | August 12 | Every five seconds a meteor crosses the whole court towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other ball. First to 11. | Meteor ball |
+| Eclipse | October 31 | The moon crosses the middle of the court and hides balls, their landing marks and power-ups. With a Lantern you see through it. | Corona paddle |
+| First snow | December 25 | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
+| Midnight | January 1 | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
+
+- The landing marks know the dark stars, the gravity, the missing walls and the snow. Spin and a Well still fool them. Bots don’t see behind the moon either.
+- A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
+- A match keeps its rules when the week ends, and so does its rematch. It still earns the reward.
 - These matches don’t count in the results against bots.
 
-`/play?daily` opens the rule of the day. With `npm run dev`, `now` tries another day on either page, such as [`/play?daily&now=2026-12-31`](http://localhost:5292/play?daily&now=2026-12-31).
+**Against AI** is the same match against Procyon for everybody, as often as they like:
 
-A daily rule is a custom game. To add one, give it a choice in [`src/core/custom.ts`](src/core/custom.ts), numbers in `termsOf`, and a line in `DAILY`. Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it.
+- Everybody gets the same serves, power-ups and meteors in the same order. `even` in the `Setup` of [`src/core/sim.ts`](src/core/sim.ts) gives the last two dice of their own, so that how somebody plays doesn’t change them.
+- The score is the average of what the points are worth, up to 1000. A point won is worth 1000, less 50 for every return after the first, but at least 600. A point lost is worth 80 for every return, up to 400.
+- The best score of the week is kept in the browser and can be shared, with a square for every point. A match that is played while looking for somebody counts too, if it is played to the end.
+
+[`src/core/weekly.ts`](src/core/weekly.ts) has the calendar, the rules that take turns, the match against the AI and its score. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the holidays, and [`src/play/weekly.ts`](src/play/weekly.ts) keeps the best score and draws the screens. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still, and the light of a firework comes up more slowly.
+
+Every rule is a custom game. To add one, give it a choice in [`src/core/custom.ts`](src/core/custom.ts), numbers in `termsOf`, and a line in `TURNS`. The Custom screen doesn’t show the choices of the holidays. Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. The game server reads the rules too, and it can’t load `now.ts`.
+
+With `npm run dev`, `now` tries another week on either page, such as [`/play?weekly&now=2027-01-04`](http://localhost:5292/play?weekly&now=2027-01-04). Builds, such as the live site, ignore it.
 
 ## Custom games
 
@@ -111,40 +130,6 @@ A daily rule is a custom game. To add one, give it a choice in [`src/core/custom
 
 [`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:3, stamina:off`, which holds only what differs from the standard game. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
 
-## Events
-
-**Events** on the start screen shows what comes back every year and what it offers. While one is on, the start screen says so. Each is a game of its own, against a bot, with whoever else wants to play it or with a friend. Finishing one match of it earns its cosmetic for good, win or lose. Each can be turned on and off on the Events screen, and only the player who has it sees it.
-
-| | When, by UTC date | What happens | Earns |
-| --- | --- | --- | --- |
-| Perseids | August 10 to 16 | Every five seconds a meteor crosses the whole court towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other ball. First to 11. | Meteor ball |
-| Eclipse | October 25 to 31 | The moon crosses the middle of the court and hides balls, their landing marks and power-ups. With a Lantern you see through it. | Corona paddle |
-| First snow | December 19 to 26 | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
-| Midnight | December 31 to January 6 | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
-
-- The landing marks know the snow. Bots don’t see behind the moon either.
-- A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
-- A match of an event still earns its cosmetic after the last day, and so does its rematch.
-- Matches of an event don’t count in the results against bots.
-
-[`src/core/calendar.ts`](src/core/calendar.ts) lists the events and cosmetics. [`src/core/twists.ts`](src/core/twists.ts) has their rules. Like a daily rule, each is a custom game, with a choice of its own that the Custom game screen doesn’t show. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other cosmetics. With reduced motion, fireworks, flames and falling snow keep still, and the light of a firework comes up more slowly.
-
-The game server can’t load `calendar.ts` or `now.ts`, so whatever it needs to know about an event belongs in `twists.ts`.
-
-To try one on another day, run `npm run dev` and open `/play?event=eclipse`, or `snow`, `perseids` or `midnight`. `?event=none` turns them off. Builds, such as the live site, ignore both.
-
-## Daily challenge
-
-**Daily challenge**, also at `/play?challenge`, is one match to 7 by the standard rules, the same for everybody that day. Days change at midnight UTC. The rival climbs from Proxima on Monday to Alnitak on Sunday, and the day also picks the seeds.
-
-- Everybody gets the same serves and power-ups in the same order. `even` in the `Setup` of [`src/core/sim.ts`](src/core/sim.ts) gives the power-ups dice of their own, so that how somebody plays changes neither.
-- The first match of a day is the scored try. Starting it uses it up. If it isn't played to the end, there is no score. After that the match can be played again without scoring.
-- The score is the average of what the points are worth, up to 1000. A point won is worth 1000, less 50 for every return after the first, but at least 600. A point lost is worth 80 for every return, up to 400.
-- The shared text has the challenge's number, the score, a square for every point and the link, but not who the rival is.
-- The last scored try is kept in the browser. Challenge matches don't count in the results against bots.
-
-[`src/core/challenge.ts`](src/core/challenge.ts) makes the match, the score and the text, and [`src/play/challenge.ts`](src/play/challenge.ts) keeps the try and draws the screens. With `npm run dev`, `/play?challenge&now=2027-01-03T23:59:50Z` starts the clock at another time, for the events too. It goes together with `event`. The built site ignores both.
-
 ## Ranked matches
 
 **Ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the ranks and the limits.
@@ -175,14 +160,14 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` for whoever is online next, `private` for a friend, `rank`, or `join` for a game that was picked or a friend’s), `rules` of a custom game, `mode`, whether it was the `scored` try for the daily challenge, `searching` if it is against an AI and began while waiting for a player, who would cut it short, and `rematch` if the last match was against the same rival by the same rules |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` for whoever is online next, `private` for a friend, `rank`, or `join` for a game that was picked or a friend’s), `rules` of a custom game, `mode`, `searching` if it is against an AI and began while waiting for a player, who would cut it short, and `rematch` if the last match was against the same rival by the same rules |
 | `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_over` until `won` |
 | `player_searched` | Looking for somebody online | `way`, `rules` of a custom game, and `mode` |
 | `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, `rules` of a custom game, and `mode` |
 | `game_left` | Leaving, from count.js | adds the `screen` |
 
-`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. `mode` is `daily` for a match of the daily rule and `event` for one of Perseids, Eclipse or First snow, which have `rules` too, and `challenge` for the daily challenge. Standard and custom games have none, so a standard match has neither `mode` nor `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
+`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. `mode` is `weekly` for a match of the weekly challenge, whose rules are in `rules` too. Standard and custom games have none, so a standard match has neither `mode` nor `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
 
 ## Rules
 
