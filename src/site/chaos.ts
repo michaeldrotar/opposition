@@ -1,5 +1,6 @@
 import { ANOMALIES, type Anomaly } from '../core/anomalies'
 import { customOf } from '../core/custom'
+import { moving } from './moving'
 
 /** A match with every anomaly in it, to switch each on and off. Chaos is not among them, because it only picks from the others. */
 const $ = <T extends HTMLElement>(i: string) => document.getElementById(i) as T
@@ -10,7 +11,6 @@ const rules = () => customOf(PARTS.filter(([id]) => on.has(id)).map(([, { custom
 
 const court = $('court')
 const tiles = $('anomalies')
-const hold = $('hold')
 const icon = (lines: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${lines}</svg>`
 tiles.innerHTML = PARTS.map(([id, { name, icon: lines }]) => `<button data-id="${id}">${icon(lines)}<b>${name}</b></button>`).join('') + '<button data-id="" class="every"></button>'
 
@@ -25,7 +25,7 @@ paint()
 
 let live: typeof import('./live') | null = null
 let stop = () => {}
-let paused = false
+let going = false
 tiles.onclick = (e) => {
   const id = (e.target as Element).closest('button')?.dataset.id
   if (id === undefined) return
@@ -46,12 +46,7 @@ tiles.onclick = (e) => {
   paint()
   live?.change(rules())
 }
-hold.onclick = () => {
-  live?.pause((paused = !paused))
-  hold.textContent = paused ? 'Play match' : 'Pause match'
-}
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-hold.hidden = still
+moving(court, 'match', (go) => live?.pause(!(going = go)))
 
 /** Without WebGL 2 there is the picture, and nothing to switch. */
 const alone = () => {
@@ -65,7 +60,7 @@ async function start() {
     const player = await import('./live')
     if (court.querySelector('.preview')) return
     stop = player.show(court, { custom: rules() }, () => {}, alone, true)
-    player.pause(paused)
+    player.pause(!going)
     live = player
   } catch { alone() }
 }

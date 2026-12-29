@@ -82,9 +82,7 @@ body:not([data-mode='play']) #hint, body:not([data-mode='replay']) #film { displ
 @media (min-width: 900px) { .pad:not([data-mode='play'], .waiting) #legend { display: flex; } }
 .glyph { width: 1.5em; height: 1.5em; margin-right: 2px; vertical-align: -0.4em; fill: none; stroke: var(--dim); stroke-width: 1.4; }
 .glyph .on { fill: #fff; stroke: #fff; }
-#count { position: absolute; inset: 0; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
-#count, .block { font: 800 clamp(52px, min(17vw, 26vh), 184px)/1 'Outfit Variable', system-ui, sans-serif; color: #fff; text-shadow: 0 0 0.12em rgba(255, 255, 255, 0.55), 0 0 0.5em rgba(159, 195, 255, 0.55); }
-.block { text-transform: uppercase; letter-spacing: 0.06em; margin-right: -0.06em; }
+#count { position: absolute; inset: 0; display: grid; place-items: center; }
 #film { position: absolute; left: 0; right: 0; bottom: max(4px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 8px; }
 #film span { color: var(--dim); margin-right: 4px; }
 #film button { min-height: 38px; padding: 4px 14px; }
