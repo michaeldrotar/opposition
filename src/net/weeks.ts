@@ -3,7 +3,7 @@ import { PAST, playable, WEEK, weekAt, type Week } from '../core/weekly'
 /** The weekly challenges as the database has recorded them. The browser keeps them, so that they can be played against AIs without a connection. */
 const KEPT = 'opposition-weeks'
 let weeks: Week[] = (() => {
-  try { return JSON.parse(localStorage.getItem(KEPT) ?? '[]') } catch { return [] }
+  try { return JSON.parse(localStorage.getItem(KEPT) ?? '[]').map(playable) } catch { return [] }
 })()
 /** When this week began, by the database's clock. This player's may be wrong. */
 let sure = 0
@@ -18,14 +18,14 @@ export const pastWeeks = () => {
   const first = (now?.began ?? weekAt(Date.now())) - PAST * WEEK
   return weeks.filter((week) => week !== now && week.began >= first)
 }
-/** The last week with these rules. */
-export const weekBy = (custom: string) => [thisWeek(), ...pastWeeks()].find((week) => week?.custom === custom && playable(week))
-/** Whether these are the rules of a week that is over. */
-export const isPast = (custom: string) => { const week = weekBy(custom); return !!week && week !== thisWeek() }
+/** The week that began then, if it can be played. */
+export const weekOf = (began?: number) => [thisWeek(), ...pastWeeks()].find((week) => week?.began === began)
+/** Whether the week that began then is over. */
+export const isPast = (began?: number) => { const week = weekOf(began); return !!week && week !== thisWeek() }
 /** The day on which a week began, for addresses. */
 export const dayOf = ({ began }: Week) => new Date(began).toISOString().slice(0, 10)
 
-/** Such as `Jan 11 – 17` or `Dec 28 – Jan 3`, from its Monday to its Sunday. */
+/** Such as `Jan 10 – 16` or `Dec 27 – Jan 2`, from its Sunday to its Saturday. */
 export function datesOf({ began }: Week) {
   const [from, to] = [began, began + 6 * 86_400_000].map((time) => new Date(time).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }))
   const [month, day] = to.split(' ')
@@ -48,10 +48,10 @@ export async function followWeeks(on: () => void) {
     return on()
   }
   let asked = 0
-  // The database picks a week’s challenge on time. This only makes sure of it.
+  // The database picks a week’s challenge on time. This makes sure of it, and that no past week is missing.
   ask = () => {
     const began = weekAt(Date.now())
-    if (weeks[0]?.began >= began || asked === began) return
+    if ((thisWeek() && pastWeeks().length === PAST) || asked === began) return
     asked = began
     sure = 0
     lobby.beginWeek().then((week) => { sure = week; on() }, () => {})
@@ -59,7 +59,7 @@ export async function followWeeks(on: () => void) {
   lobby.followWeeks((found) => {
     away = !found
     if (found) {
-      weeks = found
+      weeks = found.map(playable)
       try { localStorage.setItem(KEPT, JSON.stringify(weeks)) } catch { /* A private window forgets. */ }
       ask()
     }

@@ -1,43 +1,60 @@
-/** The weekly challenges: picks one when a week begins, and keeps it. */
+/** The weekly challenges: picks one for every week, keeps it, and lets an admin change it. */
 import { v } from 'convex/values'
-import { CHALLENGES, draw, HOLIDAYS, holidayIn, PAST, playable, record, WEEK, weekAt, type Week } from '../src/core/weekly'
-import { internalMutation, mutation, query, type QueryCtx } from './_generated/server'
+import { madeOf } from '../src/core/custom'
+import { missing, PAST, playable, WEEK, weekAt, type Week } from '../src/core/weekly'
+import { mutation, query, type QueryCtx } from './_generated/server'
+declare const process: { env: Record<string, string | undefined> }
 
 /** This week and those before it that can still be played, the newest first. */
 const recorded = (ctx: QueryCtx) =>
   ctx.db.query('weeks').withIndex('by_began', (q) => q.gte('began', weekAt(Date.now()) - PAST * WEEK)).order('desc').collect()
+/** The rules of the week that began then, if it can still be played. */
+export const rulesOf = async (ctx: QueryCtx, began?: number) => {
+  const week = (await recorded(ctx)).find((week) => week.began === began)
+  return week && playable(week).custom
+}
 
-/** Whether these are the rules of a week that can be played now. */
-export const isOpen = async (ctx: QueryCtx, custom: string) => (await recorded(ctx)).some((week) => week.custom === custom && playable(week))
-
-/** This doesn’t ask for the time, because the answer only changes when a week is recorded. */
+/** This doesn’t ask for the time, because the answer only changes when a week does. */
 export const list = query({
   args: {},
   handler: async (ctx): Promise<Week[]> =>
     (await ctx.db.query('weeks').withIndex('by_began').order('desc').take(PAST + 1)).map(({ _id, _creationTime, ...week }) => week),
 })
 
-/** Record this week’s challenge, unless that has been done, and say when the week began. It runs on time by itself, and whenever somebody asks and finds none. */
+/** Pick a challenge for this week and for every past one that has none, and say when this week began. It runs on time by itself, and whenever somebody finds that one is missing. */
 export const begin = mutation({
   args: {},
   handler: async (ctx) => {
-    const began = weekAt(Date.now())
-    const last = await recorded(ctx)
-    if (last[0]?.began !== began) await ctx.db.insert('weeks', record(began, holidayIn(began) ?? draw(began, last)))
-    return began
+    const now = weekAt(Date.now())
+    for (const week of missing(now, await recorded(ctx))) await ctx.db.insert('weeks', week)
+    return now
   },
 })
 
-/** For an emergency, by hand: give this week another challenge, the one with that `name` or any. */
-export const replace = internalMutation({
-  args: { name: v.optional(v.string()) },
-  handler: async (ctx, { name }) => {
-    const began = weekAt(Date.now())
-    const last = await recorded(ctx)
-    const rule = name === undefined ? draw(began, last) : [...CHALLENGES, ...HOLIDAYS].find((one) => one.name === name)
-    if (!rule) throw new Error(`There is no challenge called ${name}`)
-    if (last[0]?.began === began) await ctx.db.delete(last[0]._id)
-    await ctx.db.insert('weeks', record(began, rule))
-    return rule.name
+/**
+ * Admins have `admin` among the roles that Clerk keeps for their account and signs into their
+ * pass. A database on this computer takes everybody for one. Convex itself says where a
+ * database is, and nobody can set that, so this is never true of one on the internet.
+ */
+async function isAdmin(ctx: QueryCtx) {
+  if (/^http:\/\/(127\.0\.0\.1|localhost):/.test(process.env.CONVEX_CLOUD_URL ?? '')) return true
+  const roles = (await ctx.auth.getUserIdentity())?.roles
+  return Array.isArray(roles) && roles.includes('admin')
+}
+/** The pages show these as they are. */
+const isText = (text: string, most: number) => !!text && text.length <= most && !text.includes('<')
+/** Change what a week is. Matches that have begun go on by the old rules, and whoever still waits for a player gets the new ones. */
+export const edit = mutation({
+  args: { began: v.number(), name: v.string(), about: v.string(), tall: v.optional(v.string()), custom: v.string() },
+  handler: async (ctx, { began, name, about, tall, custom }) => {
+    if (!(await isAdmin(ctx))) throw new Error('Only an admin can change a week')
+    const week = (await recorded(ctx)).find((week) => week.began === began)
+    if (!week) throw new Error('There is no such week')
+    if (!isText(name, 30) || !isText(about, 120) || (tall !== undefined && !isText(tall, 120))) throw new Error('Not a text for a week')
+    const rules = madeOf(custom)
+    await ctx.db.replace(week._id, { began, name, about, ...(tall && { tall }), custom: rules })
+    for await (const game of ctx.db.query('games').withIndex('by_open', (q) => q.eq('open', true))) {
+      if (game.week === began) await ctx.db.patch(game._id, { custom: rules || undefined })
+    }
   },
 })

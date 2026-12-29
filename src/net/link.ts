@@ -2,7 +2,7 @@ import { connectRelay } from './relay'
 import { Seat } from './lobby'
 import { isName } from './names'
 import type { Proof } from './witness'
-import { beatMs, pickyMs, type GameMode, type Room, type RoomResponse, type Way } from './room'
+import { beatMs, pickyMs, type Kind, type Room, type RoomResponse, type Way } from './room'
 
 export type Path = 'Direct' | 'Relayed' | 'Via server'
 /** `gone`: that game is no longer there. `full`: somebody else joined first. `busy`: too many open games. `account`: only for those who are signed in. `left`: the other player left. `lost`: the connection broke. `failed`: none could be made. */
@@ -84,7 +84,7 @@ export class Link {
   private relayTold = false
   private ice = iceServers()
 
-  constructor(private name: string, private on: Listener, public way: Way, private custom?: string, private mode?: GameMode) {
+  constructor(private name: string, private on: Listener, public way: Way, private kind?: Kind) {
     this.admits = way
     addEventListener('pagehide', this.leave)
     void this.enter()
@@ -160,7 +160,7 @@ export class Link {
 
   /** Take a place in the game, and hear from the website whenever something changes there. */
   private async enter() {
-    const seat = (this.seat = new Seat(this.name, this.custom, this.mode))
+    const seat = (this.seat = new Seat(this.name, this.kind))
     this.admits = this.way
     this.stale = false
     const room = await seat.take(this.way).catch(() => null)
@@ -230,7 +230,10 @@ export class Link {
       this.stale = !news.foe
       this.on.change()
     }
+    // Its week can get other rules while it waits.
+    const other = this.room?.custom !== news.custom
     this.room = news
+    if (other) this.on.change()
     if (!news.foe && (news.picky ? performance.now() >= this.widenAt : this.stale || this.admits !== this.way)) return this.invite()
     if (this.foe) await this.connect(news)
   }

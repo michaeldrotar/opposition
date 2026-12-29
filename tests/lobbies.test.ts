@@ -5,7 +5,7 @@ const unranked: Lobby = { way: 'host', rules: '' }
 const friend: Lobby = { way: 'private', rules: '' }
 const ranked: Lobby = { way: 'rank', rules: '' }
 const custom: Lobby = { way: 'host', rules: 'points:3' }
-const weekly: Lobby = { way: 'host', rules: 'light:ball', mode: 'weekly', name: 'Midnight' }
+const weekly: Lobby = { way: 'host', rules: 'light:ball', mode: 'weekly', week: 1, name: 'Midnight' }
 
 it.each([
   ['unranked', unranked, 'Looking for an unranked match', 'Leave your unranked lobby?', 'look for an unranked match'],
@@ -38,4 +38,5 @@ it('takes another lobby for another kind of game, but not to invite a friend', (
   for (const other of [ranked, custom, weekly]) expect(alike(unranked, other)).toBe(false)
   expect(alike(custom, { ...custom, rules: 'points:5' })).toBe(false)
   expect(alike(weekly, { ...weekly, mode: undefined })).toBe(false)
+  expect(alike(weekly, { ...weekly, week: 2 })).toBe(false)
 })

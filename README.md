@@ -31,7 +31,7 @@ Records and settings are kept in the browser. Those from the game’s old addres
 
 The gear for the settings is at the top right of every screen, and during a match the pause button is next to it. While the match is paused, it’s a play button that resumes. The pointer stays visible over the court, unless a controller is in use.
 
-Opening the settings during a match pauses it, and closing them leads to the pause menu. They turn the sound and the rewards of holiday weeks on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Boost button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
+Opening the settings during a match pauses it, and closing them leads to the pause menu. They turn the sound and earned rewards on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Boost button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
 
 `M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen.
 
@@ -81,12 +81,11 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 ## Weekly challenge
 
-**Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody. A week begins on Monday at 10:00 UTC, which is 5 am in New York in winter and 6 am in summer, so that Sunday is over in all of America.
+**Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody. A week begins on Sunday at 0:00 UTC.
 
-The database picks the challenge when the week begins and records it: when it began, and a copy of its name, texts, rules and holiday. It never changes after that, so challenges, anomalies and power-ups can come and go in the code at any time. [`convex/crons.ts`](convex/crons.ts) starts that on time, and the first browser that finds no challenge for the week does it too. Two at once still give one week. Nobody sees a week before it begins.
+The database picks the challenge when the week begins and records it: when it began, and a copy of its name, texts and rules. Only [an admin](#edit-a-week) changes it after that, so challenges, anomalies and power-ups can come and go in the code at any time. [`convex/crons.ts`](convex/crons.ts) starts that on time, and the first browser that finds a week missing does it too. That also fills in any of the 13 weeks before this one, the oldest first, so all of them are there from the first visit. Two at once still give one challenge for a week. Nobody sees a week before it begins.
 
-- If the week has a holiday, from its Monday to its Sunday, the challenge is that holiday’s.
-- Otherwise it is any of these 24, mostly of one or two [anomalies](#custom-games), but none from the last 12 weeks and, if possible, none that shares an anomaly with the week before:
+The challenge is any of these 24, mostly of one or two [anomalies](#custom-games), but none from the 12 weeks before or after and, if possible, none that shares an anomaly with the week right before or after:
 
 | | | What it changes |
 | --- | --- | --- |
@@ -115,46 +114,38 @@ The database picks the challenge when the week begins and records it: when it be
 | Free fall | No floor. What drops out at the bottom comes in at the top. | `walls:off, gravity:low` |
 | Solar storm | Meteors, a whirl and wild spin, all at once. | `points:15, spin:wild, meteors:on, twister:on` |
 
-Four holidays come back every year. Finishing one match in the holiday’s own week, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
-
-| | The week with | What happens | Earns |
-| --- | --- | --- | --- |
-| Perseids | August 12 | Every five seconds a meteor crosses the whole court towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other ball. First to 11. | Meteor ball |
-| Eclipse | October 31 | The moon crosses the middle of the court and hides balls, their landing marks and power-ups. With a Lantern you see through it. | Corona paddle |
-| First snow | December 25 | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
-| Midnight | January 1 | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
-
-- The landing marks know the dark stars, the gravity, the missing walls, the snow and whatever drifts over the court. Spin and a Well still fool them.
-- Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
-- A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
-- A match keeps its rules when the week ends. It still earns the reward if it began before that.
+- The landing marks know the dark stars, the gravity, the missing walls and whatever drifts over the court. Spin and a Well still fool them.
+- In the dark, bots know where the other paddle is only while light falls on it.
+- A match keeps its rules when the week ends.
 - These matches don’t count in the results against bots.
 
 ### Past weeks
 
-The 13 weeks before this one can still be played, holidays too, against anybody, a friend or an AI. The weekly screen lists them below this week, those where somebody waits for an opponent first. `/play?weekly=2027-01-04` opens the week that began on that day. The game server only opens a weekly match by the rules of this week or one of these.
+The 13 weeks before this one can still be played, against anybody, a friend or an AI. The weekly screen lists them below this week, those where somebody waits for an opponent first. `/play?weekly=2027-01-04` opens the week that began on that day. The game server only opens a weekly match of this week or one of these, by the rules that it has recorded.
 
-A past week whose rules this version can’t play exactly stays on the list as “No longer available”. That happens when a part of its rules is gone from [`src/core/custom.ts`](src/core/custom.ts). A choice that stays but comes to mean something else should get another name in the text, so that past weeks with the old one close.
+When a part of a week’s rules is gone from [`src/core/custom.ts`](src/core/custom.ts), the week is shown and played without it. If nothing is left, that is the standard game. A choice that stays but comes to mean something else should get another name in the text, so that past weeks don’t change with it.
 
 The browser keeps the weeks it has seen. Without a connection, they can be played against AIs.
 
 ### Change the challenges
 
-[`src/core/weekly.ts`](src/core/weekly.ts) has the challenges, the holidays and how one is picked, and [`convex/weeks.ts`](convex/weeks.ts) records it. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the holidays. [`src/net/weeks.ts`](src/net/weeks.ts) tells the pages which weeks there are, and [`src/play/weekly.ts`](src/play/weekly.ts) draws the screens. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
+[`src/core/weekly.ts`](src/core/weekly.ts) has the challenges and how one is picked, and [`convex/weeks.ts`](convex/weeks.ts) records it. [`src/net/weeks.ts`](src/net/weeks.ts) tells the pages which weeks there are, and [`src/play/weekly.ts`](src/play/weekly.ts) draws the screens.
 
 Every challenge is a custom game. To add one, give it a line in `CHALLENGES`, with the text that a custom game by the same rules has. Something new first needs a choice in `custom.ts` and numbers in `termsOf`. Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. Nothing here may use `import.meta`, because the game server reads it too.
 
-If this week’s challenge turns out to be broken, replace it by hand. In the [Convex dashboard](https://dashboard.convex.dev), choose the game’s production deployment, then **Functions**, `weeks:replace` and **Run function**. `{}` picks another one, and `{ "name": "Nebula" }` that one. Open pages change within a second, and matches that have begun go on by the old rules. On a local database, this also shows how any challenge or holiday looks:
+### Edit a week
 
-```sh
-npx convex run weeks:replace '{"name":"Eclipse"}'
-```
+[`/admin/weeks`](https://opposition.stayputgames.com/admin/weeks), which [`/admin`](https://opposition.stayputgames.com/admin) links to, changes the name, the texts and the rules of this week or a past one. It can start from any of the challenges above. [`src/admin/weeks.ts`](src/admin/weeks.ts) makes the page from the choices in `custom.ts`.
+
+Open pages show the change within a second. Whoever waits for a player then waits by the new rules. A match that has begun goes on by the old ones, and so does its rematch.
+
+`weeks:edit` in [`convex/weeks.ts`](convex/weeks.ts) only takes this from [admins](https://github.com/michaeldrotar/stay-put-games#admin-pages), whose pass has `admin` among its `roles`. A database on your own computer takes it from anybody: Convex tells every database its own address in `CONVEX_CLOUD_URL`, and there that is `http://127.0.0.1`. Nobody can set that variable, so it can’t happen to one on the internet.
 
 ### On the front page
 
-Tiles show this week and the past ones, the newest first. They scroll sideways, by swiping, with the two buttons or with the arrow keys. This week and the holidays are twice as wide and twice as high as the others. The tiles are in two rows, read column by column and always in the order of the weeks. Where only one is left for a column, it takes both rows. During a holiday week, a banner below the headline says so and what it earns.
+Tiles show this week and the past ones, the newest first. They scroll sideways, by swiping, with the two buttons or with the arrow keys. This week is twice as wide and twice as high as the others, which are in two rows, read column by column. The last one is alone in its column and takes both rows.
 
-The week that somebody points at, focuses or taps shows two bots playing by its rules behind its text. [`src/site/weeks.ts`](src/site/weeks.ts) makes the tiles and [`src/site/shapes.ts`](src/site/shapes.ts) picks their shapes. [`src/site/live.ts`](src/site/live.ts) draws the match with the game’s own [`src/play/court.ts`](src/play/court.ts). It loads when the first week is picked. With reduced motion it is a still picture, and without WebGL 2 there is only the text.
+The week that somebody points at, focuses or taps shows two bots playing by its rules behind its text. [`src/site/weeks.ts`](src/site/weeks.ts) makes the tiles. [`src/site/live.ts`](src/site/live.ts) draws the match with the game’s own [`src/play/court.ts`](src/play/court.ts). It loads when the first week is picked. With reduced motion it is a still picture, and without WebGL 2 there is only the text.
 
 ## Custom games
 

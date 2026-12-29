@@ -4,7 +4,7 @@ import { changesOf, choicesOf, customOf, describe as told, madeOf, SHOWN } from 
 import { ANOMALIES } from '../src/core/anomalies'
 import type { MoteKind } from '../src/core/powerups'
 import { LIM, Match, shoot, trace, type Input } from '../src/core/sim'
-import { HOLIDAYS } from '../src/core/weekly'
+import { TWISTS } from '../src/core/twists'
 
 const rest: Input = { to: 0, boost: false }
 const far: Input = { to: Math.round(LIM * 1000), boost: false }
@@ -32,7 +32,7 @@ describe('the text of a custom game', () => {
     expect(customOf('powerups:off, net:drifts')).toBe('powerups:off')
   })
   it('never has a holiday in it when somebody makes one', () => {
-    for (const { custom } of HOLIDAYS) expect(madeOf(custom)).toBe(custom.replace(/(, )?event:\w+/, ''))
+    for (const { custom } of Object.values(TWISTS)) expect(madeOf(custom)).toBe(custom.replace(/(, )?event:\w+/, ''))
   })
   it('has a name and a drawing of its own for every change', () => {
     const all = SHOWN.flatMap((key) => choicesOf(key).filter(([value]) => value !== 'normal').map(([value]) => changesOf(`${key}:${value}`)))
