@@ -139,7 +139,7 @@ function search() {
   const run = (ms: number) => wait(ms, () => {
     for (const session of sessions) {
       session.beat()
-      session.duel?.step({ to: 0, burst: false })
+      session.duel?.step({ to: 0, boost: false })
     }
   })
   return { ends, sessions, run }

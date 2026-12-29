@@ -14,10 +14,10 @@ function after(rally: number, { hits = 1, ticks = 18, flip = false, y = 0 } = {}
     const side = flip ? 1 : -1
     m.balls = [shoot(side * 0.955, y, side, 0, 'set', 0)]
     m.p[flip ? 1 : 0].y = y
-    m.step({ to: y * 1000, burst: false }, { to: y * 1000, burst: false })
+    m.step({ to: y * 1000, boost: false }, { to: y * 1000, boost: false })
   }
   m.balls = []
-  for (let i = 0; i < ticks; i++) m.step({ to: 0, burst: false }, { to: 0, burst: false })
+  for (let i = 0; i < ticks; i++) m.step({ to: 0, boost: false }, { to: 0, boost: false })
   return m
 }
 /** How many shapes are drawn, and how far apart the outermost ones are. */
@@ -70,7 +70,7 @@ describe('fireworks', () => {
     for (let i = 0; i < 240; i++) {
       if (i % 15 === 0) m.balls = [i % 30 ? shoot(0.955, 0.1, 1, 0, 'set', 0) : shoot(-0.955, 0.1, -1, 0, 'set', 0)]
       m.rally = 6
-      m.step({ to: 100, burst: false }, { to: 100, burst: false })
+      m.step({ to: 100, boost: false }, { to: 100, boost: false })
       m.balls = m.balls.filter((b) => Math.abs(b.x) > 0.95)
       if (i > 120) seen.push(middle(m))
     }
@@ -88,7 +88,7 @@ describe('fireworks', () => {
     const m = new Match(1)
     m.wait = 0
     m.balls = [shoot(-0.955, 0, -1, 0, 'set', 0)]
-    m.step({ to: 0, burst: false }, { to: 0, burst: false })
+    m.step({ to: 0, boost: false }, { to: 0, boost: false })
     expect([m.rally, m.shells]).toEqual([1, []])
   })
 })

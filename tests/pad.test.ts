@@ -12,7 +12,7 @@ function moved(play: (hands: Hands) => void, custom = '') {
   const match = new Match(1, { custom })
   const hands = new Hands({ addEventListener() {} } as unknown as HTMLElement, () => 0, () => true)
   play(hands)
-  for (let i = 0; i < 12; i++) match.step(hands.read(match), { to: 0, burst: false })
+  for (let i = 0; i < 12; i++) match.step(hands.read(match), { to: 0, boost: false })
   return match.p[0].y
 }
 
@@ -27,11 +27,11 @@ describe('a stick', () => {
   it.each([0.05, 0.3, 0.8])('moves the paddle at %f of its speed', (lean) => {
     for (const [custom, speed] of [['', 1], ['paddle:200', 2]] as const) expect(Math.abs(moved((hands) => hands.lean(0, lean), custom) - lean * WALK * speed * TICK * 12)).toBeLessThan(0.001)
   })
-  it('is no faster than a key at its end, nor in a burst', () => {
+  it('is no faster than a key at its end, nor in a boost', () => {
     const key = (hands: Hands) => void hands.key('ArrowDown', true)
     const stick = (lean: number) => (hands: Hands) => hands.lean(0, lean)
     expect(moved(stick(1))).toBe(moved(key))
-    expect(moved((hands) => { stick(0.3)(hands); hands.burst() })).toBe(moved((hands) => { key(hands); hands.burst() }))
+    expect(moved((hands) => { stick(0.3)(hands); hands.boost() })).toBe(moved((hands) => { key(hands); hands.boost() }))
   })
 })
 

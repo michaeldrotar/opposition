@@ -4,7 +4,7 @@ import { Match, shoot, type Ball, type Input } from '../src/core/sim'
 
 /** A bot that decides at once and makes no mistakes, on the right. It only plays plain shots. */
 const keen = () => new Bot({ ...LEVELS[6], react: 0, miss: 0, spin: 0, attack: 0 }, 1, 1)
-const rest: Input = { to: 0, burst: false }
+const rest: Input = { to: 0, boost: false }
 function playing(custom: string, ...balls: Ball[]) {
   const m = new Match(1, { custom })
   m.wait = 0

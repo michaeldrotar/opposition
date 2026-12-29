@@ -30,6 +30,6 @@ describe('the buttons that set the rules', () => {
 })
 
 it('the match behind the screen can go on unless something came to the court or left it', () => {
-  expect(sameCourt('stars:twin', 'points:9, ball:60, paddle:200, size:60, stamina:off, bursts:3, stars:twin')).toBe(true)
+  expect(sameCourt('stars:twin', 'points:9, ball:60, paddle:200, size:60, stamina:off, boosts:3, stars:twin')).toBe(true)
   for (const other of ['', 'stars:twin, spin:wild', 'powerups:often, stars:twin']) expect(sameCourt('stars:twin', other)).toBe(false)
 })

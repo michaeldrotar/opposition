@@ -4,8 +4,8 @@ import { customOf } from '../src/core/custom'
 import { FACE, Match, shoot, W, type Ball, type Input } from '../src/core/sim'
 import { TURNS } from '../src/core/weekly'
 
-const rest: Input = { to: 0, burst: false }
-const at = (y: number): Input => ({ to: Math.round(y * 1000), burst: false })
+const rest: Input = { to: 0, boost: false }
+const at = (y: number): Input => ({ to: Math.round(y * 1000), boost: false })
 /** A match with only these balls in play. */
 function playing(custom: string, ...balls: Ball[]) {
   const m = new Match(1, { custom })
@@ -100,7 +100,7 @@ describe('Meteor shower', () => {
   })
 })
 
-it('half the stamina tires in half the distance, and a second burst can be stored', () => {
+it('half the stamina tires in half the distance, and a second boost can be stored', () => {
   const walked = (custom: string) => {
     const m = playing(custom)
     m.p[0].y = -0.48
@@ -108,7 +108,7 @@ it('half the stamina tires in half the distance, and a second burst can be store
     return m.p[0].y + 0.48
   }
   expect(walked('stamina:half') / walked('')).toBeCloseTo(0.5, 1)
-  expect([new Match(1).p[0].charge, new Match(1, { custom: 'bursts:2' }).p[0].charge]).toEqual([1, 2])
+  expect([new Match(1).p[0].charge, new Match(1, { custom: 'boosts:2' }).p[0].charge]).toEqual([1, 2])
 })
 
 it('Moving net takes the power-ups to both sides, and starts in the middle for every serve', () => {

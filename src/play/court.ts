@@ -126,9 +126,9 @@ export class Court {
       } else if (e.type === 'mote') {
         this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
         const { name, told } = POWERUPS[e.kind]
-        this.say(`${name} · ${e.kind === 'charge' && !m.terms.bursts ? 'stamina full' : told}`, e.x, e.y - 0.08, MOTE[e.kind])
+        this.say(`${name} · ${e.kind === 'charge' && !m.terms.boosts ? 'stamina full' : told}`, e.x, e.y - 0.08, MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
-      } else if (e.type === 'burst') {
+      } else if (e.type === 'boost') {
         this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
         if (!quiet) s.note(-5, { vol: 0.3, dur: 0.5, type: 'triangle' })
       } else if (e.type === 'shield') {
@@ -374,8 +374,8 @@ export class Court {
     if (m.wait > 0) g.text('You', this.X(-0.84, y), this.Y(-0.84, y), 18, WHITE, 1, 'center', 500)
   }
 
-  /** Lit from within by the stamina it has left, with its bursts in a small ring behind it: a part of the ring and a dot for each in store. */
-  private paddle(g: Gfx, p: Player, i: number, k: number, { half, bursts }: Terms) {
+  /** Lit from within by the stamina it has left, with its boosts in a small ring behind it: a part of the ring and a dot for each in store. */
+  private paddle(g: Gfx, p: Player, i: number, k: number, { half, boosts }: Terms) {
     const u = (i ? 1 : -1) * (FACE + 0.018)
     const y = p.py + (p.y - p.py) * k
     const c = i ? this.foe : this.you
@@ -387,20 +387,20 @@ export class Court {
     const len = half - 0.0125
     bar(y, len, 0.0125, scale(body, 0.34), 1, 0.05 + flash * 0.08, (0.3 + flash) * a)
     if (p.stamina > 0.02) bar(y, len * p.stamina, 0.0075, scale(mix(p.hot > 0 ? [1, 0.6, 0.2] : body, WHITE, 0.35 + flash * 0.3), 1.1 + flash), a, 0.05, 0.5)
-    if (!bursts) return
-    const at = u * (bursts > 1 ? 1.082 : 1.075)
+    if (!boosts) return
+    const at = u * (boosts > 1 ? 1.082 : 1.075)
     const x = this.X(at, y)
     const z = this.Y(at, y)
     const stored = Math.floor(p.charge)
     // With more than one, there has to be room to count them.
-    const [r, gap] = bursts > 1 ? [0.024, 0.5] : [0.018, 0]
+    const [r, gap] = boosts > 1 ? [0.024, 0.5] : [0.018, 0]
     g.ring(x, z, r, 0.0014, [1, 0.6, 0.2], 0.25)
-    for (let n = 0; n < bursts; n++) {
+    for (let n = 0; n < boosts; n++) {
       const full = n < stored
-      g.arc(x, z, r, 0.003, -Math.PI / 2 + (n * TAU) / bursts + gap / 2, (TAU / bursts - gap) * clamp(p.charge - n), [1, 0.6, 0.2], full ? 1 : 0.6, full ? 0.03 / bursts : 0)
+      g.arc(x, z, r, 0.003, -Math.PI / 2 + (n * TAU) / boosts + gap / 2, (TAU / boosts - gap) * clamp(p.charge - n), [1, 0.6, 0.2], full ? 1 : 0.6, full ? 0.03 / boosts : 0)
       const turn = (n * TAU) / stored - Math.PI / 2
       const out = stored > 1 ? 0.0105 : 0
-      if (full) g.disc(x + out * Math.cos(turn), z + out * Math.sin(turn), (bursts > 1 ? 0.0045 : 0.0075) + 0.001 * Math.sin(g.t * 4), [1.6, 0.95, 0.35], 1, bursts > 1 ? 0 : 0.03)
+      if (full) g.disc(x + out * Math.cos(turn), z + out * Math.sin(turn), (boosts > 1 ? 0.0045 : 0.0075) + 0.001 * Math.sin(g.t * 4), [1.6, 0.95, 0.35], 1, boosts > 1 ? 0 : 0.03)
     }
   }
 }

@@ -89,14 +89,14 @@ body:not([data-mode='play']) #hint, body:not([data-mode='replay']) #film { displ
 #film span { color: var(--dim); margin-right: 4px; }
 #film button { min-height: 38px; padding: 4px 14px; }
 
-#burst { position: absolute; display: none; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 84px; height: 84px; border-radius: 50%; padding: 0; border: 0; touch-action: none; background: conic-gradient(#ffb25c calc(var(--k, 1) * 360deg), rgba(255, 178, 92, 0.18) 0); }
+#boost { position: absolute; display: none; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 84px; height: 84px; border-radius: 50%; padding: 0; border: 0; touch-action: none; background: conic-gradient(#ffb25c calc(var(--k, 1) * 360deg), rgba(255, 178, 92, 0.18) 0); }
 /* With more than one in store, the ring has a part for each, and a number says how many are left. */
-#burst:not([data-stored='']) { background: repeating-conic-gradient(from -5deg, #120d0a 0 10deg, transparent 0 calc(360deg / var(--n, 1))), conic-gradient(#ffb25c calc(var(--k, 1) * 360deg), rgba(255, 178, 92, 0.18) 0); }
-#burst:not([data-stored=''])::after { content: attr(data-stored); position: relative; display: block; font-weight: 600; line-height: 1; color: #ffcf98; }
-#burst i { position: absolute; inset: 5px; border-radius: 50%; background: #120d0a; }
-#burst span { position: relative; color: #ffcf98; }
-.lefty #burst { right: auto; left: max(14px, env(safe-area-inset-left)); }
-.touch[data-mode='play'] #burst { display: block; }
+#boost:not([data-stored='']) { background: repeating-conic-gradient(from -5deg, #120d0a 0 10deg, transparent 0 calc(360deg / var(--n, 1))), conic-gradient(#ffb25c calc(var(--k, 1) * 360deg), rgba(255, 178, 92, 0.18) 0); }
+#boost:not([data-stored=''])::after { content: attr(data-stored); position: relative; display: block; font-weight: 600; line-height: 1; color: #ffcf98; }
+#boost i { position: absolute; inset: 5px; border-radius: 50%; background: #120d0a; }
+#boost span { position: relative; color: #ffcf98; }
+.lefty #boost { right: auto; left: max(14px, env(safe-area-inset-left)); }
+.touch[data-mode='play'] #boost { display: block; }
 @media (orientation: portrait) { .touch #hint { right: 112px; text-align: left; bottom: 34px; } .touch.lefty #hint { left: 112px; right: 16px; } }
 
 #sheet { position: absolute; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 60px 16px 24px; }
@@ -301,7 +301,7 @@ h3 + .option { margin-top: 6px; }
 .go { position: sticky; bottom: -24px; margin: 20px -10px 0; padding: 12px 10px 24px; background: linear-gradient(transparent, #04060d 14px); }
 .go .row { margin-top: 10px; }
 .go .row button { flex: 1; }
-.burstless[data-mode='play'] :is(#burst, #legend div:nth-child(2)) { display: none !important; }
+.boostless[data-mode='play'] :is(#boost, #legend div:nth-child(2)) { display: none !important; }
 
 /* What a holiday week offers, and what a match earned. */
 .link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none !important; color: var(--tint); text-decoration: underline; }

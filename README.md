@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the grandmasters’ best moments, how the shots work, a live match between any two bots and the weekly challenges of the year. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
+A paddle duel with stamina, spin and one boost of speed, from the Parallax universe. The front page shows the grandmasters’ best moments, how the shots work, a live match between any two bots and the weekly challenges of the year. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
 
 ## Run
 
@@ -25,13 +25,13 @@ Records and settings are kept in the browser. Those from the game’s old addres
 | | Mouse | Touch | Keyboard | Controller |
 | --- | --- | --- | --- | --- |
 | Move | Move | Drag anywhere | Arrow keys or WASD | Left stick or d-pad |
-| Burst | Click | Burst button, or tap with a second finger | Space | Bottom button, or any shoulder button |
+| Boost | Click | Boost button, or tap with a second finger | Space | Bottom button, or any shoulder button |
 | Pause | Button | Button | Esc or P | Right middle button |
 | Settings | Gear | Gear | | Left middle button |
 
 The gear for the settings is at the top right of every screen, and during a match the pause button is next to it. While the match is paused, it’s a play button that resumes. The pointer stays visible over the court, unless a controller is in use.
 
-Opening the settings during a match pauses it, and closing them leads to the pause menu. They turn the sound and the rewards of holiday weeks on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
+Opening the settings during a match pauses it, and closing them leads to the pause menu. They turn the sound and the rewards of holiday weeks on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Boost button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
 
 `M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen.
 
@@ -86,8 +86,8 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | | | What it changes |
 | --- | --- | --- |
 | Binary stars | Every shot has to find its way past two dark stars. | `stars:twin` |
-| Moonwalk | Everything arcs, and two bursts let you leap after it. | `bursts:2, gravity:low` |
-| Supernova | Every hit makes the ball faster. Two bursts help you keep up. | `rally:fast, bursts:2` |
+| Moonwalk | Everything arcs, and two boosts let you leap after it. | `boosts:2, gravity:low` |
+| Supernova | Every hit makes the ball faster. Two boosts help you keep up. | `rally:fast, boosts:2` |
 | Shooting stars | Small balls rain through the dark. | `points:15, light:ball, meteors:on` |
 | Force field | A shield behind you stops one ball per point. | `shields:on` |
 | Wormhole | Wild curls leave on one side and come back on the other. | `spin:wild, walls:off` |
@@ -96,7 +96,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | Black hole | Two dark stars, and no light but the ball. | `stars:twin, light:ball` |
 | Great red spot | A storm wanders over the court and throws the ball off its path. | `twister:on` |
 | Moonfall | Small balls arc down on you. | `points:15, meteors:on, gravity:low` |
-| White dwarf | Tiny paddles, with three bursts in store. | `size:60, bursts:3` |
+| White dwarf | Tiny paddles, with three boosts in store. | `size:60, boosts:3` |
 | Red giant | Huge paddles, for a ball fast enough to need them. | `points:9, ball:165, size:160` |
 | Three bodies | Dark stars, low gravity and wild spin all pull at the ball. | `spin:wild, stars:twin, gravity:low` |
 | Deep space | No walls, and no light but the ball. | `light:ball, walls:off` |
@@ -146,7 +146,7 @@ The basics are a slider for the points and a row of buttons for each of the othe
 | Paddle speed | `paddle` | `70`, **100** or `200`%. At `200`, a rested paddle gets to every ball of the usual speed. |
 | Paddle size | `size` | `60`, `80`, **100**, `130` or `160`% |
 | Stamina | `stamina` | `half`, **normal**, `double`, or `off`: paddles never tire |
-| Bursts | `bursts` | `0`, **1**, `2` or `3` in store |
+| Boosts | `boosts` | `0`, **1**, `2` or `3` in store |
 
 Anomalies can be switched on in any mix:
 
@@ -169,7 +169,7 @@ Power-ups come `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. 
 
 `/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). The player's own last rules stay saved until they change something or create the lobby. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge and never earns a reward, whatever its rules.
 
-- Using a burst leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Burst button has a part for each.
+- Using a boost leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Boost button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger, keys and a controller. A faster one gets further before it tires. With keys or a d-pad, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
 - The list of games, the lobby, the invitation and the countdown show what a game changes as a row of icons. Pointing at one says its name, and a click, a tap or Enter spells all of them out. A rematch keeps the rules.
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
@@ -226,11 +226,11 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 | | Still | With the ball | Against the ball |
 | --- | --- | --- | --- |
 | Walking | Set, flies true | Curl, bends | Cut, slows down |
-| In a burst, or just after | | Comet, a fast Curl | Stall, fast, then brakes past the middle |
+| In a boost, or just after | | Comet, a fast Curl | Stall, fast, then brakes past the middle |
 
-- Walking uses stamina, and an empty paddle has to rest. A burst crosses the whole court without any, then takes a while to come back. A Set returns a little of both.
+- Walking uses stamina, and an empty paddle has to rest. A boost crosses the whole court without any, then takes a while to come back. A Set returns a little of both.
 - The ring on your side marks where the ball looks as if it will land. It leaves spin and gravity out.
-- Power-ups appear on the centre line and go to whoever last hit the ball. Quicken speeds up the next shots, Split adds a ball, and Charge refills stamina and burst. Lantern turns the ring into where the ball really will land, for the next three returns. Well puts a dark star on the centre line that bends every ball, for ten seconds or until the next serve. Veil hides this ball and the next two shots from the rival once they are past the net, with their rings, unless the rival has a Lantern.
+- Power-ups appear on the centre line and go to whoever last hit the ball. Quicken speeds up the next shots, Split adds a ball, and Charge refills stamina and boost. Lantern turns the ring into where the ball really will land, for the next three returns. Well puts a dark star on the centre line that bends every ball, for ten seconds or until the next serve. Veil hides this ball and the next two shots from the rival once they are past the net, with their rings, unless the rival has a Lantern.
 - Rallies speed up as they grow. Every ball that gets past somebody is a point. With another still in play, the rally goes on.
 - Chance decides the serve and the power-ups, never where a shot goes.
 
@@ -238,7 +238,7 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 [`src/core/sim.ts`](src/core/sim.ts) holds the rules. It runs in fixed steps from a seed and both players' inputs, and the same inputs give the same match in every browser. A replay is that list of inputs. To keep it so, the rules use no clock, no `Math.random`, and none of the `Math` functions that browsers round differently.
 
-[`src/core/bots.ts`](src/core/bots.ts) holds the bots. They play through the same inputs as a person, with the same speed, stamina and burst, and see only what a person on their side could: `shown` in the rules says how much of a ball a player sees, and `lamps` and `lightOn` how much light falls on a spot in the dark. The game draws by the same numbers. Whatever is out of sight, a bot remembers as it last saw it. A level sets how fast a bot reacts, how much spin it reads, how well it guesses and aims, and how it spends its burst. `npm run ladder` plays them against each other: each should win most games against the one before it. Run it after changing the rules or a level.
+[`src/core/bots.ts`](src/core/bots.ts) holds the bots. They play through the same inputs as a person, with the same speed, stamina and boost, and see only what a person on their side could: `shown` in the rules says how much of a ball a player sees, and `lamps` and `lightOn` how much light falls on a spot in the dark. The game draws by the same numbers. Whatever is out of sight, a bot remembers as it last saw it. A level sets how fast a bot reacts, how much spin it reads, how well it guesses and aims, and how it spends its boost. `npm run ladder` plays them against each other: each should win most games against the one before it. Run it after changing the rules or a level.
 
 [`src/core/stars.ts`](src/core/stars.ts) lists the stars that bots and ranks are named after, with their colours. The levels, such as newcomer, are only in `bots.ts`. Pages say `{{many}}`, `{{first}}` and `{{last}}` for how many there are and for the first and last of them, and [`src/site/fill.ts`](src/site/fill.ts) puts the words in while the site is built.
 
