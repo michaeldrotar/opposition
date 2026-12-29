@@ -104,12 +104,13 @@ async function record(name: string, { size, fps, crf, still, shots }: Film) {
       await p.addInitScript(`{
         window.__name = (f) => f // tsx names functions with a helper the page lacks
         localStorage.setItem('opposition', '{"sound":false}')
-        let now = ${shot.seed * 1000}, next = null, dice = 1
+        let now = ${shot.seed * 1000}, waiting = [], dice = 1
         performance.now = () => now
         Math.random = () => (dice = (dice * 48271) % 2147483647) / 2147483647
-        window.requestAnimationFrame = (f) => { next = f; return 1 }
-        // Chance starts again at every frame, because loading the page uses it up at its own pace.
-        window.frame = () => { now += 1000 / 60; dice = 1 + Math.round(now); const f = next; next = null; f(now) }
+        window.requestAnimationFrame = (f) => waiting.push(f)
+        // The visit counter asks for frames too, before or after the game.
+        // Chance starts again for each of them, because loading the page uses it up at its own pace.
+        window.frame = () => { now += 1000 / 60; for (const f of waiting.splice(0)) { dice = 1 + Math.round(now); f(now) } }
       }`)
       await p.goto(`${server.resolvedUrls!.local[0]}play?dev`)
       await p.addStyleTag({ content: '#ui{display:none!important}' })
