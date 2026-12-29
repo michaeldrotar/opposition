@@ -28,11 +28,11 @@ export interface Rule {
   custom: string
 }
 /** `date`: the day, as month × 100 + day, whose whole week it takes. */
-export interface Holiday extends Rule { date: number; season: string; cosmetic: Cosmetic; more: string }
+export interface Holiday extends Rule { date: number; season: string; cosmetic: Cosmetic }
 
 /**
  * They take turns in this order, so each comes up twice a year. Nothing but its place in
- * line decides when. Neighbours have no mutator in common.
+ * line decides when. Neighbours have no anomaly in common.
  */
 export const TURNS: Rule[] = [
   { name: 'Binary stars', about: 'Every shot has to find its way past two dark stars.', custom: 'stars:twin' },
@@ -47,7 +47,7 @@ export const TURNS: Rule[] = [
   { name: 'Great red spot', about: 'A storm wanders over the court and throws the ball off its path.', custom: 'twister:on' },
   { name: 'Moonfall', about: 'Small balls arc down on you.', custom: 'points:15, meteors:on, gravity:low' },
   { name: 'White dwarf', about: 'Tiny paddles, with three bursts in store.', custom: 'size:60, bursts:3' },
-  { name: 'Red giant', about: 'Huge paddles, and a ball that needs them.', custom: 'points:9, ball:165, size:160' },
+  { name: 'Red giant', about: 'Huge paddles, for a ball fast enough to need them.', custom: 'points:9, ball:165, size:160' },
   { name: 'Three bodies', about: 'Dark stars, low gravity and wild spin all pull at the ball.', custom: 'spin:wild, stars:twin, gravity:low' },
   { name: 'Deep space', about: 'No walls, and no light but the ball.', custom: 'light:ball, walls:off' },
   { name: 'Asteroid belt', about: 'Small balls rain in, and a shield stops one ball per point.', custom: 'points:15, meteors:on, shields:on' },
@@ -89,12 +89,12 @@ export function ruleOf(week: number): Rule | Holiday {
 }
 /** Whose rules these are, if they belong to any week. */
 export const ruleBy = (custom?: string): Rule | Holiday | undefined => [...HOLIDAYS, ...TURNS].find((rule) => rule.custom === custom)
-/** The mutators in some rules, and everything else that they change, for people to read. */
+/** The anomalies in some rules, and everything else that they change, for people to read. */
 export function partsOf({ custom }: Rule) {
   const parts = custom.split(', ')
-  const mutators: Anomaly[] = Object.values(ANOMALIES).filter((mutator) => parts.includes(mutator.custom))
-  const also = parts.filter((part) => !part.startsWith('event:') && !mutators.some((mutator) => mutator.custom === part)).flatMap((part) => describe(part))
-  return { mutators, also }
+  const anomalies: Anomaly[] = Object.values(ANOMALIES).filter((anomaly) => parts.includes(anomaly.custom))
+  const also = parts.filter((part) => !part.startsWith('event:') && !anomalies.some((anomaly) => anomaly.custom === part)).flatMap((part) => describe(part))
+  return { anomalies, also }
 }
 export const rewardOf = (rule?: Rule | Holiday) => (rule && 'cosmetic' in rule ? rule.cosmetic : undefined)
 

@@ -35,16 +35,16 @@ describe('a week', () => {
 describe('the rules', () => {
   it.each([...TURNS, ...HOLIDAYS])('of $name are written like those of any custom game, and all of them can be read', (rule) => {
     expect(customOf(rule.custom)).toBe(rule.custom)
-    const { mutators, also } = partsOf(rule)
+    const { anomalies, also } = partsOf(rule)
     const event = rule.custom.includes('event:') ? 1 : 0
-    expect(mutators.length + also.length + event).toBe(rule.custom.split(', ').length)
+    expect(anomalies.length + also.length + event).toBe(rule.custom.split(', ').length)
   })
   it('are all different', () => {
     for (const key of ['name', 'about', 'custom'] as const) expect(new Set([...TURNS, ...HOLIDAYS].map((rule) => rule[key])).size).toBe(TURNS.length + HOLIDAYS.length)
   })
-  it('never have the same mutator two weeks in a row', () => {
-    const weeks = Array.from({ length: 300 }, (_, i) => partsOf(ruleOf(WEEK - 1 + i)).mutators)
-    weeks.slice(1).forEach((mutators, i) => expect(mutators.filter((mutator) => weeks[i].includes(mutator))).toEqual([]))
+  it('never have the same anomaly two weeks in a row', () => {
+    const weeks = Array.from({ length: 300 }, (_, i) => partsOf(ruleOf(WEEK - 1 + i)).anomalies)
+    weeks.slice(1).forEach((anomalies, i) => expect(anomalies.filter((anomaly) => weeks[i].includes(anomaly))).toEqual([]))
   })
 })
 

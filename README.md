@@ -84,7 +84,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | Great red spot | A storm wanders over the court and throws the ball off its path. | `twister:on` |
 | Moonfall | Small balls arc down on you. | `points:15, meteors:on, gravity:low` |
 | White dwarf | Tiny paddles, with three bursts in store. | `size:60, bursts:3` |
-| Red giant | Huge paddles, and a ball that needs them. | `points:9, ball:165, size:160` |
+| Red giant | Huge paddles, for a ball fast enough to need them. | `points:9, ball:165, size:160` |
 | Three bodies | Dark stars, low gravity and wild spin all pull at the ball. | `spin:wild, stars:twin, gravity:low` |
 | Deep space | No walls, and no light but the ball. | `light:ball, walls:off` |
 | Asteroid belt | Small balls rain in, and a shield stops one ball per point. | `points:15, meteors:on, shields:on` |
@@ -122,7 +122,7 @@ Four holidays take the whole week that has their day, every year. The turn that 
 
 Every rule is a custom game. To add one, give it a line in `TURNS`, with the text that a custom game by the same rules has. Something new first needs a choice in [`src/core/custom.ts`](src/core/custom.ts) and numbers in `termsOf`. Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. The game server reads the rules too, and it can’t load `now.ts`.
 
-The front page lists the next 52 weeks at [`/#year`](http://localhost:5292/#year), which the weekly screen links to. A week opens to show two bots playing by its rules, and what each part of them does. [`src/site/year.ts`](src/site/year.ts) makes the list from `ruleOf` and `partsOf` in `src/core/weekly.ts`. [`src/site/live.ts`](src/site/live.ts) draws the match with the game’s own [`src/play/court.ts`](src/play/court.ts). It loads when the first week is opened, and plays only while it can be seen. With reduced motion it waits for its button, and without WebGL 2 there is only the text.
+The front page shows the next 52 weeks as tiles at [`/#year`](http://localhost:5292/#year), which the weekly screen links to. The week that somebody points at, focuses or taps shows two bots playing by its rules behind its text. **Try it** opens a custom game with those rules at `/play?custom=…`, and this week has **Play it now**. Holidays are larger, with a picture and a colour of their own. On small screens the weeks are swiped through, with a button for each holiday. [`src/site/year.ts`](src/site/year.ts) makes the tiles from `ruleOf` and `partsOf` in `src/core/weekly.ts`, and [`src/site/spans.ts`](src/site/spans.ts) makes them fill every line in order. [`src/site/live.ts`](src/site/live.ts) draws the match with the game’s own [`src/play/court.ts`](src/play/court.ts). It loads when the first week is picked. With reduced motion it is a still picture, and without WebGL 2 there is only the text.
 
 With `npm run dev`, `now` tries another week on either page, such as [`/play?weekly&now=2027-01-04`](http://localhost:5292/play?weekly&now=2027-01-04). Builds, such as the live site, ignore it.
 
