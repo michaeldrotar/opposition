@@ -12,8 +12,8 @@ export const OPTIONS = {
   spin: { label: 'Spin', choices: [['off', 'Off', 'No spin'], ['normal', 'Normal'], ['wild', 'Wild', 'Wild spin']] },
   paddle: { label: 'Paddle speed', choices: [['normal', 'Normal'], ['fast', 'Fast', 'Fast paddles'], ['free', 'Follows you', 'Paddles follow your hand']] },
   size: { label: 'Paddle size', choices: [['small', 'Small', 'Small paddles'], ['normal', 'Normal'], ['large', 'Large', 'Large paddles']] },
-  stamina: { label: 'Stamina', choices: [['normal', 'On'], ['off', 'Off', 'No stamina']] },
-  burst: { label: 'Burst', choices: [['off', 'Off', 'No burst'], ['normal', 'Normal'], ['fast', 'Quick refill', 'Quick bursts']] },
+  stamina: { label: 'Stamina', choices: [['normal', 'On'], ['half', 'Half', 'Half the stamina'], ['off', 'Off', 'No stamina']] },
+  burst: { label: 'Burst', choices: [['off', 'Off', 'No burst'], ['normal', 'Normal'], ['double', 'Twice', 'Twice the bursts'], ['fast', 'Quick refill', 'Quick bursts']] },
   quicken: { label: 'Quicken', choices: [['normal', 'On'], ['off', 'Off', 'No Quicken']] },
   split: { label: 'Split', choices: [['normal', 'On'], ['off', 'Off', 'No Split']] },
   charge: { label: 'Charge', choices: [['normal', 'On'], ['off', 'Off', 'No Charge']] },
@@ -22,6 +22,13 @@ export const OPTIONS = {
   veil: { label: 'Veil', choices: [['normal', 'On'], ['off', 'Off', 'No Veil']] },
   often: { label: 'Power-ups appear', choices: [['rare', 'Rarely', 'Rare power-ups'], ['normal', 'Normally'], ['often', 'Often', 'Frequent power-ups']] },
   guide: { label: 'Landing marks', choices: [['normal', 'On'], ['off', 'Off', 'No landing marks']] },
+  stars: { label: 'Dark stars', choices: [['normal', 'None'], ['twin', 'Two', 'Twin wells']] },
+  light: { label: 'Light', choices: [['normal', 'Normal'], ['ball', 'Only the ball', 'Long night']] },
+  walls: { label: 'Walls', choices: [['normal', 'On'], ['off', 'Off', 'Open sky']] },
+  meteors: { label: 'Meteors', choices: [['normal', 'None'], ['on', 'Shower', 'Meteor shower']] },
+  gravity: { label: 'Gravity', choices: [['normal', 'None'], ['low', 'Low', 'Low gravity']] },
+  growth: { label: 'Ball size', choices: [['normal', 'Normal'], ['grows', 'Grows with every hit', 'Snowball']] },
+  net: { label: 'Centre line', choices: [['normal', 'Still'], ['drifts', 'Drifts', 'Moving net']] },
 } as const
 
 export type Option = keyof typeof OPTIONS
@@ -31,13 +38,15 @@ const choicesOf = (key: Option): readonly (readonly [value: string, text: string
 
 /** Choices that make no difference next to the others. */
 export function moot(o: Options): Option[] {
-  const tires = o.stamina === 'normal' && o.paddle !== 'free'
+  const tires = o.stamina !== 'off' && o.paddle !== 'free'
   const empty = !tires && o.burst === 'off'
+  // The marks would be a light of their own.
+  const night = o.light === 'ball'
   // With landing marks on, a Lantern only adds what spin, a Well or a Veil would keep from them.
-  const plain = o.guide === 'normal' && o.spin === 'off' && o.well === 'off' && o.veil === 'off'
+  const plain = o.guide === 'normal' && !night && o.spin === 'off' && o.well === 'off' && o.veil === 'off'
   const idle: Option[] = [...(empty ? ['charge' as const] : []), ...(plain ? ['lantern' as const] : [])]
   const none = (['quicken', 'split', 'charge', 'lantern', 'well', 'veil'] as const).every((kind) => o[kind] === 'off' || idle.includes(kind))
-  return [...(o.paddle === 'free' ? ['stamina' as const] : []), ...idle, ...(none ? ['often' as const] : [])]
+  return [...(o.paddle === 'free' ? ['stamina' as const] : []), ...(night ? ['guide' as const] : []), ...idle, ...(none ? ['often' as const, 'net' as const] : [])]
 }
 
 /** Options from text such as `stamina:off, ball:fast`. Whatever it leaves out or gets wrong is `normal`. */

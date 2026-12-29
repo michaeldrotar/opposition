@@ -2,7 +2,7 @@ import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
 import { eventOn } from '../core/calendar'
-import { FACE, trace, W, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Terms, SHOTS } from '../core/sim'
+import { FACE, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, type Terms, SHOTS } from '../core/sim'
 import { Fireworks } from './fireworks'
 
 export const YOU: RGB = [0.42, 0.66, 1]
@@ -10,18 +10,24 @@ const WHITE: RGB = [1, 1, 1]
 const WALL: RGB = [0.34, 0.55, 0.95]
 export const SHOT: Record<ShotKind, RGB> = { set: [0.8, 0.87, 1], curl: [0.12, 1, 0.6], cut: [0.5, 0.3, 1], comet: [1, 0.46, 0.08], stall: [1, 0.24, 0.55] }
 const MOTE: Record<MoteKind, RGB> = { quicken: [0.3, 1, 0.75], split: [0.7, 0.45, 1], charge: [1, 0.62, 0.15], lantern: [1, 0.8, 0.35], well: [0.25, 0.48, 1], veil: [1, 0.3, 0.6] }
+const METEOR: RGB = [1, 0.5, 0.14]
 const TOLD: Record<MoteKind, string> = { quicken: 'Quicken · faster shots', split: 'Split · extra ball', charge: 'Charge · burst ready', lantern: 'Lantern · true paths', well: 'Well · gravity at midcourt', veil: 'Veil · dark past the net' }
 
-/** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1].x: portrait. uP[2], uP[3]: the ends. */
+/** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1]: portrait, only the balls give light, no walls. uP[2], uP[3]: the ends. uP[4] on: balls, with how brightly each shines. */
 const NEBULA = `void main(){
   vec2 w = world(); if (uP[1].x > .5) w = vec2(-w.y, w.x);
   float in_ = smoothstep(.6,.58,abs(w.y)) * smoothstep(1.01,.985,abs(w.x));
   float n = fbm(vec2(w.x*2.2 - uT*.06, w.y*3.) + fbm(w*3. + uT*.05)*1.6);
   float band = pow(n, 4.2) * 1.9 + .012;
   vec3 tint = mix(uP[0].rgb, uP[3].rgb * .6, smoothstep(-.2, 1.1, w.x));
-  vec3 c = tint * (band + pow(abs(w.y)/.6, 6.) * .14) * uP[0].a * in_;
+  vec3 c = tint * (band + pow(abs(w.y)/.6, 6.) * .14 * (1. - uP[1].z)) * uP[0].a * in_;
   c += uP[2].rgb * uP[2].a * exp(-pow((w.x + 1.) * 2.4, 2.)) * in_ * .16;
   c += uP[3].rgb * uP[3].a * exp(-pow((w.x - 1.) * 2.4, 2.)) * in_ * .16;
+  if (uP[1].y > .5) {
+    float light = 0.;
+    for (int i = 4; i < 8; i++) { vec2 d = w - uP[i].xy; light += uP[i].z * exp(-dot(d, d) * 11.); }
+    c *= min(light, 1.2) * 2.2;
+  }
   o = vec4(c, 0.);
 }`
 
@@ -42,6 +48,8 @@ export class Court {
   private fireworks = new Fireworks()
   private dust = new Particles(700)
   private trails = new Map<number, Trail>()
+  /** What is left of trails that went out of the court. */
+  private ends: { trail: Trail; c: RGB }[] = []
   private ripples: { x: number; side: number; t: number }[] = []
   private says: { text: string; x: number; y: number; c: RGB; t: number; size: number }[] = []
   private flash = [0, 0]
@@ -67,6 +75,7 @@ export class Court {
 
   clear() {
     this.trails.clear()
+    this.ends = []
     this.says = []
     this.dust.list = []
     this.fireworks.clear()
@@ -136,13 +145,35 @@ export class Court {
     }
     this.heat = near(this.heat, 0.16 + 0.75 * clamp(m.rally / 16), 1.2, dt)
     for (const id of this.trails.keys()) if (!m.balls.some((b) => b.id === id)) this.trails.delete(id)
-    if (!dt || m.wait > 0) return
+    if (!dt) return
+    for (const { trail } of this.ends) trail.pts.shift()
+    this.ends = this.ends.filter(({ trail }) => trail.pts.length)
+    if (m.wait > 0) return
     for (const b of m.balls) {
-      let t = this.trails.get(b.id)
-      if (!t) this.trails.set(b.id, (t = new Trail(26)))
       const x = b.px + (b.x - b.px) * k
       const y = b.py + (b.y - b.py) * k
+      let t = this.trails.get(b.id)
+      const last = t?.pts.at(-1)
+      // It came in on the other side.
+      if (t && last && m.terms.open && Math.abs((this.tall ? last.x : last.y) - y) > W) {
+        this.ends.push({ trail: t, c: b.loose ? METEOR : SHOT[b.kind] })
+        t = undefined
+      }
+      if (!t) this.trails.set(b.id, (t = new Trail(26)))
       t.push(this.X(x, y), this.Y(x, y))
+    }
+  }
+
+  /** A star that gives no light, only bends what passes. */
+  private star(g: Gfx, { x, y }: Star, c: RGB, a: number) {
+    const [u, v] = [this.X(x, y), this.Y(x, y)]
+    // The halo first, so that the star itself stays dark.
+    g.ring(u, v, 0.04, 0.003, c, a, 0.14, 0.7)
+    g.disc(u, v, 0.038, [0, 0, 0], a, 0, 0, 1)
+    // Light on its way in.
+    for (const n of [0, 1, 2]) {
+      const q = 1 - ((g.t * 0.5 + n / 3) % 1)
+      g.arc(u, v, 0.045 + 0.1 * q, 0.0014, g.t * 1.5 + n * 2.1, 2.4, c, a * 0.7 * (1 - q))
     }
   }
 
@@ -157,8 +188,16 @@ export class Court {
     g.bloom = 0.6
     g.shade(SPACE, [[0.08, 0.144, 0.32, 0.5 * dim], [0.6]])
     g.alpha = dim
-    g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim]])
-    this.fireworks.draw(g, X, Y)
+    const { night, open } = m.terms
+    const lit = m.p[0].lantern > 0
+    /** How much can be seen of a ball. Only the player it flies to can't see a veiled one at all. */
+    const shown = (b: Ball) => (b.dark ? 1 - (this.marker && b.dir < 0 && !lit ? 1 : 0.7) * ease(clamp(((b.x - m.net) * b.dir) / 0.12)) : 1)
+    const lamps = night ? m.balls.map((b) => ({ x: b.px + (b.x - b.px) * k, y: b.py + (b.y - b.py) * k, a: shown(b) * (b.loose ? 0.4 : 1) })) : []
+    /** How much light falls on a spot. */
+    const light = (x: number, y: number) => (night ? clamp(lamps.reduce((sum, l) => sum + l.a * Math.exp(-((x - l.x) ** 2 + (y - l.y) ** 2) * 11), 0)) : 1)
+    g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0, night ? 1 : 0, open ? 1 : 0], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim], ...lamps.slice(0, 4).map((l) => [l.x, l.y, l.a])])
+    // Not at night, when only the ball gives light.
+    if (!night) this.fireworks.draw(g, X, Y)
 
     const N = 56
     for (const s of [-1, 1])
@@ -169,13 +208,21 @@ export class Court {
         const y = s * (W + lift * 0.022)
         const wx = X(x, y)
         const wy = Y(x, y)
-        if (i) g.strip(px, py, wx, wy, 0.002 + lift * 0.002, WALL, 0.8 + lift * 2, 0.035, 0.3 + lift)
+        if (open) { if (i % 2) g.line(px, py, wx, wy, 0.0012, WALL, 0.22 * light(x, y)) }
+        else if (i) g.strip(px, py, wx, wy, 0.002 + lift * 0.002, WALL, (0.8 + lift * 2) * light(x, y), 0.035, 0.3 + lift)
         px = wx
         py = wy
       }
     for (let i = 0; i < 15; i++) {
       const y = -W + ((i + 0.5) * 2 * W) / 15
-      g.line(X(0, y - 0.016), Y(0, y - 0.016), X(0, y + 0.016), Y(0, y + 0.016), 0.0025, WALL, 0.45)
+      g.line(X(m.net, y - 0.016), Y(m.net, y - 0.016), X(m.net, y + 0.016), Y(m.net, y + 0.016), 0.0025, WALL, 0.45 * light(m.net, y))
+    }
+    // Dust shows which way everything falls.
+    if (m.sky.fall) for (let i = 0; i < 44; i++) {
+      const x = ((i * 0.618034) % 1) * 1.9 - 0.95
+      const q = (i * 0.381966 + g.t * (0.05 + (i % 5) * 0.012)) % 1
+      const y = q * q * 1.16 - 0.58
+      g.line(X(x, y), Y(x, y), X(x, y + 0.012 + q * 0.03), Y(x, y + 0.012 + q * 0.03), 0.0012, WALL, 0.5 * Math.sin(q * Math.PI))
     }
     const big = this.tall ? 44 : 44 * clamp((f.right - f.left) / 700, 0.6)
     for (const i of [0, 1]) {
@@ -185,19 +232,8 @@ export class Court {
       g.text(`${m.score[i]}`, x, y, big * (1 + 0.3 * c), mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200)
     }
 
-    if (m.well) {
-      const a = ease(clamp(m.well.left / 60))
-      const x = X(0, m.well.y)
-      const y = Y(0, m.well.y)
-      // The halo first, so that the star itself stays dark.
-      g.ring(x, y, 0.04, 0.003, MOTE.well, a, 0.14, 0.7)
-      g.disc(x, y, 0.038, [0, 0, 0], a, 0, 0, 1)
-      // Light on its way in.
-      for (const n of [0, 1, 2]) {
-        const q = 1 - ((g.t * 0.5 + n / 3) % 1)
-        g.arc(x, y, 0.045 + 0.1 * q, 0.0014, g.t * 1.5 + n * 2.1, 2.4, MOTE.well, a * 0.7 * (1 - q))
-      }
-    }
+    for (const star of m.sky.stars) this.star(g, star, MOTE.charge, light(star.x, star.y))
+    if (m.well) this.star(g, m.well, MOTE.well, ease(clamp(m.well.left / 60)) * Math.max(0.35, light(m.well.x, m.well.y)))
     if (m.terms.time < Infinity) {
       const s = Math.ceil(m.left)
       const text = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : m.score[0] === m.score[1] ? 'Next point wins' : 'Last rally'
@@ -207,7 +243,7 @@ export class Court {
 
     for (const o of m.motes) {
       const early = o.age < 0
-      const a = early ? 0.22 : ease(clamp(o.age * 3)) * clamp((14 - o.age) / 2) * 0.78 + 0.22 * clamp((14 - o.age) / 2)
+      const a = (early ? 0.22 : ease(clamp(o.age * 3)) * clamp((14 - o.age) / 2) * 0.78 + 0.22 * clamp((14 - o.age) / 2)) * light(o.x, o.y)
       const c = MOTE[o.kind]
       const x = X(o.x, o.y)
       const y = Y(o.x, o.y) + Math.sin(g.t * 1.3 + o.y * 9) * 0.004
@@ -229,15 +265,19 @@ export class Court {
       }
     }
 
-    // Where a ball looks as if it will land. Spin and a well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will.
-    const lit = m.p[0].lantern > 0
+    // Where a ball looks as if it will land. Spin and a Well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will.
     // In a ranked match it is always blue, because some stars look like a lantern.
     const guide = lit ? MOTE.lantern : this.marked ? YOU : this.you
     if (this.marker && (m.terms.guide || lit) && m.wait <= 0)
       for (const b of m.balls) {
-        if (b.dir > 0 || (b.dark && b.x < 0 && !lit)) continue
+        if (b.dir > 0 || (b.dark && b.x < m.net && !lit)) continue
         const path: [number, number][] = []
-        const l = trace(b, !lit, path, m.well)
+        const l = m.trace(b, !lit, path)
+        // Whoever has no time for a meteor can leave it.
+        if (b.loose) {
+          g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.016, 0.0014, METEOR, 0.6)
+          continue
+        }
         path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), 0.0024, guide, 0.14 + 0.36 * (i / path.length)) })
         g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.026, 0.0016, guide, 0.75)
       }
@@ -245,21 +285,32 @@ export class Court {
     for (const b of m.balls) {
       const x = b.px + (b.x - b.px) * k
       const y = b.py + (b.y - b.py) * k
-      const c = SHOT[b.kind]
+      const c = b.loose ? METEOR : SHOT[b.kind]
       if (m.wait > 0) {
         g.ring(X(x, y), Y(x, y), 0.02 + 0.07 * clamp(m.wait), 0.0016, WALL, 0.8 * (1 - clamp(m.wait)))
         // Which way it is about to go.
         for (let i = 1; i <= 3; i++) g.disc(X(b.dir * (0.03 + i * 0.03), 0), Y(b.dir * (0.03 + i * 0.03), 0), 0.004, WALL, 0.7 - i * 0.15)
       }
-      // Only the player it flies to can't see a veiled ball at all.
-      const hidden = this.marker && b.dir < 0 && !lit ? 1 : 0.7
-      const a = b.dark ? 1 - hidden * ease(clamp((x * b.dir) / 0.12)) : 1
+      const a = shown(b)
       const strong = b.kind === 'comet' || b.kind === 'stall'
-      this.trails.get(b.id)?.draw(g, strong ? 0.015 : 0.011, c, (strong ? 0.9 : 0.6) * a)
-      g.disc(X(x, y), Y(x, y), 0.0135, scale(mix(c, WHITE, 0.55), 1.5), a, strong ? 0.15 : 0.1, 0.5)
+      const grown = Math.max(0, b.r)
+      this.trails.get(b.id)?.draw(g, (strong ? 0.015 : 0.011) + b.r * 0.8, c, ((strong ? 0.9 : 0.6) * a) / (1 + grown * 12))
+      // Out on one side, it is already coming in on the other.
+      const edge = W - 0.03 - grown
+      const ys = open && Math.abs(y) > edge ? [y, y - Math.sign(y) * 2 * W] : [y]
+      for (const v of ys) {
+        g.disc(X(x, v), Y(x, v), 0.0135 + b.r, scale(mix(c, WHITE, b.loose ? 0.2 : 0.55), 1.5 / (1 + grown * 14)), a, strong ? 0.15 : 0.1, 0.5, grown ? 1 : 0)
+        if (grown) g.ring(X(x, v), Y(x, v), 0.0125 + b.r, 0.002, mix(c, WHITE, 0.4), a)
+      }
     }
+    for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
 
-    m.p.forEach((p, i) => this.paddle(g, p, i, k, m.terms))
+    m.p.forEach((p, i) => {
+      // This player can always feel where their own paddle is.
+      g.alpha = dim * Math.max(light(i ? FACE : -FACE, p.y), i ? 0 : 0.3)
+      this.paddle(g, p, i, k, m.terms)
+    })
+    g.alpha = dim
     if (this.marked) this.mark(g, m, k)
     if (this.cursor !== null) {
       const t = clamp(this.cursor, -W, W)

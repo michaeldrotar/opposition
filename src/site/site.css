@@ -435,6 +435,17 @@ figcaption {
   background: #07131c;
   margin-bottom: 10px;
 }
+.days .now svg {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+.days h3 small {
+  margin-left: 6px;
+  color: var(--sun);
+}
+#today a {
+  color: var(--ice);
+}
 .ev {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

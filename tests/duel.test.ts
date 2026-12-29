@@ -34,6 +34,7 @@ for (const [name, net] of Object.entries({
   'across an ocean': { lag: 6, jitter: 3 },
   'on a bad connection': { lag: 9, jitter: 8, loss: 0.25, late: 15 },
   'by custom rules': { lag: 6, jitter: 3, custom: 'time:1, ball:fast, balls:2, spin:wild, paddle:free, size:small, often:often' },
+  'under every sky': { lag: 6, jitter: 3, custom: 'stars:twin, walls:off, meteors:on, gravity:low, growth:grows, net:drifts, often:often' },
 }))
   it(`both players see the same match ${name}`, () => {
     for (const seed of [5, 6, 7]) {

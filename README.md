@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online, by the standard rules or by your own.
+A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online, by the standard rules, by the rule of the day or by your own.
 
 ## Run
 
@@ -48,6 +48,29 @@ Everybody gets a random name, such as Blue Hippopotamus.
 
 The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
 
+## The daily rule
+
+**Daily rule** plays by one of eight changes to the rules, the same for everybody, against a bot, with whoever else wants to play it or with a friend. They take turns in the order of [`src/core/daily.ts`](src/core/daily.ts), and the next one comes at midnight UTC.
+
+| | |
+| --- | --- |
+| Twin wells | Two dark stars bend every shot. They are as far from one player as from the other, and elsewhere for every serve. |
+| Long night | Only the ball gives light. There are no landing marks, and you always see a little of your own paddle. |
+| Open sky | No walls. A ball that goes out at the top comes in at the bottom. |
+| Meteor shower | Every seven seconds a small ball falls towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other. First to 11. |
+| Low gravity | Every ball falls towards the bottom, or to the right of a tall screen. |
+| Heavy legs | Half the stamina, and bursts come back twice as fast. |
+| Snowball | The ball grows with every hit, until it is a little wider than a paddle. |
+| Moving net | The centre line drifts to one side and then the other, and power-ups go with it. A Well stays where it was taken. |
+
+- The landing marks know the dark stars, the gravity and the missing walls. Spin and a Well still fool them.
+- A match keeps its rule after midnight, and so does its rematch.
+- These matches don’t count in the results against bots.
+
+`/play?daily` opens the rule of the day. With `npm run dev`, `now` tries another day on either page, such as [`/play?daily&now=2026-12-31`](http://localhost:5292/play?daily&now=2026-12-31).
+
+A daily rule is a custom game. To add one, give it a choice in [`src/core/custom.ts`](src/core/custom.ts), numbers in `termsOf`, and a line in `DAILY`. Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it.
+
 ## Custom games
 
 **Custom game** changes the rules, for a match against a bot or one hosted online, public or private. The match in the background plays by them. The browser keeps the last ones.
@@ -60,18 +83,25 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | Long rallies speed up | never, **normally**, quickly |
 | Balls | **1**, 2, 3 |
 | Spin | off, **normal**, wild |
+| Ball size | **normal**, grows with every hit |
 | Landing marks | **on**, off |
 | Paddle speed | **normal**, fast, follows you: the paddle is always where the pointer is, and doesn't tire |
 | Paddle size | small, **normal**, large |
-| Stamina | **on**, off |
-| Burst | off, **normal**, quick refill |
+| Stamina | **on**, half, off |
+| Burst | off, **normal**, twice, quick refill |
+| Dark stars | **none**, two |
+| Gravity | **none**, low |
+| Meteors | **none**, shower |
+| Walls | **on**, off |
+| Light | **normal**, only the ball |
+| Centre line | **still**, drifts |
 | Quicken, Split, Charge, Lantern, Well and Veil | **on** or off, each by itself |
 | Power-ups appear | rarely, **normally**, often |
 
 - When time is up, the rally in play decides. If that makes it even, the next point wins.
 - The list of games, the invitation and the countdown show what a hosted game changes. A rematch keeps it.
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
-- Without landing marks, a Lantern still shows where the ball will land.
+- Without landing marks, or with light only from the ball, a Lantern still shows where the ball will land.
 - Bots play by the same rules. They move a paddle that follows the hand no faster than a person would.
 
 [`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:3, stamina:off`, which holds only what differs from the standard game. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
@@ -130,14 +160,14 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private`, `rank` or `join`), `rules` of a custom game, `mode` (`challenge`) and whether it was the `scored` try for the daily challenge, and `rematch` if the last match was against the same rival by the same rules |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private`, `rank` or `join`), `rules` of a custom game, `mode`, whether it was the `scored` try for the daily challenge, and `rematch` if the last match was against the same rival by the same rules |
 | `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_over` until `won` |
-| `player_searched` | Looking for somebody online | `way`, and `rules` of a custom game |
-| `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, and `rules` of a custom game |
+| `player_searched` | Looking for somebody online | `way`, `rules` of a custom game, and `mode` |
+| `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, `rules` of a custom game, and `mode` |
 | `game_left` | Leaving, from count.js | adds the `screen` |
 
-`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
+`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. `mode` is `daily` for a match of the daily rule, which has `rules` too, and `challenge` for the daily challenge. Standard and custom games have none, so a standard match has neither `mode` nor `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
 
 ## Rules
 

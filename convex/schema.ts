@@ -37,6 +37,8 @@ export default defineSchema({
     unlisted: v.optional(v.literal(true)),
     /** What a custom game changes about the rules. */
     custom: v.optional(v.string()),
+    /** Those rules are the daily rule. */
+    mode: v.optional(v.literal('daily')),
     /** It is not on the list either: its host is looking for a ranked match. */
     ranked: v.optional(v.literal(true)),
     rules: v.optional(v.number()),

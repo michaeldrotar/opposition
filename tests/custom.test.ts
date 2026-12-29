@@ -30,7 +30,9 @@ describe('the text of a custom game', () => {
     expect(customOf('stamina:off, burst:off, charge:off')).toBe('stamina:off, burst:off')
     expect(customOf('spin:off, well:off, veil:off, lantern:off')).toBe('spin:off, well:off, veil:off')
     expect(moot(readOptions('spin:off, well:off, veil:off, guide:off'))).toEqual([])
-    expect(moot(readOptions('stamina:off, burst:off, spin:off, quicken:off, split:off, well:off, veil:off'))).toEqual(['charge', 'lantern', 'often'])
+    expect(moot(readOptions('stamina:off, burst:off, spin:off, quicken:off, split:off, well:off, veil:off'))).toEqual(['charge', 'lantern', 'often', 'net'])
+    expect(customOf('light:ball, guide:off')).toBe('light:ball')
+    expect(customOf('light:ball, spin:off, well:off, veil:off, lantern:off')).toContain('lantern:off')
   })
   it('has words for players', () => {
     expect(told('points:3, stamina:off')).toEqual(['First to 3', 'No stamina'])

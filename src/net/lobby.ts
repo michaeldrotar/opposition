@@ -3,7 +3,7 @@ import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { RULES } from '../core/sim'
-import type { Invitation, OpenGame, RoomResponse, Way } from './room'
+import type { GameMode, Invitation, OpenGame, RoomResponse, Way } from './room'
 import { newKeys, publicKey } from './witness'
 
 const { VITE_CONVEX_URL: url } = import.meta.env as { VITE_CONVEX_URL?: string }
@@ -69,16 +69,16 @@ export class Seat {
   private id = ''
   /** What a ranked match is signed with. */
   keys: CryptoKeyPair | null = null
-  /** `custom`: what a game hosted from here changes about the rules. */
-  constructor(private name: string, private custom?: string) {}
+  /** `custom`: what a game hosted from here changes about the rules, and `mode` whether that is the daily rule. */
+  constructor(private name: string, private custom?: string, private mode?: GameMode) {}
 
   async take(way: Way): Promise<RoomResponse> {
-    const { token, name, custom } = this
+    const { token, name, custom, mode } = this
     if (typeof way === 'string') await left
     if (way === 'rank') this.keys = await newKeys()
     const room = await (typeof way === 'object' ? client().mutation(games.join, { id: idOf(way.join), token, name })
       : this.keys ? client().mutation(games.seek, { token, name, rules: RULES, key: await publicKey(this.keys) })
-      : client().mutation(games.host, { token, name, code, ...(way === 'private' && { unlisted: true }), ...(custom && { custom }) }))
+      : client().mutation(games.host, { token, name, code, ...(way === 'private' && { unlisted: true }), ...(custom && { custom }), ...(mode && { mode }) }))
     if ('id' in room) this.id = room.id
     if ('code' in room) code = room.code
     return room

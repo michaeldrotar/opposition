@@ -1,4 +1,4 @@
-import { DASH, FACE, randoms, TICK, trace, type Ball, type Input, type Match, type ShotKind } from './sim'
+import { DASH, FACE, randoms, TICK, W, type Ball, type Input, type Match, type ShotKind } from './sim'
 
 /**
  * The bots, from newcomer to pro. They move a paddle through the same inputs as a
@@ -56,7 +56,9 @@ export class Bot {
     const l = this.level
     const me = g.p[this.side]
     const now = g.tick / 60
-    const { half, lim, walk } = g.terms
+    const { half, lim, walk, open } = g.terms
+    /** Without walls, the top is next to the bottom. */
+    const round = (y: number) => (open && Math.abs(y) > W ? y - Math.sign(y) * 2 * W : y)
     const pace = Math.min(walk, HAND)
     const go = (y: number): Input => {
       const to = walk === Infinity ? Math.max(me.y - HAND * TICK, Math.min(me.y + HAND * TICK, y)) : y
@@ -64,10 +66,12 @@ export class Bot {
     }
     let ball: Ball | null = null
     let land = { y: 0, dy: 0, t: 99 }
-    for (const b of g.balls) {
-      if ((b.dir > 0) !== (this.side === 1)) continue
-      const t = trace(b, false, undefined, g.well)
-      if (t.t < land.t) { land = t; ball = b }
+    const mine = g.balls.filter((b) => (b.dir > 0) === (this.side === 1)).sort((a, b) => Number(a.loose) - Number(b.loose))
+    for (const b of mine) {
+      const t = g.trace(b)
+      // A meteor costs nothing, so it comes first only if that leaves time to get to the ball that does.
+      const after = b.loose && ball && !ball.loose ? l.react * 1.3 + 0.1 + Math.abs(t.y - land.y) / pace : 0
+      if (t.t + after < land.t) { land = t; ball = b }
     }
     if (this.pressed > 0) this.pressed--
     if (!ball || g.wait > 0) {
@@ -77,16 +81,16 @@ export class Bot {
     }
     if (this.plan?.ball !== ball) this.plan = this.decide(g, ball, land, now)
     const plan = this.plan
-    if (!ball.dark || ball.x * ball.dir < 0 || me.lantern) Object.assign(plan, { y: ball.y, straight: trace(ball, true).y, near: 1 - Math.min(1, land.t / 1.6) })
+    if (!ball.dark || ball.x * ball.dir < 0 || me.lantern) Object.assign(plan, { y: ball.y, straight: g.trace(ball, true).y, near: 1 - Math.min(1, land.t / 1.6) })
     if (now < plan.from) return go(me.y)
 
     const { straight, near } = plan
-    const guess = straight + (land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near)
+    const guess = round(straight + round(land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near))
     if (l.chase && land.t > l.chase) return go(plan.y + plan.err)
-    const spot = Math.max(-lim, Math.min(lim, guess - plan.off * half))
+    const spot = Math.max(-lim, Math.min(lim, guess - plan.off * (half + ball.r)))
     const boosted = plan.kind === 'comet' || plan.kind === 'stall'
 
-    const gap = Math.abs(spot - me.y) - half * 0.8
+    const gap = Math.abs(spot - me.y) - (half + ball.r) * 0.8
     if (plan.save && me.charge >= 1 && land.t < 0.5 && gap > (me.tired ? 0 : pace * land.t)) {
       this.pressed = 3
       return go(spot)
@@ -112,11 +116,11 @@ export class Bot {
     let far = -1
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
-      const to = trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m), false, undefined, g.well).y
+      const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, g.grown(ball))).y
       const d = Math.abs(to - foe.y) * l.aim + r() * 0.7 * (1 - l.aim)
       if (d > far) { far = d; off = o }
     }
     // Two dice make small mistakes common and big ones rare.
-    return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save, y: ball.y, straight: trace(ball, true).y, near: 0 }
+    return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save, y: ball.y, straight: g.trace(ball, true).y, near: 0 }
   }
 }

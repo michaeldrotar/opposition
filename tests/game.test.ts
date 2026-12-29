@@ -58,6 +58,16 @@ it('tells everybody what a custom game changes before they join', async () => {
   expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom })
 })
 
+it('tells everybody that a game is of the daily rule, if it is', async () => {
+  const hosting = async (token: string, custom: string) => (await db.mutation(games.host, { token, name: 'Teal Falcon', custom, mode: 'daily' })) as Room
+  const { id, code, custom, mode } = await hosting(third, 'walls:off')
+  expect([custom, mode]).toEqual(['walls:off', 'daily'])
+  expect(await list()).toContainEqual({ id, name: 'Teal Falcon', custom, mode })
+  expect(await db.query(games.invitation, { code: code! })).toMatchObject({ custom, mode })
+  expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom, mode })
+  expect(await hosting('44444444-4444-4444-8444-444444444444', 'walls:off, points:3')).not.toHaveProperty('mode')
+})
+
 it('keeps the code of a game that is put up again, unless somebody else has it', async () => {
   const again = async (code: string, token: string) => ((await db.mutation(games.host, { token, name: 'Teal Falcon', code })) as Room).code
   const { code } = (await see(host)) as Room
