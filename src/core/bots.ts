@@ -3,7 +3,7 @@ import { STARS, type Star } from './stars'
 
 /**
  * The bots, from newcomer to grandmaster. They move a paddle through the same inputs
- * as a person, with the same speed, stamina and burst, and see no more than a person
+ * as a person, with the same speed, stamina and boost, and see no more than a person
  * can. Only their eyes and their judgement differ.
  */
 export interface Level extends Star {
@@ -19,10 +19,10 @@ export interface Level extends Star {
   chase: number
   /** 0 to 1: how well it picks a spot away from the other paddle. */
   aim: number
-  /** How often it puts something on the ball, and how often it spends a burst to attack. */
+  /** How often it puts something on the ball, and how often it spends a boost to attack. */
   spin: number
   attack: number
-  /** Spends its burst to save a ball that it would not reach. */
+  /** Spends its boost to save a ball that it would not reach. */
   save: number
 }
 
@@ -32,7 +32,7 @@ export const LEVELS: Level[] = [
   { label: 'Casual', about: 'Gets most straight shots back. Spin fools it.', react: 0.5, miss: 0.14, read: 0, chase: 1.25, aim: 0.15, spin: 0.2, attack: 0, save: 0.3 },
   { label: 'Regular', about: 'Goes where the ball will land, if it flies straight.', react: 0.4, miss: 0.12, read: 0.1, chase: 0, aim: 0.3, spin: 0.35, attack: 0.1, save: 0.6 },
   { label: 'Skilled', about: 'Starts to read spin, and aims away from you.', react: 0.3, miss: 0.092, read: 0.4, chase: 0, aim: 0.5, spin: 0.5, attack: 0.2, save: 0.8 },
-  { label: 'Expert', about: 'Bends the ball on purpose and saves its burst.', react: 0.22, miss: 0.06, read: 0.7, chase: 0, aim: 0.7, spin: 0.6, attack: 0.35, save: 1 },
+  { label: 'Expert', about: 'Bends the ball on purpose and saves its boost.', react: 0.22, miss: 0.06, read: 0.7, chase: 0, aim: 0.7, spin: 0.6, attack: 0.35, save: 1 },
   { label: 'Master', about: 'Finds the open court and seldom guesses wrong.', react: 0.15, miss: 0.034, read: 0.9, chase: 0, aim: 0.85, spin: 0.65, attack: 0.5, save: 1 },
   { label: 'Grandmaster', about: 'Reads every spin and hardly ever misses.', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
 ].map((own, i) => ({ ...STARS[i], ...own }))
@@ -66,7 +66,7 @@ export class Bot {
     const { half, lim, walk, open } = g.terms
     /** Without walls, the top is next to the bottom. */
     const round = (y: number) => (open && Math.abs(y) > W ? y - Math.sign(y) * 2 * W : y)
-    const go = (y: number): Input => ({ to: Math.round(Math.max(-lim, Math.min(lim, y)) * 1000), burst: this.pressed > 0 })
+    const go = (y: number): Input => ({ to: Math.round(Math.max(-lim, Math.min(lim, y)) * 1000), boost: this.pressed > 0 })
     let ball: Ball | null = null
     let land: Landing = { y: 0, dy: 0, t: 99 }
     const mine = [...this.sights].sort(([a], [b]) => Number(a.loose) - Number(b.loose))

@@ -3,7 +3,7 @@ import { Bot, LEVELS } from '../src/core/bots'
 import type { MoteKind } from '../src/core/powerups'
 import { FACE, LIM, Match, ONLINE, randoms, RULES, shoot, Tape, trace, WALK, type Input, type MatchEvent } from '../src/core/sim'
 
-const rest: Input = { to: 0, burst: false }
+const rest: Input = { to: 0, boost: false }
 /** A match with one ball about to reach player 0 at `y`, drifting down. */
 function incoming(y = 0) {
   const m = new Match(1)
@@ -28,14 +28,14 @@ const mil = (y: number) => Math.round(y * 1000)
 describe('shots', () => {
   it('a still paddle plays a Set', () => {
     const { m, land } = incoming()
-    expect(hit(m, () => ({ to: mil(land.y), burst: false }))).toMatchObject({ who: 0, kind: 'set' })
+    expect(hit(m, () => ({ to: mil(land.y), boost: false }))).toMatchObject({ who: 0, kind: 'set' })
   })
-  for (const [name, way, burst] of [['curl', 1, false], ['cut', -1, false], ['comet', 1, true], ['stall', -1, true]] as const)
-    it(`moving ${way > 0 ? 'with' : 'against'} the ball${burst ? ' in a burst' : ''} plays a ${name}`, () => {
+  for (const [name, way, boost] of [['curl', 1, false], ['cut', -1, false], ['comet', 1, true], ['stall', -1, true]] as const)
+    it(`moving ${way > 0 ? 'with' : 'against'} the ball${boost ? ' in a boost' : ''} plays a ${name}`, () => {
       const { m, land } = incoming()
       const from = land.y - way * 0.09
       m.p[0].y = from
-      const e = hit(m, (left) => (left > (burst ? 0.05 : 0.15) ? { to: mil(from), burst: false } : { to: mil(land.y + way * 0.05), burst }))
+      const e = hit(m, (left) => (left > (boost ? 0.05 : 0.15) ? { to: mil(from), boost: false } : { to: mil(land.y + way * 0.05), boost }))
       expect(e).toMatchObject({ who: 0, kind: name })
     })
   it('leaves at the same angle for the same contact spot, whatever the shot', () => {
@@ -49,15 +49,15 @@ describe('shots', () => {
   })
 })
 
-describe('stamina and burst', () => {
-  it('a rested paddle tires before it has crossed the court, and a burst crosses it', () => {
-    const cross = (burst: boolean) => {
+describe('stamina and boost', () => {
+  it('a rested paddle tires before it has crossed the court, and a boost crosses it', () => {
+    const cross = (boost: boolean) => {
       const m = new Match(1)
       m.p[0].y = -LIM
       m.wait = 0
       m.balls = []
-      for (let i = 0; i < (burst ? 30 : (60 * 2.4) / WALK); i++) {
-        m.step({ to: mil(LIM), burst: burst && i === 0 }, rest)
+      for (let i = 0; i < (boost ? 30 : (60 * 2.4) / WALK); i++) {
+        m.step({ to: mil(LIM), boost: boost && i === 0 }, rest)
         if (m.p[0].tired) break
       }
       return m.p[0]
@@ -78,7 +78,7 @@ describe('Split', () => {
     m.p[0].past.fill(-0.3)
     return m
   }
-  const run = (m: Match, y: number) => { for (let i = 0; i < 45; i++) m.step({ to: mil(y), burst: false }, rest) }
+  const run = (m: Match, y: number) => { for (let i = 0; i < 45; i++) m.step({ to: mil(y), boost: false }, rest) }
   it('missing one ball costs a point and the other stays in play', () => {
     const m = two()
     run(m, -0.3)
@@ -121,7 +121,7 @@ describe('power-ups', () => {
       const y = mil(trace(at, false, undefined, m.well).y)
       const lit = m.p[at.dir > 0 ? 1 : 0].lantern > 0
       m.p.forEach((p) => { p.y = y / 1000; p.past.fill(p.y) })
-      m.step({ to: y, burst: false }, { to: y, burst: false })
+      m.step({ to: y, boost: false }, { to: y, boost: false })
       for (const e of m.events.splice(0)) if (e.type === 'hit') seen.push({ who: e.who, dark: m.balls[0].dark, lit })
     }
     return seen
@@ -140,7 +140,7 @@ describe('power-ups', () => {
       m.balls = [shoot(-dir * 0.9, -0.2, dir, 0, 'set', 0)]
       const { y } = trace(m.balls[0], false, undefined, m.well)
       expect(y).toBeGreaterThan(trace(m.balls[0], true, undefined, m.well).y + 0.1)
-      while (m.balls[0].x * dir < FACE) m.step({ to: 500, burst: false }, { to: 500, burst: false })
+      while (m.balls[0].x * dir < FACE) m.step({ to: 500, boost: false }, { to: 500, boost: false })
       expect(m.balls[0].y).toBeCloseTo(y, 9)
     }
   })
@@ -149,13 +149,13 @@ describe('power-ups', () => {
     m.well!.left = 30
     m.balls = [shoot(-0.2, -0.2, 1, 0, 'set', 0)]
     const { y } = trace(m.balls[0], false, undefined, m.well)
-    while (m.balls[0].x < FACE) m.step({ to: 500, burst: false }, { to: 500, burst: false })
+    while (m.balls[0].x < FACE) m.step({ to: 500, boost: false }, { to: 500, boost: false })
     expect(m.balls[0].y).toBeCloseTo(y, 9)
     expect(m.well).toBeNull()
   })
   it('a well is gone when the next ball is served', () => {
     const m = taking('well')
-    while (m.wait <= 0) m.step(rest, { to: 500, burst: false })
+    while (m.wait <= 0) m.step(rest, { to: 500, boost: false })
     expect(m.well).toBeNull()
   })
 })
@@ -189,7 +189,7 @@ describe('a match', () => {
 it('plays by the rules of its version', () => {
   const match = new Match(11, ONLINE)
   const rnd = randoms(9)
-  const anywhere = () => ({ to: Math.floor(rnd() * 1000) - 500, burst: rnd() < 0.3 })
+  const anywhere = () => ({ to: Math.floor(rnd() * 1000) - 500, boost: rnd() < 0.3 })
   for (let a = rest, b = rest; match.winner === null; match.step(a, b)) if (match.tick % 30 === 0) [a, b] = [anywhere(), anywhere()]
   // If this changes, raise RULES.
   expect([RULES, match.tick, ...match.score, match.p[0].y, match.p[1].stamina]).toMatchInlineSnapshot(`

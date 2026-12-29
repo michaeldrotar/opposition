@@ -11,8 +11,8 @@ export const EVERY = 60
 const ALGORITHM = { name: 'ECDSA', namedCurve: 'P-256' }
 const SIGNING = { name: 'ECDSA', hash: 'SHA-256' }
 
-export const pack = (i: Input) => (i.to + 1000) * 2 + Number(i.burst)
-export const unpack = (n: number): Input => ({ to: (n >> 1) - 1000, burst: !!(n & 1) })
+export const pack = (i: Input) => (i.to + 1000) * 2 + Number(i.boost)
+export const unpack = (n: number): Input => ({ to: (n >> 1) - 1000, boost: !!(n & 1) })
 
 /** Both players' inputs, the host's first, in two bytes each. */
 export function toFilm(inputs: [Input, Input][], flip: boolean) {

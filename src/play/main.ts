@@ -65,8 +65,8 @@ const ICON = {
 }
 
 const CONTROLS: Record<'touch' | 'desk', [what: string, how: string][]> = {
-  touch: [['Move', 'Drag anywhere'], ['Burst', 'Tap the Burst button']],
-  desk: [['Move', 'Mouse or arrow keys'], ['Burst', 'Click or Space'], ['Pause', 'Esc'], ['Sound', 'M']],
+  touch: [['Move', 'Drag anywhere'], ['Boost', 'Tap the Boost button']],
+  desk: [['Move', 'Mouse or arrow keys'], ['Boost', 'Click or Space'], ['Pause', 'Esc'], ['Sound', 'M']],
 }
 const list = (controls: [what: string, how: string][]) => controls.map(([what, how]) => `<div><dt>${what}</dt><dd>${how}</dd></div>`).join('')
 
@@ -74,7 +74,7 @@ $('ui').innerHTML = `
   <header id="bar"><div id="who"></div><dl id="legend">${list(CONTROLS.desk)}</dl><div id="search"><i></i><p id="stands" role="status"></p><time id="since"></time><button data-do="lobby" aria-labelledby="stands" title="Show lobby" hidden></button></div><div class="tools"><button id="mute" class="icon"></button><button id="stop" class="icon"></button><button id="gear" class="icon" aria-label="Settings" title="Settings">${ICON.gear}</button></div></header>
   <p id="hint" role="status"></p>
   <div id="count" role="status"></div>
-  <button id="burst" aria-label="Burst"><i></i><span>Burst</span></button>
+  <button id="boost" aria-label="Boost"><i></i><span>Boost</span></button>
   <div id="film"><span>Replay</span><button data-do="speed" id="speed">1×</button><button data-do="skip">Next point</button><button data-do="leave">Done</button></div>
   <main id="sheet" tabindex="-1"></main>
   <div id="tip" aria-hidden="true" hidden></div>`
@@ -100,7 +100,7 @@ function start() {
   let speed = 1
   let acc = 0
   let shots: Partial<Record<ShotKind, number>> = {}
-  let bursts = 0
+  let boosts = 0
   /** The last match was against the same rival by the same rules, and was played to the end. */
   let rematch = false
   /** This match against an AI began while waiting for a player, who would end it. */
@@ -222,7 +222,7 @@ function start() {
     leaving = null
     document.body.dataset.mode = to
     document.body.classList.toggle('lobby', inMenu())
-    document.body.classList.toggle('burstless', !match.terms.bursts)
+    document.body.classList.toggle('boostless', !match.terms.boosts)
     acc = 0
     court.marker = !inMenu() || held
     if (to !== 'play') court.cursor = null
@@ -326,7 +326,7 @@ function start() {
     return `
     <section class="card">${back}
       <h2>Settings</h2>${standing()}
-      ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Burst button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
+      ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Boost button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
       ${choice('sound', 'Sound', [['loud', 'On', saved.sound], ['quiet', 'Off', !saved.sound]])}
       ${pad.rumbles ? choice('rumble', 'Controller vibration', [['shake', 'On', saved.rumble], ['still', 'Off', !saved.rumble]]) : ''}
       ${rewards(choice, saved.cosmetics)}
@@ -810,7 +810,7 @@ function start() {
     if (to === 'play') court.clear()
     hands.rest()
     shots = {}
-    bursts = 0
+    boosts = 0
     ending = 0
     earned = null
     ask = holder = null
@@ -1090,7 +1090,7 @@ function start() {
     void enter($<HTMLInputElement>('code').value)
   })
   $('stop').onclick = () => { if (mode === 'play') hold(); else if (mode === 'pause') does.resume(); $('stop').blur() }
-  $('burst').addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'play') hands.burst() })
+  $('boost').addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'play') hands.boost() })
   const hush = () => {
     sound.volume(saved.sound ? 0.7 : 0, saved.sound ? 0.45 : 0)
     $('mute').innerHTML = saved.sound ? ICON.sound : ICON.mute
@@ -1131,7 +1131,7 @@ function start() {
     { id: 'move', when: () => true, done: () => total() >= 2, say: { mouse: 'Move the mouse to meet the ball.', touch: 'Drag anywhere to meet the ball.', keys: 'Hold an arrow key to meet the ball.', pad: 'Push the left stick to meet the ball.' } },
     { id: 'mote', when: () => match.motes.some((m) => m.age > -1), done: () => seen, say: { mouse: 'Send the ball through the light for a power-up.', touch: 'Send the ball through the light for a power-up.', keys: 'Send the ball through the light for a power-up.', pad: 'Send the ball through the light for a power-up.' } },
     { id: 'spin', when: () => true, done: () => total() - (shots.set ?? 0) >= 2, say: { mouse: 'Keep moving as you hit the ball and it bends.', touch: 'Keep moving as you hit the ball and it bends.', keys: 'Keep moving as you hit the ball and it bends.', pad: 'Keep moving as you hit the ball and it bends.' } },
-    { id: 'burst', when: () => match.p[0].charge >= 1, done: () => bursts >= 2, say: { mouse: 'Move and click just as the ball arrives. A burst makes the shot stronger.', touch: 'Tap Burst just as the ball arrives. It makes the shot stronger.', keys: 'Move and press Space just as the ball arrives. A burst makes the shot stronger.', pad: 'Move and press the bottom button or a shoulder button just as the ball arrives. A burst makes the shot stronger.' } },
+    { id: 'burst', when: () => match.p[0].charge >= 1, done: () => boosts >= 2, say: { mouse: 'Move and click just as the ball arrives. A boost makes the shot stronger.', touch: 'Tap Boost just as the ball arrives. It makes the shot stronger.', keys: 'Move and press Space just as the ball arrives. A boost makes the shot stronger.', pad: 'Move and press the bottom button or a shoulder button just as the ball arrives. A boost makes the shot stronger.' } },
     { id: 'rest', when: () => match.p[0].tired, done: () => false, say: { mouse: 'You’re out of breath. Stand still to recover.', touch: 'You’re out of breath. Stand still to recover.', keys: 'You’re out of breath. Stand still to recover.', pad: 'You’re out of breath. Stand still to recover.' } },
   ]
   let seen = false
@@ -1186,7 +1186,7 @@ function start() {
       const { duel } = online
       const me = duel.live.p[0]
       if (!duel.stuck) {
-        duel.step(mode === 'play' ? hands.read(duel.live) : { to: Math.round(me.y * 1000), burst: false }, staying ? 'stay' : ask)
+        duel.step(mode === 'play' ? hands.read(duel.live) : { to: Math.round(me.y * 1000), boost: false }, staying ? 'stay' : ask)
         asking = staying = false
       }
       return heed(duel.events())
@@ -1209,7 +1209,7 @@ function start() {
         shots[e.kind] = (shots[e.kind] ?? 0) + 1
         if (mode === 'play' && saved.rumble) pad.rumble()
       }
-      if (e.type === 'burst' && !e.who) bursts++
+      if (e.type === 'boost' && !e.who) boosts++
       if (e.type === 'mote') seen = true
       if (e.type === 'over') {
         if (online?.duel) online.wins[e.who]++
@@ -1218,7 +1218,7 @@ function start() {
         if (cosmetic && !(cosmetic in saved.cosmetics)) wear((earned = cosmetic), true)
         save()
         const { score, tick, best } = online?.duel?.live ?? match
-        report('match_over', { ...kind(), won: !e.who, score: score[0], score_against: score[1], seconds: Math.round(tick * TICK), longest_rally: best, bursts, ...Object.fromEntries(Object.entries(shots).map(([shot, n]) => [`shots_${shot}`, n])) })
+        report('match_over', { ...kind(), won: !e.who, score: score[0], score_against: score[1], seconds: Math.round(tick * TICK), longest_rally: best, bursts: boosts, ...Object.fromEntries(Object.entries(shots).map(([shot, n]) => [`shots_${shot}`, n])) })
         ending = 1.1
         if (!e.who) sound.chime(4, 7, 0.45)
       }
@@ -1293,10 +1293,10 @@ function start() {
     court.draw(gfx, before ?? match, k, held || ['over', 'pause', 'found'].includes(mode) ? 0.35 : inMenu() ? 0.85 : 1)
     gfx.end()
     if (document.body.classList.contains('touch')) {
-      const [{ charge }, { bursts }] = [match.p[0], match.terms]
-      $('burst').style.setProperty('--k', String(charge / bursts))
-      $('burst').style.setProperty('--n', String(bursts))
-      $('burst').dataset.stored = bursts > 1 ? `${Math.floor(charge)}` : ''
+      const [{ charge }, { boosts }] = [match.p[0], match.terms]
+      $('boost').style.setProperty('--k', String(charge / boosts))
+      $('boost').style.setProperty('--n', String(boosts))
+      $('boost').dataset.stored = boosts > 1 ? `${Math.floor(charge)}` : ''
     }
   }
 

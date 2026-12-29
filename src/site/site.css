@@ -292,7 +292,7 @@ footer p {
   grid-template-columns: 1fr 1fr;
   gap: 20px 56px;
 }
-#burst {
+#boost {
   background: var(--teal);
 }
 .reach {

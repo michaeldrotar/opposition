@@ -6,8 +6,8 @@ import type { MoteKind } from '../src/core/powerups'
 import { LIM, Match, shoot, trace, type Input } from '../src/core/sim'
 import { HOLIDAYS } from '../src/core/weekly'
 
-const rest: Input = { to: 0, burst: false }
-const far: Input = { to: Math.round(LIM * 1000), burst: false }
+const rest: Input = { to: 0, boost: false }
+const far: Input = { to: Math.round(LIM * 1000), boost: false }
 /** A match by custom rules, with nothing on the court yet. */
 function empty(custom: string) {
   const m = new Match(1, { custom })
@@ -20,7 +20,7 @@ const run = (m: Match, ticks: number, input = rest) => { for (let i = 0; i < tic
 function lose(m: Match, who: 0 | 1) {
   m.wait = 0
   m.balls = [shoot(who ? 0.9 : -0.9, 0.5, who ? 1 : -1, 0, 'set', 0)]
-  for (let i = 0; i < 60 && m.wait <= 0 && m.winner === null; i++) m.step({ to: -300, burst: false }, { to: -300, burst: false })
+  for (let i = 0; i < 60 && m.wait <= 0 && m.winner === null; i++) m.step({ to: -300, boost: false }, { to: -300, boost: false })
 }
 
 describe('the text of a custom game', () => {
@@ -29,11 +29,11 @@ describe('the text of a custom game', () => {
     expect([customOf(''), customOf('ball:normal'), customOf('points:7, ball:100, ball:fast, points:16, balls:2, toString:x, <b>')]).toEqual(['', '', ''])
   })
   it('leaves out what makes no difference', () => {
-    expect(customOf('stamina:off, bursts:0, charge:off')).toBe('stamina:off, bursts:0')
+    expect(customOf('stamina:off, boosts:0, charge:off')).toBe('stamina:off, boosts:0')
     expect(customOf('powerups:off, net:drifts, veil:off')).toBe('powerups:off')
     const none = 'quicken:off, split:off, lantern:off, well:off, veil:off'
     expect(customOf(`${none}, charge:off, powerups:often`)).toBe('powerups:off')
-    expect(customOf(`${none}, stamina:off, bursts:0`)).toBe('stamina:off, bursts:0, powerups:off')
+    expect(customOf(`${none}, stamina:off, boosts:0`)).toBe('stamina:off, boosts:0, powerups:off')
     expect(customOf(none)).toBe(none)
   })
   it('never has a holiday in it when somebody makes one', () => {
@@ -46,7 +46,7 @@ describe('the text of a custom game', () => {
     expect(new Set(all.map(([{ icon }]) => icon.draw)).size).toBe(all.length)
   })
   it('has words for players', () => {
-    expect(told('points:9, bursts:2, stars:twin')).toEqual(['First to 9', 'Two bursts in store', 'Twin wells'])
+    expect(told('points:9, boosts:2, stars:twin')).toEqual(['First to 9', 'Two boosts in store', 'Twin wells'])
     expect(told()).toEqual([])
   })
   it('switches on every anomaly, each by itself and all at once', () => {
@@ -69,7 +69,7 @@ describe('paddles', () => {
   })
   it('keep going without stamina', () => {
     const m = empty('stamina:off')
-    for (let i = 0; i < 10; i++) run(m, 120, { to: i % 2 ? 400 : -400, burst: false })
+    for (let i = 0; i < 10; i++) run(m, 120, { to: i % 2 ? 400 : -400, boost: false })
     expect(m.p[0]).toMatchObject({ y: 0.4, stamina: 1, tired: false })
   })
   it('reach as far as they are long', () => {
@@ -83,15 +83,15 @@ describe('paddles', () => {
   })
 })
 
-describe('bursts', () => {
+describe('boosts', () => {
   /** Ask for one every half second. */
-  const bursts = (custom: string, seconds: number) => {
+  const boosts = (custom: string, seconds: number) => {
     const m = empty(custom)
-    for (let i = 0; i < 60 * seconds; i++) m.step({ to: i % 60 < 30 ? 300 : -300, burst: i % 30 === 1 }, rest)
-    return m.events.filter((e) => e.type === 'burst').length
+    for (let i = 0; i < 60 * seconds; i++) m.step({ to: i % 60 < 30 ? 300 : -300, boost: i % 30 === 1 }, rest)
+    return m.events.filter((e) => e.type === 'boost').length
   }
   it('can be used one after the other for as long as there are any in store', () => {
-    expect(['bursts:0', '', 'bursts:2', 'bursts:3'].map((custom) => bursts(custom, 4))).toEqual([0, 1, 2, 3])
+    expect(['boosts:0', '', 'boosts:2', 'boosts:3'].map((custom) => boosts(custom, 4))).toEqual([0, 1, 2, 3])
   })
   it('come back one after the other, each as fast as the only one', () => {
     const back = (custom: string) => {
@@ -106,7 +106,7 @@ describe('bursts', () => {
       return at
     }
     expect(back('')).toEqual([11])
-    expect(back('bursts:3')).toEqual([11, 22, 33])
+    expect(back('boosts:3')).toEqual([11, 22, 33])
   })
 })
 
@@ -124,7 +124,7 @@ describe('the ball', () => {
       m.balls = [{ ...m.launch(x, 0, -1, 1, 'comet', 0, custom.includes('rally') ? 3 : 2.45) }]
       const [{ dx, dy }] = m.balls
       m.p[0].y = ((0.96 + x) * dy) / -dx
-      run(m, 20, { to: Math.round(m.p[0].y * 1000), burst: false })
+      run(m, 20, { to: Math.round(m.p[0].y * 1000), boost: false })
       expect(m.rally).toBe(1)
     }
   })
@@ -134,7 +134,7 @@ describe('the ball', () => {
       m.balls = [m.launch(0.96, 0.1, -1, off, 'set', 0)]
       const { y } = m.trace(m.balls[0], true)
       m.p[0].y = y
-      while (!m.rally) m.step({ to: Math.round(y * 1000), burst: false }, rest)
+      while (!m.rally) m.step({ to: Math.round(y * 1000), boost: false }, rest)
       expect(m.events.find((e) => e.type === 'hit')).toMatchObject({ y: expect.closeTo(y, 9) })
     }
   })
@@ -167,7 +167,7 @@ describe('power-ups', () => {
   }
   it('are only the chosen ones', () => {
     expect(new Set(seen('quicken:off'))).toEqual(new Set(['split', 'charge', 'lantern', 'well', 'veil']))
-    expect(new Set(seen('stamina:off, bursts:0, well:off'))).toEqual(new Set(['quicken', 'split', 'lantern', 'veil']))
+    expect(new Set(seen('stamina:off, boosts:0, well:off'))).toEqual(new Set(['quicken', 'split', 'lantern', 'veil']))
     expect(seen('powerups:off')).toEqual([])
   })
   it('come as often as was chosen', () => {
@@ -187,7 +187,7 @@ describe('the end', () => {
 it('the match behind the screen goes on by the rules that are being set', () => {
   const m = new Match(1)
   const [a, b] = [new Bot(LEVELS[5], 0, 1), new Bot(LEVELS[4], 1, 2)]
-  for (const custom of ['ball:200', 'ball:60, bursts:3', 'points:3, size:160', 'paddle:200, stamina:off', '']) {
+  for (const custom of ['ball:200', 'ball:60, boosts:3', 'points:3, size:160', 'paddle:200, stamina:off', '']) {
     const { tick } = m
     const { t } = m.trace(m.balls[0])
     m.adjust(custom)
@@ -198,7 +198,7 @@ it('the match behind the screen goes on by the rules that are being set', () => 
 })
 
 describe('bots of every level can play', () => {
-  it.each(['ball:60', 'ball:200', 'paddle:70, ball:200', 'size:60, stamina:off, bursts:3'])('by %s', (custom) => {
+  it.each(['ball:60', 'ball:200', 'paddle:70, ball:200', 'size:60, stamina:off, boosts:3'])('by %s', (custom) => {
     const hits = LEVELS.map((level, i) => {
       const m = new Match(i, { custom })
       const bots = [new Bot(level, 0, 1), new Bot(level, 1, 2)]

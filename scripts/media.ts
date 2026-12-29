@@ -21,7 +21,7 @@ const DEMO: Shot[] = [
   { seed: 174, bots: [5, 6], from: 2261, secs: 2.5, color: '#ff6a4a' },
   // A Stall brakes in front of the other paddle.
   { seed: 71, bots: [5, 6], from: 4075, secs: 2.6, color: '#ffd766' },
-  // A burst across the court to save the point.
+  // A boost across the court to save the point.
   { seed: 83, bots: [6, 5], from: 3310, secs: 2.1, color: '#ff8fce' },
   // A Well bends two Comets.
   { seed: 232, bots: [6, 5], from: 6145, secs: 2.5, color: '#5fe08a' },
@@ -36,7 +36,7 @@ const PROS: Shot[] = [
   { seed: 186, bots: [6, 6], from: 1979, secs: 2.5, color: '#ffb65c' },
   // A Stall stops dead in front of the other paddle.
   { seed: 278, bots: [6, 6], from: 1046, secs: 2.4, color: '#ff8fce' },
-  // A burst across the court, and a Stall in return.
+  // A boost across the court, and a Stall in return.
   { seed: 293, bots: [6, 6], from: 8167, secs: 2.8, color: '#5fe08a' },
   // A Well bends two Comets.
   { seed: 283, bots: [6, 6], from: 6810, secs: 2.5, color: '#ff6a4a' },
@@ -178,8 +178,8 @@ function find(bots: [number, number]) {
           const ball = m.balls.find((b) => b.x === e.x && b.y === e.y)
           if (ball) keep.push(['curve', m.tick, Math.abs(trace(ball).y - trace(ball, true).y) * 2])
           if (e.kind === 'stall') keep.push(['stall', m.tick, 1])
-          const burst = log.slice(-30).find((l) => l.events.some((b) => b.type === 'burst' && b.who === e.who))
-          if (burst) keep.push(['save', m.tick, Math.abs(burst.y[e.who] - m.p[e.who].y) * 3])
+          const boost = log.slice(-30).find((l) => l.events.some((b) => b.type === 'boost' && b.who === e.who))
+          if (boost) keep.push(['save', m.tick, Math.abs(boost.y[e.who] - m.p[e.who].y) * 3])
         }
         if (e.type === 'mote' && e.kind in found) keep.push([e.kind, m.tick, m.balls.length])
         if (e.type === 'over') keep.push(['point', m.tick, Math.min(...m.score) / 2])

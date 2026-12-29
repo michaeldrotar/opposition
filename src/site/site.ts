@@ -284,8 +284,8 @@ const SAY: Record<ShotKind, string> = {
   set: 'Paddle still. True and steady.',
   curl: 'Moving with the ball. It bends.',
   cut: 'Moving against it. Backspin, so it floats.',
-  comet: 'Burst with it. Fast, and it bends.',
-  stall: 'Burst against it. Fast, stops dead, then goes.',
+  comet: 'Boost with it. Fast, and it bends.',
+  stall: 'Boost against it. Fast, stops dead, then goes.',
 }
 const WAY: Record<ShotKind, number> = { set: 0, curl: 1, comet: 1, cut: -1, stall: -1 }
 let shot: ShotKind = 'curl'
@@ -315,11 +315,11 @@ function drawBoard(whole: boolean) {
   const lands = trace(b, false, real)
   const looks = trace(b, true, line)
   const t = whole ? LEAD + lands.t : time
-  const burst = shot === 'comet' || shot === 'stall'
-  const v = burst ? 2.3 : 0.46
-  const y = t < LEAD ? at - m * v * Math.min(LEAD - t, burst ? 0.13 : 0.4) : at + m * v * 0.06 * ease(0, 0.3, t - LEAD)
+  const boost = shot === 'comet' || shot === 'stall'
+  const v = boost ? 2.3 : 0.46
+  const y = t < LEAD ? at - m * v * Math.min(LEAD - t, boost ? 0.13 : 0.4) : at + m * v * 0.06 * ease(0, 0.3, t - LEAD)
   board.court()
-  board.paddle(-0.985, y, '#b9d2ff', burst && Math.abs(t - LEAD) < 0.16, t > LEAD ? Math.exp(-(t - LEAD) * 4) : 0)
+  board.paddle(-0.985, y, '#b9d2ff', boost && Math.abs(t - LEAD) < 0.16, t > LEAD ? Math.exp(-(t - LEAD) * 4) : 0)
   if (t < LEAD) {
     const come = (q: number): Point => [-FACE + 0.9 * q, y0 - 0.3 * q]
     const q = LEAD - t

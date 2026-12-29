@@ -4,7 +4,7 @@ import { customOf } from '../src/core/custom'
 import { FACE, Match, shoot, type Ball, type Input } from '../src/core/sim'
 import { TWISTS } from '../src/core/twists'
 
-const at = (y: number): Input => ({ to: Math.round(y * 1000), burst: false })
+const at = (y: number): Input => ({ to: Math.round(y * 1000), boost: false })
 const rest = at(0)
 const { eclipse, snow, perseids } = TWISTS
 /** A match with only these balls in play. */

@@ -36,11 +36,11 @@ export class Hands {
       e.preventDefault()
       if (e.pointerType === 'mouse') {
         this.aim(e, 'mouse')
-        this.burst()
+        this.boost()
       } else if (this.finger === null) {
         this.finger = e.pointerId
         this.aim(e, 'touch')
-      } else this.burst()
+      } else this.boost()
     })
     addEventListener('pointermove', (e) => {
       if (!this.live() || this.means === 'pad') return
@@ -70,7 +70,7 @@ export class Hands {
     this.up = this.down = false
     this.target = this.across(e.clientX, e.clientY)
   }
-  burst() { this.pressed = true }
+  boost() { this.pressed = true }
   letGo() {
     this.up = this.down = this.pressed = false
     this.stick = 0
@@ -87,7 +87,7 @@ export class Hands {
     const up = ['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(code)
     const dn = ['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(code)
     if (code === 'Space') {
-      if (down && !repeat) this.burst()
+      if (down && !repeat) this.boost()
       return true
     }
     if (!up && !dn) return false
@@ -109,14 +109,14 @@ export class Hands {
   read({ p: [me], terms: { lim, walk } }: Match): Input {
     const { stick } = this
     const dir = Math.sign(stick) || Number(this.down) - Number(this.up)
-    const burst = this.pressed
+    const boost = this.pressed
     this.held = dir ? this.held + 1 : 0
-    const slowly = (stick ? Math.abs(stick) < 1 : walk > WALK && this.held < PRESS) && !burst && me.armed <= 0 && me.dash <= 0
+    const slowly = (stick ? Math.abs(stick) < 1 : walk > WALK && this.held < PRESS) && !boost && me.armed <= 0 && me.dash <= 0
     const pace = stick ? stick * walk : dir * (WALK + ((walk - WALK) * this.held) / PRESS)
     const y = this.target ?? (slowly ? me.y + pace * TICK + this.owed : dir ? dir * lim : me.y)
     // A stick can ask for less than a thousandth per tick.
     this.owed = stick && slowly ? y - Math.round(y * 1000) / 1000 : 0
     this.pressed = false
-    return { to: Math.round(Math.max(-lim, Math.min(lim, y)) * 1000), burst }
+    return { to: Math.round(Math.max(-lim, Math.min(lim, y)) * 1000), boost }
   }
 }

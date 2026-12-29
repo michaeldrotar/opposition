@@ -4,7 +4,7 @@ import { customOf } from '../src/core/custom'
 import { ANOMALIES, type Anomaly } from '../src/core/anomalies'
 import { FACE, Match, shoot, WHIRL, whirlOf, ZONE, zonesOf, type Ball, type Drift, type Input } from '../src/core/sim'
 
-const at = (y: number): Input => ({ to: Math.round(y * 1000), burst: false })
+const at = (y: number): Input => ({ to: Math.round(y * 1000), boost: false })
 const rest = at(0)
 const { runaway, shields, zones, twister, chaos } = ANOMALIES
 const FRESH = [runaway, shields, zones, twister, chaos]
@@ -110,14 +110,14 @@ describe('Shields', () => {
     miss(m)
     expect(m.p[0].shield).toBe(true)
   })
-  it('keep a bot from spending its burst on a ball that they stop', () => {
-    const bursts = (shield: boolean) => {
+  it('keep a bot from spending its boost on a ball that they stop', () => {
+    const boosts = (shield: boolean) => {
       const m = playing(shields.custom, shoot(0.6, 0.45, 1, 0, 'set', 0))
       m.p[1].y = -0.45
       m.p[1].shield = shield
-      return new Bot({ ...LEVELS[6], react: 0, spin: 0, attack: 0 }, 1, 1).think(m).burst
+      return new Bot({ ...LEVELS[6], react: 0, spin: 0, attack: 0 }, 1, 1).think(m).boost
     }
-    expect([bursts(true), bursts(false)]).toEqual([false, true])
+    expect([boosts(true), boosts(false)]).toEqual([false, true])
   })
 })
 

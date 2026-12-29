@@ -44,7 +44,7 @@ export const OPTIONS = {
   paddle: { label: 'Paddle speed', choices: [['70', 'Slow', 'Slow paddles', by(PADDLE, -1)], ['normal', 'Normal'], ['200', 'Fast', 'Fast paddles', by(PADDLE, 1)]] },
   size: { label: 'Paddle size', choices: [['60', 'Very small', 'Very small paddles', by(long(8), -2)], ['80', 'Small', 'Small paddles', by(long(11), -1)], ['normal', 'Normal'], ['130', 'Large', 'Large paddles', by(long(17), 1)], ['160', 'Very large', 'Very large paddles', by(long(20), 2)]] },
   stamina: { label: 'Stamina', choices: [['half', 'Half', 'Half the stamina', by(filled(5), -1)], ['normal', 'Normal'], ['double', 'Double', 'Double stamina', by(filled(11), 1)], ['off', 'Never tires', 'Paddles never tire', { draw: `${filled(11)}<path d="M32 12c-1.600-2-2.700-2.700-4-2.700a2.700 2.700 0 0 0 0 5.400c1.300 0 2.400-.7 4-2.700s2.700-2.700 4-2.700a2.700 2.700 0 0 1 0 5.400c-1.300 0-2.400-.7-4-2.700z"/>`, width: 40 }]] },
-  bursts: { label: 'Bursts', choices: [['0', 'None', 'No bursts', without(BOLT)], ['normal', 'One'], ['2', 'Two', 'Two bursts in store', count(BOLT, 2, 20)], ['3', 'Three', 'Three bursts in store', count(BOLT, 3, 20)]] },
+  boosts: { label: 'Boosts', choices: [['0', 'None', 'No boosts', without(BOLT)], ['normal', 'One'], ['2', 'Two', 'Two boosts in store', count(BOLT, 2, 20)], ['3', 'Three', 'Three boosts in store', count(BOLT, 3, 20)]] },
   spin: anomaly('wild', ANOMALIES.spin),
   powerups: { label: 'Power-ups', choices: [['off', 'Off', 'No power-ups', without(RING)], ['rare', 'Rare', 'Rare power-ups', by(RING, -1)], ['normal', 'Normal'], ['often', 'Often', 'Frequent power-ups', by(RING, 1)]] },
   quicken: kind('quicken'),
@@ -70,14 +70,14 @@ export const OPTIONS = {
 export type Option = keyof typeof OPTIONS
 export type Options = { [K in Option]: (typeof OPTIONS)[K]['choices'][number][0] }
 const KEYS = Object.keys(OPTIONS) as Option[]
-export const BASICS = ['points', 'ball', 'paddle', 'size', 'stamina', 'bursts'] as const satisfies Option[]
+export const BASICS = ['points', 'ball', 'paddle', 'size', 'stamina', 'boosts'] as const satisfies Option[]
 /** The order in which the changes of a game are shown. The text has its own. */
 const SHOWN = [...new Set<Option>([...BASICS, 'powerups', ...KINDS, ...KEYS])]
 export const choicesOf = (key: Option): readonly Choice[] => OPTIONS[key].choices
 
 /** Choices that make no difference next to the others. */
 export function moot(o: Options): Option[] {
-  const idle: Option[] = o.stamina === 'off' && o.bursts === '0' ? ['charge'] : []
+  const idle: Option[] = o.stamina === 'off' && o.boosts === '0' ? ['charge'] : []
   const none = o.powerups === 'off' || KINDS.every((kind) => o[kind] === 'off' || idle.includes(kind))
   return none ? [...KINDS, 'net'] : idle
 }

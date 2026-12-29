@@ -33,8 +33,8 @@ export interface Holiday extends Rule { date: number; season: string; cosmetic: 
  */
 export const TURNS: Rule[] = [
   { name: 'Binary stars', about: 'Every shot has to find its way past two dark stars.', custom: 'stars:twin' },
-  { name: 'Moonwalk', about: 'Everything arcs, and two bursts let you leap after it.', custom: 'bursts:2, gravity:low' },
-  { name: 'Supernova', about: 'Every hit makes the ball faster. Two bursts help you keep up.', custom: 'rally:fast, bursts:2' },
+  { name: 'Moonwalk', about: 'Everything arcs, and two boosts let you leap after it.', custom: 'boosts:2, gravity:low' },
+  { name: 'Supernova', about: 'Every hit makes the ball faster. Two boosts help you keep up.', custom: 'rally:fast, boosts:2' },
   { name: 'Shooting stars', about: 'Small balls rain through the dark.', custom: 'points:15, light:ball, meteors:on' },
   { name: 'Force field', about: 'A shield behind you stops one ball per point.', custom: 'shields:on' },
   { name: 'Wormhole', about: 'Wild curls leave on one side and come back on the other.', custom: 'spin:wild, walls:off' },
@@ -43,7 +43,7 @@ export const TURNS: Rule[] = [
   { name: 'Black hole', about: 'Two dark stars, and no light but the ball.', custom: 'stars:twin, light:ball' },
   { name: 'Great red spot', about: 'A storm wanders over the court and throws the ball off its path.', custom: 'twister:on' },
   { name: 'Moonfall', about: 'Small balls arc down on you.', custom: 'points:15, meteors:on, gravity:low' },
-  { name: 'White dwarf', about: 'Tiny paddles, with three bursts in store.', custom: 'size:60, bursts:3' },
+  { name: 'White dwarf', about: 'Tiny paddles, with three boosts in store.', custom: 'size:60, boosts:3' },
   { name: 'Red giant', about: 'Huge paddles, for a ball fast enough to need them.', custom: 'points:9, ball:165, size:160' },
   { name: 'Three bodies', about: 'Dark stars, low gravity and wild spin all pull at the ball.', custom: 'spin:wild, stars:twin, gravity:low' },
   { name: 'Deep space', about: 'No walls, and no light but the ball.', custom: 'light:ball, walls:off' },

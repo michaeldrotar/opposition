@@ -22,11 +22,11 @@ export const WALK = 0.46
 export const DASH = 2.3
 /** How far a rested paddle can walk before it tires, by the standard rules. */
 const REACH = 0.6
-/** Seconds after a burst in which a hit still counts as boosted. */
+/** Seconds after a boost in which a hit still counts as boosted. */
 const HOT = 0.15
 const BASE = 0.95
 const WALL = W - 0.02
-/** Seconds until a burst is back. */
+/** Seconds until a boost is back. */
 const REFILL = 11
 /** How strongly a well pulls, and for how many ticks. */
 const PULL = 0.22
@@ -117,11 +117,11 @@ const CLEAR: Sky = { stars: [], open: false, fall: 0, snow: null, drift: null, s
 export interface Player {
   y: number; py: number; vel: number
   stamina: number; tired: boolean
-  /** How many bursts are in store, and how much of the next one. */
+  /** How many boosts are in store, and how much of the next one. */
   charge: number
-  /** Seconds of burst left, then seconds in which a hit still counts as boosted. */
+  /** Seconds of boost left, then seconds in which a hit still counts as boosted. */
   dash: number; hot: number; lean: 1 | -1
-  /** Seconds a burst still waits for a direction. */
+  /** Seconds a boost still waits for a direction. */
   armed: number
   held: boolean
   /** Stops the next ball that gets past, once. */
@@ -131,7 +131,7 @@ export interface Player {
   past: number[]
 }
 /** `to` is where the paddle should go, in thousandths of the court. */
-export interface Input { to: number; burst: boolean }
+export interface Input { to: number; boost: boolean }
 
 export type MatchEvent =
   | { type: 'hit'; who: 0 | 1; kind: ShotKind; x: number; y: number; rally: number }
@@ -139,7 +139,7 @@ export type MatchEvent =
   | { type: 'mote'; who: 0 | 1; kind: MoteKind; x: number; y: number }
   | { type: 'shield'; who: 0 | 1; x: number; y: number }
   | { type: 'point'; who: 0 | 1; x: number; y: number }
-  | { type: 'burst'; who: 0 | 1; y: number }
+  | { type: 'boost'; who: 0 | 1; y: number }
   | { type: 'serve' }
   | { type: 'over'; who: 0 | 1 }
 
@@ -267,7 +267,7 @@ export function trace(ball: Ball, straight = false, path?: [number, number][], w
   return { y: n ? meets(b, sky) : b.y, dy: b.dy, t: n * TICK }
 }
 
-/** Moving with the ball's drift bends it; moving against it adds backspin; a burst makes either stronger. */
+/** Moving with the ball's drift bends it; moving against it adds backspin; a boost makes either stronger. */
 export const shotFor = (m: number, dy: number, boosted: boolean): ShotKind =>
   !m ? 'set' : m * dy >= 0 ? (boosted ? 'comet' : 'curl') : boosted ? 'stall' : 'cut'
 
@@ -286,14 +286,14 @@ function termsOf(custom: string) {
     /** Half of a paddle, and how far its middle can go. */
     half,
     lim: o.size === 'normal' ? LIM : W - 0.02 - half,
-    /** How fast a paddle goes without a burst, and how far from it the hand has to be for one. A fast paddle is never far behind. */
+    /** How fast a paddle goes without a boost, and how far from it the hand has to be for one. A fast paddle is never far behind. */
     walk: WALK * speed,
     lag: 0.03 / speed,
     tires: o.stamina !== 'off',
     /** How far a rested paddle can walk before it tires. A faster one gets further in the same time. */
     reach: REACH * speed * { half: 0.5, normal: 1, double: 2, off: 1 }[o.stamina],
-    /** How many bursts a player can store. */
-    bursts: o.bursts === 'normal' ? 1 : Number(o.bursts),
+    /** How many boosts a player can store. */
+    boosts: o.boosts === 'normal' ? 1 : Number(o.boosts),
     motes: KINDS.filter((kind) => o[kind] === 'normal' && !idle.includes(kind)),
     /** Seconds between two power-ups, and how many can wait on the court. */
     every: { off: 0, rare: 12, normal: 5, often: 1.5 }[o.powerups],
@@ -379,7 +379,7 @@ export class Match {
   constructor(public seed: number, { target = 7, flip = false, wait, custom }: Setup = {}) {
     this.custom = customOf(custom)
     this.terms = termsOf(this.custom)
-    this.p = [player(this.terms.bursts), player(this.terms.bursts)]
+    this.p = [player(this.terms.boosts), player(this.terms.boosts)]
     this.target = this.terms.points || target
     this.dice = seed | 0
     this.toward = this.rnd() < 0.5 !== flip ? 1 : -1
@@ -397,7 +397,7 @@ export class Match {
     this.sky = { ...this.sky, swift: this.terms.swift }
     for (const b of this.balls) b.quick *= this.terms.pace / pace
     for (const p of this.p) {
-      p.charge = this.terms.bursts
+      p.charge = this.terms.boosts
       if (!this.terms.tires) { p.stamina = 1; p.tired = false }
     }
   }
@@ -560,12 +560,12 @@ export class Match {
 
   private move(i: 0 | 1, input: Input) {
     const p = this.p[i]
-    const { lim, walk, lag, tires, reach, bursts } = this.terms
+    const { lim, walk, lag, tires, reach, boosts } = this.terms
     const to = clamp(input.to / 1000, -lim, lim)
     const d = to - p.y
     p.py = p.y
-    if (input.burst && !p.held && p.charge >= 1) p.armed = 0.25
-    p.held = input.burst
+    if (input.boost && !p.held && p.charge >= 1) p.armed = 0.25
+    p.held = input.boost
     if (p.armed > 0) {
       p.armed -= TICK
       if (Math.abs(d) > lag) {
@@ -573,7 +573,7 @@ export class Match {
         p.charge--
         p.dash = 0.42
         p.lean = d > 0 ? 1 : -1
-        this.events.push({ type: 'burst', who: i, y: p.y })
+        this.events.push({ type: 'boost', who: i, y: p.y })
       }
     }
     const dashing = p.dash > 0
@@ -596,7 +596,7 @@ export class Match {
         p.tired = true
       } else if (p.stamina > 0.3) p.tired = false
     }
-    p.charge = Math.min(bursts, p.charge + TICK / REFILL)
+    p.charge = Math.min(boosts, p.charge + TICK / REFILL)
     p.past.push(p.y)
     p.past.shift()
   }
@@ -624,7 +624,7 @@ export class Match {
     if (b.x * b.dir < FACE - b.r) return false
     const i = by ? 0 : 1
     const p = this.p[i]
-    const { half, deep, bursts, gain, cap } = this.terms
+    const { half, deep, boosts, gain, cap } = this.terms
     const reached = half + 0.022 + b.r
     const y = meets(b, this.sky)
     if (b.x * b.dir < deep - b.r && Math.abs(y - p.y) <= reached) {
@@ -643,7 +643,7 @@ export class Match {
       // The plain shot pays for the others.
       if (kind === 'set') {
         p.stamina = Math.min(1, p.stamina + 0.12)
-        p.charge = Math.min(bursts, p.charge + 0.12)
+        p.charge = Math.min(boosts, p.charge + 0.12)
       }
       if (this.terms.fireworks) this.firework(b.dir * FACE, y)
       this.events.push({ type: 'hit', who: i, kind, x: b.dir * FACE, y, rally: this.rally })
@@ -676,7 +676,7 @@ export class Match {
     const p = this.p[who]
     m.age = 99
     if (m.kind === 'charge') {
-      p.charge = this.terms.bursts
+      p.charge = this.terms.boosts
       p.stamina = 1
       p.tired = false
     } else if (m.kind === 'quicken') {

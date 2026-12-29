@@ -40,7 +40,7 @@ for (const [name, net] of Object.entries({
   'in the same room': { lag: 1 },
   'across an ocean': { lag: 6, jitter: 3 },
   'on a bad connection': { lag: 9, jitter: 8, loss: 0.25, late: 15 },
-  'by custom rules': { lag: 6, jitter: 3, custom: 'points:3, ball:200, spin:wild, paddle:200, size:60, bursts:3, powerups:often' },
+  'by custom rules': { lag: 6, jitter: 3, custom: 'points:3, ball:200, spin:wild, paddle:200, size:60, boosts:3, powerups:often' },
   'under every sky': { lag: 6, jitter: 3, custom: 'stars:twin, walls:off, meteors:on, gravity:low, net:drifts, powerups:often' },
   'behind shields, among everything that drifts': { lag: 9, jitter: 6, loss: 0.1, custom: 'rally:fast, zones:slow, twister:on, shields:on' },
   'in Chaos': { lag: 9, jitter: 6, loss: 0.1, custom: 'points:5, chaos:on' },
@@ -70,7 +70,7 @@ for (const [name, net] of Object.entries({
 
 it('starts at the same moment for both after the countdown', () => {
   const [a, b] = [false, true].map((flip) => new Duel(1, flip, 3, 300))
-  const still = { to: 0, burst: false }
+  const still = { to: 0, boost: false }
   const run = (ticks: number) => {
     for (let i = 0; i < ticks; i++) {
       a.step(still)
@@ -88,7 +88,7 @@ it('starts at the same moment for both after the countdown', () => {
 it('waits for a player who has gone quiet, and goes on when they are back', () => {
   const a = new Duel(1, false)
   const b = new Duel(1, true)
-  const still = { to: 0, burst: false }
+  const still = { to: 0, boost: false }
   for (let i = 0; i < 100; i++) a.step(still)
   expect(a.stuck).toBe(true)
   const at = a.live.tick
@@ -102,8 +102,8 @@ it('waits for a player who has gone quiet, and goes on when they are back', () =
 it.each([['seeds', new Duel(2, true)], ['rules', new Duel(1, true, 7, 0, 'size:60')]])('notices when the two games have different %s', (_, b) => {
   const a = new Duel(1, false)
   for (let i = 0; i < 600; i++) {
-    a.step({ to: 300, burst: false })
-    b.step({ to: -200, burst: false })
+    a.step({ to: 300, boost: false })
+    b.step({ to: -200, boost: false })
     const [p, q] = [a.packet(), b.packet()]
     a.receive(q)
     b.receive(p)
@@ -114,7 +114,7 @@ it.each([['seeds', new Duel(2, true)], ['rules', new Duel(1, true, 7, 0, 'size:6
 it('ignores packets that make no sense', () => {
   const a = new Duel(1, false)
   for (const p of [{}, { from: 0, inputs: [NaN], have: 0, lead: 0 }, { from: 0, inputs: ['1'], have: 0, lead: 0 }, { from: 9, inputs: [1], have: 0, lead: 0 }, { from: 0, inputs: [1], have: 1e9, lead: 0 }]) a.receive(p as never)
-  a.step({ to: 0, burst: false })
+  a.step({ to: 0, boost: false })
   expect(a.live.tick).toBe(1)
   expect(a.packet().from).toBe(0)
 })
@@ -127,8 +127,8 @@ function friends() {
   const run = (seconds: number, askA: Ask = null, askB: Ask = null) => {
     for (const end = t + seconds * 60; t < end; t++) {
       for (; post.length && post[0][1] <= t; post.shift()) post[0][0].receive(post[0][2])
-      a.step({ to: 300, burst: false }, askA)
-      b.step({ to: -200, burst: false }, askB)
+      a.step({ to: 300, boost: false }, askA)
+      b.step({ to: -200, boost: false }, askB)
       post.push([b, t + 6, a.packet()], [a, t + 6, b.packet()])
     }
   }

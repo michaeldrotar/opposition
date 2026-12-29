@@ -256,7 +256,7 @@ export class Duel {
     if (this.liveAt.tick < this.sureAt.tick || this.sure.winner !== null) this.rewind()
     if (this.sure.winner !== null) return
     const at = this.liveAt
-    const guess = this.theirs.length ? this.theirs[this.theirs.length - 1] & ~1 : pack({ to: 0, burst: false }, null)
+    const guess = this.theirs.length ? this.theirs[this.theirs.length - 1] & ~1 : pack({ to: 0, boost: false }, null)
     while (at.tick < this.mine.length) {
       const i = at.tick
       const foe = i < this.theirs.length ? this.theirs[i] : guess

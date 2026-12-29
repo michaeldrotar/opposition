@@ -8,7 +8,7 @@ const $ = (i: string) => document.getElementById(i)!
 $('reach').innerHTML =
   [
     ['Walking on full stamina', 60, '#a9c8ff'],
-    ['One burst, even when tired', 100, '#ffb65c'],
+    ['One boost, even when tired', 100, '#ffb65c'],
   ]
     .map(([a, w, c]) => `<div>${a}<div><i style="width:${w}%;background:${c}"></i></div></div>`)
     .join('') + '<small>Share of the court you can cross</small>'

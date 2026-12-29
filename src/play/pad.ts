@@ -59,7 +59,7 @@ export class Pad {
   controls(): Record<'pad' | 'menu', [what: string, how: string][]> {
     const { select, back } = buttonsOf(this.used?.id ?? '')
     return {
-      pad: [['Move', 'Left stick or d-pad'], ['Burst', `${face(BOTTOM)} or shoulder button`], ['Pause', middle(MENU)], ['Settings', middle(VIEW)]],
+      pad: [['Move', 'Left stick or d-pad'], ['Boost', `${face(BOTTOM)} or shoulder button`], ['Pause', middle(MENU)], ['Settings', middle(VIEW)]],
       menu: [['Select', face(select)], ['Back', face(back)]],
     }
   }
@@ -110,7 +110,7 @@ export class Pad {
     if (playing) {
       const [less, more] = upright ? [DPAD.left, DPAD.right] : [DPAD.up, DPAD.down]
       hands.lean(Number(down[more]) - Number(down[less]), steer(upright ? x : y))
-      if (pressed[BOTTOM] || SHOULDERS.some((b) => pressed[b])) hands.burst()
+      if (pressed[BOTTOM] || SHOULDERS.some((b) => pressed[b])) hands.boost()
       // A direction that is still held when the match stops moves nothing.
       this.way = wayOf(down, x, y, this.way)
       this.again = Infinity
