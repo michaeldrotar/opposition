@@ -13,7 +13,7 @@ const whole = (v: unknown): v is number => Number.isInteger(v)
 
 /** How long a finished match stays connected for a rematch. */
 const LINGER = 300_000
-/** After a pause that nobody came back from, the other side only has to learn of it. */
+/** After a pause that nobody came back from, or with two different versions, the other side only has to learn of it. */
 const FAREWELL = 1500
 
 /** Two people on one connection, playing match after match for as long as both want another. */
@@ -37,7 +37,7 @@ export class Session {
   private since = 0
 
   constructor(name: string, readonly way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }, custom?: string, mode?: GameMode) {
-    this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : why), packet: (p) => this.receive(p) }, way, custom, mode)
+    this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : this.duel?.split ? 'split' : why), packet: (p) => this.receive(p) }, way, custom, mode)
   }
 
   /** This player has asked for another match. */
@@ -48,12 +48,12 @@ export class Session {
   beat() {
     this.link.beat()
     const now = performance.now()
-    const lapsed = this.duel?.lapsed
-    if (lapsed || (this.duel && this.duel.sure.winner !== null)) this.overAt = Math.min(this.overAt, now)
-    if (now - this.overAt > (lapsed ? FAREWELL : LINGER)) {
-      // Nobody has left a match that ran out of pause.
-      this.link.part(!!lapsed)
-      return this.on.end(lapsed ? 'lapsed' : 'idle')
+    const over = this.duel?.lapsed ? 'lapsed' : this.duel?.split ? 'split' : null
+    if (over || (this.duel && this.duel.sure.winner !== null)) this.overAt = Math.min(this.overAt, now)
+    if (now - this.overAt > (over ? FAREWELL : LINGER)) {
+      // Nobody has left a match that ran out of pause, or that two versions can't play.
+      this.link.part(!!over)
+      return this.on.end(over ?? 'idle')
     }
     if (this.link.open && this.link.room?.ranked) this.rank(now)
     if (!this.link.open || now < this.sendAt) return
@@ -127,9 +127,5 @@ export class Session {
     if (p.round !== this.round || !this.duel) return
     this.duel.receive(p as unknown as DuelPacket)
     this.witness?.receive(p.seal)
-    if (this.duel.split) {
-      this.link.part(true)
-      this.on.end('split')
-    }
   }
 }

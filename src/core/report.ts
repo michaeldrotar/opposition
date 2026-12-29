@@ -3,5 +3,7 @@ type Facts = Record<string, string | number | boolean | string[] | undefined>
 const page = globalThis as { counts?: { push(event: [string, Facts]): unknown }; counting?: () => Facts }
 
 export const report = (event: string, facts: Facts = {}) => { (page.counts ??= [] as [string, Facts][]).push([event, facts]) }
+/** What kind of game an event is about. Nothing for the standard one. Together always has the same rules, so its `mode` says it all. */
+export const kindOf = (rules?: string, mode?: string): Facts => ({ ...(rules && mode !== 'together' && { rules }), ...(mode && { mode }) })
 /** What to add to the time played, asked for when the player leaves. */
 export const reportLeaving = (facts: () => Facts) => { page.counting = facts }

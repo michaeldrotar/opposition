@@ -526,8 +526,11 @@ figcaption {
   height: 30px;
   background: #6ea8ff;
 }
-#modes {
+#together {
   background: var(--teal);
+}
+#together .cta {
+  margin: 24px 0 0;
 }
 .hidden {
   position: absolute;

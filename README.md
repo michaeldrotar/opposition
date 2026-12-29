@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online, by the standard rules, by the rule of the day or by your own.
+A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online, by the standard rules, by the rule of the day or by your own. In Together, two players keep one rally going instead.
 
 ## Run
 
@@ -106,6 +106,19 @@ A daily rule is a custom game. To add one, give it a choice in [`src/core/custom
 
 [`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:3, stamina:off`, which holds only what differs from the standard game. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
 
+## Together
+
+**Play together** is for two players who keep one rally going. It ends when a ball gets past either of them, and the score is the number of hits. Nobody wins or loses.
+
+- It starts gently, and is the same for everybody. The ball starts at 60% of its speed in a match, and every hit adds 4.5% of that, up to 125 hits. The paddles start more than twice as long, and shrink to their normal size over the first 50 hits.
+- The only power-ups are Charge and Lantern, and both help both players. The others would make it harder for the partner.
+- It can be hosted online, public or private. The list of games, the invitation and the countdown say that it is Together. Pauses and leaving work as in other online matches.
+- The bot partner is always Alnitak, the best one. It plays Sets, as close to the other paddle as it can.
+- The browser keeps the best rally with a bot and the best with a person. Together doesn't count in the results against bots.
+- `/play?together` opens it.
+
+Its rules are part of [`src/core/sim.ts`](src/core/sim.ts), behind the text `mode:together`, which travels with a hosted game like that of a custom one. [`src/play/together.ts`](src/play/together.ts) holds its screens. `npm run together` lets bots of every level play it, to see how long rallies last. Run it after changing its rules.
+
 ## Events
 
 **Events** on the start screen shows what comes back every year and what it offers. While one is on, the start screen says so. Finishing any match against a bot or a person then earns its cosmetic for good, win or lose. Each can be turned on and off there, and only the player who has it sees it.
@@ -161,13 +174,13 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 | Event | When | Properties |
 | --- | --- | --- |
 | `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host`, `private`, `rank` or `join`), `rules` of a custom game, `mode`, whether it was the `scored` try for the daily challenge, and `rematch` if the last match was against the same rival by the same rules |
-| `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
+| `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. In Together it means that the rally is over: `longest_rally` is the result, and there is no `won`, `score` or `score_against`. |
 | `replay_watched` | A replay starts | the same as `match_over` until `won` |
 | `player_searched` | Looking for somebody online | `way`, `rules` of a custom game, and `mode` |
 | `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, `rules` of a custom game, and `mode` |
-| `game_left` | Leaving, from count.js | adds the `screen` |
+| `game_left` | Leaving, from count.js | adds the `screen`, and `mode` during a rally of Together |
 
-`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. `mode` is `daily` for a match of the daily rule, which has `rules` too, and `challenge` for the daily challenge. Standard and custom games have none, so a standard match has neither `mode` nor `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
+`rules` says what a custom game changed, such as `points:3, stamina:off`, and the same game always has the same `rules`. `mode` is `daily` for a match of the daily rule, which has `rules` too, `challenge` for the daily challenge, and `together` for Together, which always has the same rules and so doesn't send them. Standard and custom games have none, so a standard match has neither `mode` nor `rules`. An online match counts once for each of its two players. The [dashboard](https://us.posthog.com/project/61509/dashboard/2571635) shows which custom games are popular and which are played again.
 
 ## Rules
 

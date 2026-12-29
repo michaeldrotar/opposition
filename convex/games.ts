@@ -1,6 +1,6 @@
 /** Open games: brings two players together and passes on what their browsers need to connect. */
 import { v } from 'convex/values'
-import { customOf } from '../src/core/custom'
+import { customOf, TOGETHER } from '../src/core/custom'
 import { DAILY } from '../src/core/daily'
 import { NEAR } from '../src/core/rank'
 import { RULES } from '../src/core/sim'
@@ -10,6 +10,7 @@ import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { breakOff, placeOf, start, type Side } from './ranked'
+import { gameMode } from './schema'
 
 const maxOpen = 100
 const isToken = (token: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(token)
@@ -88,7 +89,7 @@ export const invitation = query({
 
 export const host = mutation({
   /** `code`: the one this host had before, to keep links to it working. */
-  args: { token: v.string(), name: v.string(), unlisted: v.optional(v.literal(true)), code: v.optional(v.string()), custom: v.optional(v.string()), mode: v.optional(v.literal('daily')) },
+  args: { token: v.string(), name: v.string(), unlisted: v.optional(v.literal(true)), code: v.optional(v.string()), custom: v.optional(v.string()), mode: v.optional(gameMode) },
   handler: async (ctx, { token, name, unlisted, code, custom: asked, mode }): Promise<RoomResponse> => {
     const member = newMember(token, name)
     if (await seatOf(ctx, token)) return { status: 'gone' }
@@ -96,7 +97,7 @@ export const host = mutation({
     const custom = customOf(asked)
     let free = code && toCode(code)
     while (!free || (await byCode(ctx, free))) free = [...crypto.getRandomValues(new Uint8Array(CODE_LENGTH))].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('')
-    return open(ctx, member, { code: free, ...(unlisted && { unlisted }), ...(custom && { custom }), ...(mode && DAILY.some((rule) => rule.custom === custom) && { mode }) })
+    return open(ctx, member, { code: free, ...(unlisted && { unlisted }), ...(custom && { custom }), ...(mode && (mode === 'together' ? custom === TOGETHER : DAILY.some((rule) => rule.custom === custom)) && { mode }) })
   },
 })
 
