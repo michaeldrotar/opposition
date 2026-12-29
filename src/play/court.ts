@@ -1,9 +1,11 @@
 import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
-import { eventOn } from '../core/calendar'
+import { eventOn, type Cosmetic } from '../core/calendar'
 import { FACE, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, SHOTS } from '../core/sim'
 import { Fireworks } from './fireworks'
+import { Skies } from './skies'
+import { aurora, corona, sparks } from './wear'
 
 export const YOU: RGB = [0.42, 0.66, 1]
 const WHITE: RGB = [1, 1, 1]
@@ -43,9 +45,10 @@ export class Court {
   foe: RGB = [1, 0.7, 0.32]
   /** A ranked match: show which paddle is the player's own without relying on colours. */
   private marked = false
-  /** Fireworks go off when the player scores, which is earned at Midnight. */
-  scoreBurst = false
+  /** What the player has earned at events and turned on. */
+  wears: Partial<Record<Cosmetic, boolean>> = {}
   private fireworks = new Fireworks()
+  private skies = new Skies()
   private dust = new Particles(700)
   private trails = new Map<number, Trail>()
   /** What is left of trails that went out of the court. */
@@ -79,6 +82,7 @@ export class Court {
     this.says = []
     this.dust.list = []
     this.fireworks.clear()
+    this.skies.clear()
   }
 
   private say(text: string, x: number, y: number, c: RGB, size = 16) {
@@ -128,7 +132,7 @@ export class Court {
       } else {
         this.cheer[e.who] = 1
         this.dust.burst(this.X(Math.sign(e.x), e.y), this.Y(Math.sign(e.x), e.y), 60, 1.1, 0.005, e.who ? this.foe : this.you, 1.2)
-        if (this.scoreBurst && !e.who) this.celebrate(e.x, e.y)
+        if (this.wears.firework && !e.who) this.celebrate(e.x, e.y)
         if (!quiet) e.who ? s.thud(0.3) : s.chime(5, 3, 0.35)
       }
     }
@@ -140,6 +144,7 @@ export class Court {
   update(m: Match, k: number, dt: number) {
     this.dust.update(dt)
     this.fireworks.update(dt)
+    this.skies.update(m, dt)
     for (const r of this.ripples) r.t += dt
     this.ripples = this.ripples.filter((r) => r.t < 1.2)
     for (const s of this.says) s.t += dt
@@ -196,13 +201,14 @@ export class Court {
     const { night, open } = m.terms
     const lit = m.p[0].lantern > 0
     /** How much can be seen of a ball. Only the player it flies to can't see a veiled one at all. */
-    const shown = (b: Ball) => (b.dark ? 1 - (this.marker && b.dir < 0 && !lit ? 1 : 0.7) * ease(clamp(((b.x - m.net) * b.dir) / 0.12)) : 1)
+    const shown = (b: Ball) => (!lit && m.hides(b) ? 0 : b.dark ? 1 - (this.marker && b.dir < 0 && !lit ? 1 : 0.7) * ease(clamp(((b.x - m.net) * b.dir) / 0.12)) : 1)
     const lamps = night ? m.balls.map((b) => ({ x: b.px + (b.x - b.px) * k, y: b.py + (b.y - b.py) * k, a: shown(b) * (b.loose ? 0.4 : 1) })) : []
     /** How much light falls on a spot. */
     const light = (x: number, y: number) => (night ? clamp(lamps.reduce((sum, l) => sum + l.a * Math.exp(-((x - l.x) ** 2 + (y - l.y) ** 2) * 11), 0)) : 1)
     g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0, night ? 1 : 0, open ? 1 : 0], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim], ...lamps.slice(0, 4).map((l) => [l.x, l.y, l.a])])
     // Not at night, when only the ball gives light.
     if (!night) this.fireworks.draw(g, X, Y)
+    this.skies.snow(g, X, Y)
 
     const N = 56
     for (const s of [-1, 1])
@@ -281,7 +287,7 @@ export class Court {
     const guide = lit ? MOTE.lantern : this.marked ? YOU : this.you
     if (this.marker && (m.terms.guide || lit) && m.wait <= 0)
       for (const b of m.balls) {
-        if (b.dir > 0 || (b.dark && b.x < m.net && !lit)) continue
+        if (b.dir > 0 || (!lit && (m.hides(b) || (b.dark && b.x < m.net)))) continue
         const path: [number, number][] = []
         const l = m.trace(b, !lit, path)
         // Whoever has no time for a meteor can leave it.
@@ -305,7 +311,15 @@ export class Court {
       const a = shown(b)
       const strong = b.kind === 'comet' || b.kind === 'stall'
       const grown = Math.max(0, b.r)
-      this.trails.get(b.id)?.draw(g, (strong ? 0.015 : 0.011) + b.r * 0.8, c, ((strong ? 0.9 : 0.6) * a) / (1 + grown * 12))
+      const trail = this.trails.get(b.id)
+      // The moon itself hides what is behind it of a trail.
+      const seen = m.hides(b) ? 1 : a
+      // The player's own shots.
+      if (trail && b.dir > 0 && !b.loose && m.rally) {
+        if (this.wears.aurora) aurora(g, trail.pts, this.tall, seen)
+        if (this.wears.meteor) sparks(g, trail.pts, 0.0135 + b.r, seen, a)
+      }
+      trail?.draw(g, ((strong ? 0.015 : 0.011) + b.r * 0.8) * (m.terms.perseids && b.loose ? 1.5 : 1), c, ((strong ? 0.9 : 0.6) * seen) / (1 + grown * 12))
       // Out on one side, it is already coming in on the other.
       const edge = W - 0.03 - grown
       const ys = open && Math.abs(y) > edge ? [y, y - Math.sign(y) * 2 * W] : [y]
@@ -315,7 +329,9 @@ export class Court {
       }
     }
     for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
+    if (m.moon) this.skies.moon(g, X(m.moon.x, m.moon.y), Y(m.moon.x, m.moon.y), lit)
 
+    if (this.wears.corona) corona(g, X, Y, m.p[0].py + (m.p[0].y - m.p[0].py) * k, m.half, this.you)
     m.p.forEach((p, i) => {
       // This player can always feel where their own paddle is.
       g.alpha = dim * Math.max(light(i ? FACE : -FACE, p.y), i ? 0 : 0.3)

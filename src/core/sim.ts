@@ -31,6 +31,15 @@ const WELL = 600
 const BIGGEST = 0.12
 /** How much smaller a meteor is than a ball, how fast it falls and how fast it goes back. */
 const METEOR = { r: -0.005, fall: 0.7, back: 0.75 }
+/** The same for the Perseids, which cross the whole court. */
+const PERSEID = { r: -0.004, fall: 1.35, back: 0.8 }
+/** The moon's size, and how far it goes in a second. */
+export const MOON = 0.21
+const ORBIT = 0.15
+/** Snow lies in squares of this size. It takes this many ticks to get as deep as it gets, and then takes this much of a ball's speed. */
+export const DRIFTS = { cols: 20, rows: 12, size: 0.1 }
+const SETTLE = 60 * 20
+const DRAG = 0.45
 /** How far the centre line drifts, and the seconds it takes to go to both sides and back. */
 const DRIFT = 0.42
 const TIDE = 14
@@ -75,9 +84,11 @@ export interface Mote { kind: MoteKind; x: number; y: number; age: number }
 export interface Star { x: number; y: number }
 /** Gravity where the centre line was when somebody took it, for `left` more ticks. */
 export interface Well extends Star { left: number }
-/** What the rules of a match do to every flight: stars that bend it, no walls, and gravity to one side. A new one replaces it, it never changes. */
-export interface Sky { stars: Star[]; open: boolean; fall: number }
-const CLEAR: Sky = { stars: [], open: false, fall: 0 }
+/** When a ball last went through every square of the court, and what time it is, in ticks of play. */
+export interface Snow { cleared: number[]; now: number }
+/** What the rules of a match do to every flight: stars that bend it, no walls, gravity to one side, and snow that slows it. A new one replaces it, it never changes. */
+export interface Sky { stars: Star[]; open: boolean; fall: number; snow: Snow | null }
+const CLEAR: Sky = { stars: [], open: false, fall: 0, snow: null }
 export interface Player {
   y: number; py: number; vel: number
   stamina: number; tired: boolean
@@ -132,11 +143,21 @@ export function shoot(x: number, y: number, dir: 1 | -1, off: number, kind: Shot
 /** Only ever across the court, so that no ball turns back. */
 const pull = (b: Ball, { x, y }: Star) => { b.dy += (PULL * TICK * (y - b.y)) / ((b.x - x) * (b.x - x) + (y - b.y) * (y - b.y) + 0.03) }
 
-/** Move a ball by one tick. True if it touched a wall. */
-export function fly(b: Ball, well: Well | null = null, sky = CLEAR) {
+/** The square of the court that a ball is in. Counted from behind the ball, so that both players of an online match agree on it. */
+function squareOf(b: Ball) {
+  const { cols, rows, size } = DRIFTS
+  const col = clamp(Math.floor((b.x * b.dir + 1) / size), 0, cols - 1)
+  return clamp(Math.floor((b.y + W) / size), 0, rows - 1) * cols + (b.dir > 0 ? col : cols - 1 - col)
+}
+/** How deep the snow lies in a square, from 0 to 1. */
+export const depthOf = ({ cleared, now }: Snow, square: number, ahead = 0) => Math.min(1, (now + ahead - cleared[square]) / SETTLE)
+
+/** Move a ball by one tick. True if it touched a wall. `ahead`: how many ticks from now this is. */
+export function fly(b: Ball, well: Well | null = null, sky = CLEAR, ahead = 0) {
   b.px = b.x
   b.py = b.y
-  const v = BASE * b.quick * SHOTS[b.kind].pace((b.x * b.dir + 1) / 2)
+  let v = BASE * b.quick * SHOTS[b.kind].pace((b.x * b.dir + 1) / 2)
+  if (sky.snow) v *= 1 - DRAG * smooth(0.25, 1, depthOf(sky.snow, squareOf(b), ahead))
   b.dy += b.bend * TICK * Math.min(1.4, v)
   if (well) pull(b, well)
   for (const star of sky.stars) pull(b, star)
@@ -166,7 +187,7 @@ export function trace(ball: Ball, straight = false, path?: [number, number][], w
   while (b.x * b.dir < FACE - b.r && n < 600) {
     path?.push([b.x, b.y])
     n++
-    fly(b, !straight && well && n < well.left ? well : null, sky)
+    fly(b, !straight && well && n < well.left ? well : null, sky, n)
   }
   path?.push([b.x, b.y])
   return { y: b.y, dy: b.dy, t: n * TICK }
@@ -215,7 +236,11 @@ function termsOf(custom: string) {
     stars: o.stars === 'twin',
     fall: o.gravity === 'low' ? 0.3 : 0,
     open: o.walls === 'off',
-    meteors: o.meteors === 'on',
+    meteors: o.meteors === 'on' || o.event === 'perseids',
+    /** They cross the whole court. */
+    perseids: o.event === 'perseids',
+    moon: o.event === 'eclipse',
+    snow: o.event === 'snow',
     /** How much every hit adds to the ball. */
     grow: o.growth === 'grows' ? 0.012 : 0,
     drifts: o.net === 'drifts' && !idle.includes('net'),
@@ -242,6 +267,8 @@ export class Match {
   motes: Mote[] = []
   well: Well | null = null
   sky: Sky
+  /** It hides whatever is behind it. A new one replaces it, it never changes. */
+  moon: Star | null = null
   /** Where the centre line is, and which way it drifts first after this serve. */
   net = 0
   private tide: 1 | -1 = 1
@@ -278,7 +305,7 @@ export class Match {
     this.dice = seed | 0
     this.lots = even ? ~seed : null
     this.toward = this.rnd() < 0.5 !== flip ? 1 : -1
-    this.sky = { stars: [], open: this.terms.open, fall: this.terms.fall }
+    this.sky = { stars: [], open: this.terms.open, fall: this.terms.fall, snow: this.terms.snow ? { cleared: Array(DRIFTS.cols * DRIFTS.rows).fill(-SETTLE * 0.6), now: 0 } : null }
     this.serve()
     if (wait) this.wait = wait
   }
@@ -328,6 +355,7 @@ export class Match {
     }
     this.tide = this.toward
     this.net = this.since = 0
+    if (this.terms.moon) this.rise()
     this.rainIn = 2.5
     this.toward = back
     this.well = null
@@ -349,8 +377,25 @@ export class Match {
   /** Where a ball will arrive and when, by the rules of this match. With `straight`, where it looks as if it will. */
   trace(b: Ball, straight = false, path?: [number, number][]) { return trace(b, straight, path, this.well, this.sky) }
 
+  /** The moon crosses from the top to the bottom and from one end towards the other, in front of the middle. Then it comes back from the other end. */
+  private rise() {
+    const way = 2 * (W + MOON)
+    const gone = this.since * TICK * ORBIT + MOON
+    const y = gone % way
+    this.moon = { x: this.tide * (Math.floor(gone / way) % 2 ? -1 : 1) * 0.3 * ((2 * y) / way - 1), y: y - W - MOON }
+  }
+  /** The moon hides this ball from both players. */
+  hides({ x, y }: Star) { return !!this.moon && (x - this.moon.x) * (x - this.moon.x) + (y - this.moon.y) * (y - this.moon.y) < MOON * MOON }
+
   /** One meteor for each player, as like each other as a mirror makes them. */
   private rain() {
+    if (this.terms.perseids) {
+      // From beside the rival, at a slant that takes them past no wall.
+      const off = 0.12 + this.lot() * 0.45
+      const side = this.lot() < 0.5 ? 1 : -1
+      for (const dir of [this.toward, -this.toward] as (1 | -1)[]) this.balls.push({ ...this.launch(-0.8 * dir, -WALL * side, dir, off * side, 'set', 0, PERSEID.fall, PERSEID.r), id: ++this.ids, loose: true })
+      return
+    }
     const x = 0.05 + this.lot() * 0.3
     const off = 0.3 + this.lot() * 0.6
     for (const dir of [this.toward, -this.toward] as (1 | -1)[]) this.balls.push({ ...this.launch(x * dir, -WALL, dir, off, 'set', 0, METEOR.fall, METEOR.r), id: ++this.ids, loose: true })
@@ -366,15 +411,19 @@ export class Match {
       if (this.wait <= 0) this.events.push({ type: 'serve' })
       return
     }
-    const { motes, every, most, meteors, drifts } = this.terms
+    const { motes, every, most, meteors, perseids, drifts, moon } = this.terms
+    const { snow } = this.sky
+    this.since++
+    if (snow) this.sky = { ...this.sky, snow: { ...snow, now: snow.now + 1 } }
+    if (moon) this.rise()
     if (drifts) {
-      const q = (++this.since * TICK * 4) / TIDE % 4
+      const q = (this.since * TICK * 4) / TIDE % 4
       const at = q < 1 ? q : q < 3 ? 2 - q : q - 4
       this.net = this.tide * DRIFT * at * (1.5 - 0.5 * at * at)
       for (const m of this.motes) m.x = this.net
     }
     if (meteors && (this.rainIn -= TICK) <= 0 && this.balls.length < this.terms.balls + 3) {
-      this.rainIn = 7
+      this.rainIn = perseids ? 5 : 7
       this.rain()
     }
     this.moteIn -= TICK
@@ -447,7 +496,11 @@ export class Match {
 
   /** True once nothing is left in play. */
   private ball(b: Ball) {
+    const { snow } = this.sky
+    const from = snow ? squareOf(b) : 0
     if (fly(b, this.well, this.sky)) this.events.push({ type: 'wall', x: b.x, y: b.y })
+    // It leaves a track, one square after the other.
+    if (snow && squareOf(b) !== from) this.sky = { ...this.sky, snow: { ...snow, cleared: snow.cleared.map((t, i) => (i === from ? snow.now : t)) } }
     const by = b.dir > 0 ? 0 : 1
     const near = b.r > 0 ? (0.085 + b.r) * (0.085 + b.r) : 0.0072
     for (const m of b.loose ? [] : this.motes) {
@@ -465,7 +518,7 @@ export class Match {
       const kind = shotFor(m, b.dy, p.hot > 0)
       this.rally++
       this.best = Math.max(this.best, this.rally)
-      const quick = (1 + Math.min(cap, this.rally * gain)) * (p.quick > 0 ? 1.3 : 1) * (b.r < 0 ? METEOR.back : 1)
+      const quick = (1 + Math.min(cap, this.rally * gain)) * (p.quick > 0 ? 1.3 : 1) * (b.r < 0 ? (this.terms.perseids ? PERSEID : METEOR).back : 1)
       if (p.quick > 0) p.quick--
       const dark = p.veil > 0
       if (dark) p.veil--

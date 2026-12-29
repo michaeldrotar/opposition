@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { TOGETHER } from '../src/core/custom'
+import { TWISTS } from '../src/core/twists'
 import { leaseMs, toCode, type GameMode, type Room } from '../src/net/room'
 import { database } from './convex'
 
@@ -59,7 +60,7 @@ it('tells everybody what a custom game changes before they join', async () => {
   expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom })
 })
 
-it.each([['daily', 'walls:off'], ['together', TOGETHER]] as [GameMode, string][])('tells everybody that a game is %s, if it is', async (kind, rules) => {
+it.each([['daily', 'walls:off'], ['together', TOGETHER], ['event', TWISTS.eclipse.custom]] as [GameMode, string][])('tells everybody that a game is %s, if it is', async (kind, rules) => {
   const hosting = async (token: string, custom: string) => (await db.mutation(games.host, { token, name: 'Teal Falcon', custom, mode: kind })) as Room
   const { id, code, custom, mode } = await hosting(third, rules)
   expect([custom, mode]).toEqual([rules, kind])

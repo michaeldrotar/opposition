@@ -10,7 +10,8 @@ const COLORS: RGB[] = [[1, 0.36, 0.62], [1, 0.72, 0.26], [0.55, 0.5, 1], [0.9, 0
 const GOLD: RGB = [1, 0.8, 0.4]
 /** More would only hide each other, and slow a phone down. */
 const MOST = 6
-const calm = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)')
+/** Set while the player wants less motion. */
+export const calm = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)')
 
 /** How far a rally has come, from 0 to 1. */
 const growth = (rally: number) => clamp((rally - 1) / 15)

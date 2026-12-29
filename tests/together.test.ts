@@ -4,6 +4,7 @@ import { customOf, describe as told, TOGETHER } from '../src/core/custom'
 import { DAILY } from '../src/core/daily'
 import { kindOf } from '../src/core/report'
 import { Match, shoot, type Input, type MoteKind } from '../src/core/sim'
+import { TWISTS } from '../src/core/twists'
 import { keep, noBest } from '../src/play/together'
 
 const rest: Input = { to: 0, burst: false }
@@ -24,7 +25,7 @@ function rally(level: number, seed: number) {
 const middle = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
 
 it('is one game, whatever else is asked for, and says so', () => {
-  expect(customOf(`${TOGETHER}, size:large, points:3, ${DAILY.map((rule) => rule.custom).join(', ')}`)).toBe(TOGETHER)
+  expect(customOf(`${TOGETHER}, size:large, points:3, ${[...DAILY, ...Object.values(TWISTS)].map((rule) => rule.custom).join(', ')}`)).toBe(TOGETHER)
   expect(told(TOGETHER)).toEqual(['Together'])
 })
 

@@ -209,10 +209,6 @@ video {
   max-width: none;
   margin-bottom: 32px;
 }
-.plan {
-  background: #0a0d1f;
-  padding-bottom: 0;
-}
 footer {
   border-top: 1px solid var(--line);
   text-align: center;
@@ -456,9 +452,6 @@ figcaption {
   border-radius: 16px;
   overflow: hidden;
   background: #0b1024;
-}
-.ev .real {
-  outline: 2px solid var(--sun);
 }
 .ev a {
   display: inline-block;
