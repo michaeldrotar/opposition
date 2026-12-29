@@ -20,9 +20,11 @@ import { Session, type Ending } from '../net/session'
 import { Court, YOU } from './court'
 import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
+import { alike, leaves, named, opens, waits, type Lobby } from './lobbies'
 import { opponents } from './opponents'
 import { paddles } from './paddles'
-import { alike, press, rulesForm, slide } from './rules'
+import { pausing } from './pausing'
+import { press, rulesForm, sameCourt, slide } from './rules'
 import { about, earns, keep, prize, rewards, shareBest, teaser, thisWeek, turned, weeklyResult, weeklyScreen, weekWith, type Challenge } from './weekly'
 import './style.css'
 
@@ -49,6 +51,7 @@ const ICON = {
   versus: '<svg viewBox="0 0 24 24"><path d="M4.500 5.500v7M19.500 11.500v7"/><circle cx="12" cy="12" r="1.800"/></svg>',
   custom: '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg>',
   week: '<svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500V6M15.500 3.500V6"/><circle cx="12" cy="15.200" r="1.600"/></svg>',
+  add: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5l11 7l-11 7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><path d="M18.4 10.3L21.2 10.5L21.2 13.5L18.4 13.7L17.7 15.3L19.5 17.5L17.5 19.5L15.3 17.7L13.7 18.4L13.5 21.2L10.5 21.2L10.3 18.4L8.7 17.7L6.5 19.5L4.5 17.5L6.3 15.3L5.6 13.7L2.8 13.5L2.8 10.5L5.6 10.3L6.3 8.7L4.5 6.5L6.5 4.5L8.7 6.3L10.3 5.6L10.5 2.8L13.5 2.8L13.7 5.6L15.3 6.3L17.5 4.5L19.5 6.5L17.7 8.7z"/><circle cx="12" cy="12" r="2.800"/></svg>',
@@ -63,7 +66,7 @@ const CONTROLS: Record<'touch' | 'desk', [what: string, how: string][]> = {
 const controls = (kind: keyof typeof CONTROLS) => CONTROLS[kind].map(([what, how]) => `<div><dt>${what}</dt><dd>${how}</dd></div>`).join('')
 
 $('ui').innerHTML = `
-  <header id="bar"><div id="who"></div><dl id="legend">${controls('desk')}</dl><p id="search" role="status"></p><time id="since"></time><div class="tools"><button id="mute" class="icon"></button><button id="gear" class="icon" aria-label="Settings" title="Settings">${ICON.gear}</button><button id="stop" class="icon"></button></div></header>
+  <header id="bar"><div id="who"></div><dl id="legend">${controls('desk')}</dl><p id="search" role="status"></p><time id="since"></time><div class="tools"><button id="mute" class="icon"></button><button id="stop" class="icon"></button><button id="gear" class="icon" aria-label="Settings" title="Settings">${ICON.gear}</button></div></header>
   <p id="hint" role="status"></p>
   <div id="count" role="status"></div>
   <button id="burst" aria-label="Burst"><i></i><span>Burst</span></button>
@@ -115,6 +118,8 @@ function start() {
   let meanwhile = false
   /** The lobby is open on top of a paused match against an AI. */
   let held = false
+  /** The player chose something that closes the lobby, and is asked about it first. `spot` is where they chose it. */
+  let leaving: { goal: string; then: () => void; spot: string | null } | null = null
   /** The search for an opponent has ended for this reason, unnoticed so far. */
   let missed: Ending | null = null
   /** What the next match changes about the rules, and what the last online game does. Empty for the standard game. */
@@ -175,7 +180,7 @@ function start() {
   const backdrop = (custom = '') => { if (!inMenu() || held || match.custom !== custom) attract(custom) }
   /** An online match goes on in all of these. */
   const inMatch = () => mode === 'found' || mode === 'play' || mode === 'pause'
-  /** The settings are open, on top of the start screen or the pause screen. */
+  /** The settings are open, on top of a menu, the pause screen or a replay, or while an online match is about to start. */
   let inSettings = false
   /** The browser's own way back goes back one screen as well, instead of out of the game. */
   const step = () => { if (!history.state?.inside) history.pushState({ inside: true }, '') }
@@ -191,13 +196,9 @@ function start() {
     mode = to
     held &&= to === 'wait'
     inSettings = false
+    leaving = null
     document.body.dataset.mode = to
     document.body.classList.toggle('lobby', inMenu())
-    const paused = to === 'pause'
-    $('stop').innerHTML = paused ? ICON.play : ICON.pause
-    $('stop').setAttribute('aria-label', paused ? 'Resume' : 'Pause')
-    $('stop').title = `${paused ? 'Resume' : 'Pause'} (Esc)`
-    $('stop').removeAttribute('aria-disabled')
     document.body.classList.toggle('burstless', !match.terms.bursts)
     acc = 0
     court.marker = !inMenu() || held
@@ -213,21 +214,32 @@ function start() {
   }
   /** Fill in the screen. An update keeps the button in focus, and leaves alone what has not changed. */
   let painted = ''
+  /** How to find a button or a link again once the screen has been filled in anew. */
+  const spotOf = (el?: Element | null) => {
+    const { do: act, join } = (el as HTMLElement | null)?.dataset ?? {}
+    return act ? `[data-do="${act}"]` : join ? `[data-join="${join}"]` : el instanceof HTMLAnchorElement ? `[href="${el.getAttribute('href')}"]` : null
+  }
   function paint(fresh = false) {
+    // The lobby is gone, and there is nothing to ask any more.
+    if (leaving && !waiting()) {
+      leaving = null
+      fresh = true
+    }
+    document.body.classList.toggle('settings', inSettings)
+    showStop()
     const l = bot()
     $('who').innerHTML = inMenu() ? '' : rival ? `${dot(rival.name)}<b>${rival.name}</b> ${rank(rival.session.ranked?.leagues?.foe)}<span id="ping"></span>` : `<i style="--c:${l.color}"></i><b>${l.name}</b> <span>${l.label} AI</span>`
     const found = online?.link.foe
-    const search = mode === 'wait' ? '' : waiting() ? `<button data-do="lobby">${found ? `${found.name} is here<span class="long">. Connecting…</span>` : `<span class="long">${waits()}</span><span class="short">${way === 'rank' ? 'Ranked' : way === 'private' ? 'Friend' : hostedSort ? 'Weekly' : hosted ? 'Custom' : 'Unranked'}</span>`}</button>` : missed && mode === 'play' ? '<button data-do="lobby">Search ended</button>' : ''
+    const search = mode === 'wait' ? '' : waiting() ? `<button data-do="lobby">${found ? `${found.name} is here<span class="long">. Connecting…</span>` : `<span class="long">${waits(current())}</span><span class="short">${way === 'rank' ? 'Ranked' : way === 'private' ? 'Friend' : hostedSort ? (inMenu() ? named(current()) : 'Weekly') : hosted ? 'Custom' : 'Unranked'}<span class="what"> lobby</span></span>`}</button>` : missed && mode === 'play' ? '<button data-do="lobby">Search ended</button>' : ''
     if (searched !== search) $('search').innerHTML = searched = search
     document.body.classList.toggle('waiting', !!search && waiting())
     showTime()
     const sheet = $('sheet')
     const screens: Partial<Record<Mode, () => string>> = { home, versus, code: entering, bots: rivals, custom: rules, weekly: () => weeklyScreen(back, canShare, canMeet ? takers().length : null, saved.cosmetics), online: joining, invite: invited, account: joinUp, wait: lobby, found: arrival, lost, pause, over: result }
-    const html = (inSettings ? settings : screens[mode])?.() ?? ''
+    const html = (leaving ? parting : inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
-    const focus = (document.activeElement as HTMLElement | null)?.dataset
-    const at = fresh ? null : focus?.do ? `[data-do="${focus.do}"]` : focus?.join ? `[data-join="${focus.join}"]` : null
+    const at = fresh ? null : spotOf(document.activeElement)
     const top = sheet.scrollTop
     const typing = document.activeElement?.id === 'code'
     const typed = document.querySelector<HTMLInputElement>('#code')
@@ -243,15 +255,8 @@ function start() {
   }
 
   let searched = ''
-  /** The kind of game that a lobby is for. */
-  const named = () => (hostedSort ? ruleBy(hosted)!.name : hosted ? 'Custom game' : 'Unranked')
-  /** What this player waits for. */
-  const waits = () => {
-    if (way === 'private') return 'Waiting for your friend'
-    if (hosted && !hostedSort) return 'Custom game open'
-    const what = way === 'rank' ? 'ranked' : hostedSort ? named() : 'unranked'
-    return `Looking for ${/^[aeiou]/i.test(what) ? 'an' : 'a'} ${what} match`
-  }
+  /** The lobby that is open, or was the last one. */
+  const current = (): Lobby => ({ way, rules: hosted, mode: hostedSort })
   /** Keep the time spent waiting right. */
   function showTime() {
     const s = Math.floor((performance.now() - since) / 1000)
@@ -260,7 +265,7 @@ function start() {
   }
   /** On the screens of a match against a bot: what has become of the search that goes on meanwhile. */
   const still = () => waiting() ? `
-      <div class="line"><i class="pulse"></i><p><b>${waits()}</b> <time></time><br>Your match starts by itself.</p><button data-do="lobby">Show lobby</button></div>` : missed ? `
+      <div class="line"><i class="pulse"></i><p><b>${waits(current())}</b> <time></time><br>Your match starts by itself.</p><button data-do="lobby">Show lobby</button></div>` : missed ? `
       <div class="line"><p role="status"><b>The search has ended.</b> ${missed === 'failed' ? 'Other players can’t be reached right now.' : ENDS[missed][1]}</p><button data-do="research">Look again</button></div>` : ''
   const rank = (league?: string) => (league ? `<span class="rank">${star(league)}<span>${league} rank</span></span>` : '')
   const dot = (name: string) => `<i class="dot" style="--c:${colorOf(name)}"></i>`
@@ -273,7 +278,7 @@ function start() {
     const touch = hands.means === 'touch' || matchMedia('(any-pointer: coarse)').matches
     return `
     <section class="card">${back}
-      <h2>Settings</h2>
+      <h2>Settings</h2>${standing()}
       ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Burst button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
       ${choice('sound', 'Sound', [['loud', 'On', saved.sound], ['quiet', 'Off', !saved.sound]])}
       ${rewards(choice, saved.cosmetics)}
@@ -283,6 +288,15 @@ function start() {
       ${mode === 'pause' && online?.duel?.late ? `<p class="ask">${STILL}</p><p id="until"></p>${stay()}` : ''}
     </section>`
   }
+  /** What the match does while the settings are open. */
+  const standing = () => {
+    if (mode === 'found') return '<p role="status">Your match starts in <span id="starts"></span> s, and then pauses if the settings are still open.</p>'
+    if (mode !== 'pause') return ''
+    const duel = online?.duel
+    return aside ? `<p class="ask" role="status">The ball is still in play. ${SPENT}</p>` : `<p role="status">${duel?.holder === 1 ? `${rival?.name} paused the match.` : `The match is paused.${duel ? ` ${pausesLeft(duel)}` : ''}`}</p>`
+  }
+  const SPENT = `You’ve used your ${PAUSES} pauses for this match.`
+  const pausesLeft = ({ pauses }: Duel) => `You have ${pauses || 'no'} ${pauses === 1 ? 'pause' : 'pauses'} left in this match.`
   /** Change a setting, use it at once and keep it. */
   function set(change: Partial<Saved>) {
     Object.assign(saved, change)
@@ -305,7 +319,7 @@ function start() {
         <button data-do="weekly">${ICON.week}<b>Weekly challenge</b><small>${teaser()}</small></button>
         <button data-do="online">${ICON.custom}<b>Custom</b><small>${canMeet ? 'Join an open game or make your own rules' : 'Make your own rules'}</small></button>
       </div>
-      <p class="more">${canMeet ? '<a href="/leaderboard">Leaderboard</a><button data-do="code" class="link">Enter a code</button>' : ''}${account === 'in' ? `<a href="${ACCOUNT_PAGE}">Account</a>` : ''}<a href="/">About</a></p>
+      <p class="more">${canMeet ? '<a href="/leaderboard" data-goal="open the leaderboard">Leaderboard</a><button data-do="code" class="link">Enter a code</button>' : ''}${account === 'in' ? `<a href="${ACCOUNT_PAGE}" data-goal="open your account">Account</a>` : ''}<a href="/" data-goal="open the front page">About</a></p>
     </section>`
   const SEEN = 'Anybody can see ranked matches. Your name, results and replays can be watched and featured.'
   /** The standard game. */
@@ -347,7 +361,7 @@ function start() {
   }
   function adopt(text: string) {
     choose(text)
-    if (alike(match.custom, custom)) match.adjust(custom)
+    if (sameCourt(match.custom, custom)) match.adjust(custom)
     else backdrop(custom)
     paint()
   }
@@ -378,6 +392,13 @@ function start() {
       <p class="ask" role="status">${shut ? 'Sign-in can’t be reached right now. Try again in a minute.' : ''}</p>
       <div class="row"><button data-do="signIn" data-first class="main">Sign in or create an account</button><button data-do="unranked">Play unranked instead</button></div>
     </section>`
+  /** Asks before the lobby closes. */
+  const parting = () => `
+    <section class="card" role="alertdialog" aria-labelledby="leaves" aria-describedby="closes">
+      <h2 id="leaves">${leaves(current())}</h2>
+      <p id="closes">You’ve been waiting for <time></time>. ${way === 'rank' ? 'Leaving ends the search.' : 'Leaving closes the lobby, and its link and code stop working.'}</p>
+      <div class="row"><button data-do="lobby" data-first class="main">Stay in the lobby</button><button data-do="part">Leave and ${leaving!.goal}</button></div>
+    </section>`
   /** Where a player waits for another: who is there, who is awaited and who can join. */
   const lobby = () => {
     const { foe = null, widened = false, room } = online?.link ?? {}
@@ -394,11 +415,11 @@ function start() {
       <p class="note">They open the link, or type in the code under “Enter a code”.</p>`
     return `
     <section class="card">
-      <h2>${ranked ? 'Looking for a ranked match' : hostedSort ? `${named()}, weekly challenge` : named()}</h2>
+      <h2>${ranked ? 'Looking for a ranked match' : hostedSort ? `${named(current())}, weekly challenge` : named(current())}</h2>
       ${hosted && !hostedSort ? chips(hosted) : `<p>${hostedSort ? about(ruleBy(hosted)) : 'First to 7, by the standard rules.'}</p>`}
       <div class="seats"><p>${dot(saved.name)}<b>${saved.name}</b><small>You</small></p><p role="status"${foe ? '' : ' class="empty"'}>${awaited}</p></div>
       ${foe ? '' : ranked ? `<p class="note">${widened ? 'Nobody at your level is looking right now, so you’ll play whoever turns up. Losing to somebody much better costs very little.' : SEEN}</p>` : invite}
-      <div class="row">${held ? '<button data-do="resume" data-first class="main">Back to the match</button>' : foe ? '' : '<button data-do="practice" class="main">Play an AI while you wait</button>'}<button data-do="stop">Leave${held ? ' lobby' : ''}</button></div>
+      <div class="row">${held ? '<button data-do="resume" data-first class="main">Back to the match</button>' : foe ? '' : '<button data-do="practice" class="main">Play an AI while you wait</button>'}<button data-do="home">Main menu</button><button data-do="stop">Leave lobby</button></div>
     </section>`
   }
   /** Taking the place in a game that was picked. */
@@ -411,13 +432,15 @@ function start() {
       <p role="status">Connecting. This takes a few seconds.</p>
       <div class="pulse"></div>
     </section>`
-    const open = (games ?? []).filter((g) => g.custom && !g.mode && g.id !== online?.link.room?.id)
+    const list = (games ?? []).filter((g) => g.custom && !g.mode && g.id !== online?.link.room?.id)
+    const none = !reached ? 'The open games can’t be reached. Trying again…' : !games ? 'Looking for open games…' : list.length ? '' : 'Nobody has a custom game open right now. Yours would be the first.'
     return `
     <section class="card menu">${back}
       <h2>Custom</h2>
-      <p role="status">${!reached ? 'The open games can’t be reached. Trying again…' : !games ? 'Looking for open games…' : open.length ? 'Join one of these games, or make your own.' : 'Nobody has a custom game open right now. Make the first one.'}</p>
-      <div class="ranks">${open.map((g, i) => `<button data-join="${g.id}" ${i ? '' : 'data-first'} style="--c:${colorOf(g.name)};--s:20px"><i></i><b>${g.name}</b>${chips(g.custom)}</button>`).join('')}</div>
-      <div class="ways plain"><button data-do="custom" class="main" ${open.length ? '' : 'data-first'}><b>Create a game</b><small>Choose the rules, then open it to anybody or a friend</small></button></div>
+      <div class="ways"><button data-do="custom" data-first class="main">${ICON.add}<b>Create a game</b><small>Choose the rules, then open it to anybody or a friend</small></button></div>
+      <h3 class="title games">Open games<span role="status">${list.length ? `${list.length} to join` : ''}</span></h3>
+      <p role="status">${none}</p>
+      <div class="ranks">${list.map((g) => `<button data-join="${g.id}" style="--c:${colorOf(g.name)};--s:16px"><i></i><b>${g.name}</b><em>Join</em>${chips(g.custom)}</button>`).join('')}</div>
     </section>`
   }
   const entering = () => `
@@ -495,14 +518,14 @@ function start() {
     const foe = rival?.name
     if (duel && aside) return `
     <section class="card"><h2>The ball is still in play</h2>
-      <p>You have used your ${PAUSES} pauses for this match.${warning()}</p>
+      <p>${SPENT}${warning()}</p>
       <div class="row"><button data-do="resume" data-first class="main">Keep playing</button><button data-do="settings">Settings</button><button data-do="home">Leave</button></div>
     </section>`
     const theirs = duel?.holder === 1
     return `
     <section class="still"><h2 class="block">Paused</h2>
       <div class="then">
-        ${!duel ? '' : `<p${duel.late ? ` class="ask">${STILL}` : `>${theirs ? `${foe} paused the match.` : `You have ${duel.pauses || 'no'} ${duel.pauses === 1 ? 'pause' : 'pauses'} left in this match.`}${warning()}`}</p><p id="until"></p>`}
+        ${!duel ? '' : `<p${duel.late ? ` class="ask">${STILL}` : `>${theirs ? `${foe} paused the match.` : asking ? `Waiting for ${foe}. The pause starts once they’re back.` : pausesLeft(duel)}${warning()}`}</p><p id="until"></p>`}
         <div class="row"><button data-do="resume" ${theirs ? 'id="wait"' : 'data-first class="main"'}>Resume</button>${duel ? '' : '<button data-do="again">Start over</button>'}<button data-do="settings">Settings</button><button data-do="home">${duel ? 'Leave' : 'Main menu'}</button></div>${still()}
         ${duel?.late ? stay() : ''}
       </div>
@@ -514,7 +537,6 @@ function start() {
     const duel = online?.duel
     if (!duel) return
     const own = Math.ceil(duel.ownFor * TICK)
-    $('stop').setAttribute('aria-disabled', String(!!own && duel.holder === 1))
     if (!until) return
     const end = duel.endsIn === null ? null : Math.ceil(duel.endsIn * TICK)
     const say = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text }
@@ -549,25 +571,51 @@ function start() {
     </section>`
   }
 
+  /** What the pause button can do now, and if nothing, why. */
+  let stop = ''
+  function showStop() {
+    if (mode !== 'found' && mode !== 'play' && mode !== 'pause') return
+    const { icon, text, label, blocked } = pausing({ mode, duel: online?.duel, foe: rival?.name, over: ending > 0, aside })
+    if (stop === (stop = [icon, text, label].join())) return
+    $('stop').innerHTML = `${ICON[icon]}${text && `<span>${text}</span>`}`
+    $('stop').setAttribute('aria-label', label)
+    $('stop').title = label
+    $('stop').setAttribute('aria-disabled', String(blocked))
+  }
+
   /** Whose game was picked. */
   let wanted = ''
   function joinGame({ id, name, custom, mode }: OpenGame, on: typeof from) {
-    wanted = name
-    from = on
-    goOnline({ join: id }, custom, mode)
-    backdrop(custom)
-    show('online')
+    part(`join ${name}`, () => {
+      wanted = name
+      from = on
+      goOnline({ join: id }, custom, mode)
+      backdrop(custom)
+      show('online')
+    })
   }
+  /** Do something that closes the lobby. If one is open, the player is asked first. */
+  function part(goal: string, then: () => void) {
+    if (!waiting()) return then()
+    leaving = { goal, then, spot: pressed }
+    step()
+    paint(true)
+  }
+  /** The last button or link that was used. */
+  let pressed: string | null = null
   /** Go to a lobby for the game that was chosen. If one is open already, it stays. */
   function gather(to: 'host' | 'private' | 'rank') {
-    if (waiting() && hosted === custom && hostedSort === sort && (way === 'rank') === (to === 'rank')) {
+    const lobby: Lobby = { way: to, rules: custom, mode: sort }
+    if (waiting() && alike(current(), lobby)) {
       hostedRoot = root
-      if (to !== 'rank') admit(to === 'host')
-    } else {
+      if (to === 'host') admit(true)
+      return does.lobby()
+    }
+    part(opens(lobby), () => {
       dropCode()
       goOnline(to, custom, sort)
-    }
-    does.lobby()
+      does.lobby()
+    })
   }
   /** Let anybody join the lobby, or only a friend. */
   function admit(anybody: boolean) {
@@ -746,6 +794,8 @@ function start() {
 
   /** Pause, or open the same screen while the match goes on if this player has no pause to take. */
   function hold() {
+    // The last point was just played, and the result comes by itself.
+    if (ending > 0) return step()
     const duel = online?.duel
     aside = !!duel && !duel.canPause
     if (duel && !aside) {
@@ -814,7 +864,13 @@ function start() {
 
   /** One screen back. */
   function goBack() {
-    if (inSettings) {
+    if (leaving) {
+      const { spot } = leaving
+      leaving = null
+      if (mode !== 'home') step()
+      paint(true)
+      if (spot) $('sheet').querySelector<HTMLElement>(spot)?.focus()
+    } else if (inSettings) {
       inSettings = false
       if (holder === 1) ask = null
       if (mode !== 'home') step()
@@ -835,7 +891,7 @@ function start() {
       else hub()
     }
     else if (held) show('pause')
-    else if (mode === 'wait') does.stop()
+    else if (mode === 'wait') whence()
     else if (mode === 'pause') does.resume()
     else if (mode === 'lost' || mode === 'over' || joins()) whence()
     else if (mode === 'custom' && canMeet) does.online()
@@ -901,6 +957,11 @@ function start() {
       if (!held) backdrop(hosted)
       show('wait')
     },
+    part: () => {
+      const { then } = leaving!
+      leaving = null
+      then()
+    },
     stop: () => { quit(); if (held) show('pause'); else if (mode === 'wait') whence(); else paint() },
     online: () => { if (!canMeet) return does.custom(); games = null; visit('online'); look() },
     rank: () => {
@@ -908,14 +969,26 @@ function start() {
       visit(account === 'in' ? 'versus' : 'account')
       if (account === 'in') gather('rank')
     },
-    signIn: () => {
+    signIn: () => part('sign in', () => {
+      quit()
       // The page may load again on the way, and then goes on from here.
       history.replaceState(history.state, '', '?ranked')
       shut = false
+      paint(true)
       signIn().catch(() => { shut = true }).then(() => paint())
-    },
+    }),
     stay: () => { staying = true },
-    settings: () => { if (holder === 1) ask = 'pause'; inSettings = true; step(); paint(true) },
+    settings: () => {
+      if (mode === 'play' && ending > 0) {
+        ending = 0
+        show('over')
+      } else if (mode === 'play') hold()
+      if (holder === 1) ask = 'pause'
+      inSettings = true
+      leaving = null
+      step()
+      paint(true)
+    },
     glide: () => set({ stopOnLift: false }),
     halt: () => set({ stopOnLift: true }),
     left: () => set({ burstLeft: true }),
@@ -935,7 +1008,13 @@ function start() {
     },
   }
   $('ui').addEventListener('click', (e) => {
+    const link = (e.target as Element).closest('a')
     const b = (e.target as Element).closest('button')
+    pressed = spotOf(link ?? b)
+    if (link && waiting() && !(e.ctrlKey || e.metaKey || e.shiftKey)) {
+      e.preventDefault()
+      part(link.dataset.goal!, () => { quit(); location.assign(link.href) })
+    }
     if (!b) return
     if (b.dataset.level) begin(+b.dataset.level)
     else if (b.dataset.join) { const game = games?.find((g) => g.id === b.dataset.join); if (game) joinGame(game, 'online') }
@@ -953,6 +1032,7 @@ function start() {
   })
   $('ui').addEventListener('submit', (e) => {
     e.preventDefault()
+    pressed = '#code'
     void enter($<HTMLInputElement>('code').value)
   })
   $('stop').onclick = () => { if (mode === 'play') hold(); else if (mode === 'pause') does.resume(); $('stop').blur() }
@@ -983,7 +1063,7 @@ function start() {
     // In menus the arrows go from button to button.
     const step = ['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(e.code) ? 1 : ['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code) ? -1 : 0
     if (!step) return
-    const all = [...document.querySelectorAll<HTMLElement>(mode === 'replay' ? '#film button' : '#sheet :is(button, a, input)')]
+    const all = [...document.querySelectorAll<HTMLElement>(mode === 'replay' && !inSettings ? '#film button' : '#sheet :is(button, a, input)')]
     const i = all.indexOf(document.activeElement as HTMLElement)
     all[(i < 0 ? (step > 0 ? 0 : -1) + all.length : i + step + all.length) % all.length]?.focus()
     e.preventDefault()
@@ -1095,7 +1175,7 @@ function start() {
     const el = document.getElementById('ping')
     if (!el || !online) return
     const { ping, path } = online.link
-    const text = ping === null ? '' : `${Math.round(ping)} ms · ${path ?? 'Direct'}`
+    const text = ping === null ? '' : `${Math.round(ping)} ms${innerWidth > 520 ? ` · ${path ?? 'Direct'}` : ''}`
     if (el.textContent !== text) el.textContent = text
     el.className = ping === null || ping < 80 ? '' : ping < 160 ? 'so' : 'bad'
   }
@@ -1118,20 +1198,25 @@ function start() {
       heed(duel.events())
       match = duel.shown()
       follow(duel)
-      if (mode === 'found' && !duel.rest) face()
+      if (mode === 'found' && !duel.rest) {
+        const open = inSettings
+        face()
+        if (open) does.settings()
+      }
     }
     count()
     showTime()
+    showStop()
     if (turned()) {
       if (mode === 'weekly') does.weekly()
       else paint()
     }
     if (mode === 'pause') tell()
     if (ending > 0 && (ending -= dt) <= 0 && (mode === 'play' || mode === 'pause')) show('over')
-    if (mode === 'replay' && at >= tape.inputs.length && (ending = ending > 0 ? ending : 1.2) - dt <= 0) show('over')
+    if (mode === 'replay' && !inSettings && at >= tape.inputs.length && (ending = ending > 0 ? ending : 1.2) - dt <= 0) show('over')
     return dt
   }
-  const going = () => mode !== 'over' && !held && (mode !== 'pause' || !!online?.duel)
+  const going = () => mode !== 'over' && !held && !(mode === 'replay' && inSettings) && (mode !== 'pause' || !!online?.duel)
   function frame(now: number) {
     requestAnimationFrame(frame)
     const dt = advance(now)

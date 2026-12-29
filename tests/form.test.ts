@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alike, press } from '../src/play/rules'
+import { sameCourt, press } from '../src/play/rules'
 
 /** The rules after these buttons, one after the other. */
 const after = (text: string, ...buttons: string[]) => buttons.reduce((rules, button) => press(button, rules), text)
@@ -28,6 +28,6 @@ describe('the buttons that set the rules', () => {
 })
 
 it('the match behind the screen can go on unless something came to the court or left it', () => {
-  expect(alike('stars:twin', 'points:9, ball:60, paddle:800, size:60, stamina:off, bursts:3, stars:twin')).toBe(true)
-  for (const other of ['', 'stars:twin, spin:wild', 'powerups:often, stars:twin', 'stars:twin, event:snow']) expect(alike('stars:twin', other)).toBe(false)
+  expect(sameCourt('stars:twin', 'points:9, ball:60, paddle:800, size:60, stamina:off, bursts:3, stars:twin')).toBe(true)
+  for (const other of ['', 'stars:twin, spin:wild', 'powerups:often, stars:twin', 'stars:twin, event:snow']) expect(sameCourt('stars:twin', other)).toBe(false)
 })
