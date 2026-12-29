@@ -14,11 +14,13 @@ import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, ACCOUNT_PAGE, followAccount, signIn } from '../net/account'
 import { canMeet, dropCode, findGame, followGames, followInvitation } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
+import { star } from '../star'
 import { toCode, type Invitation, type OpenGame, type Way } from '../net/room'
 import { Session, type Ending } from '../net/session'
 import { Court, YOU } from './court'
 import { banner, eventsPage, prize } from './events'
 import { Hands, type Means } from './hands'
+import { paddles } from './paddles'
 import './style.css'
 
 /** `home` leads to the bots, to the list of games `online` and to `custom` games. `events` shows what can be earned. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is for an opponent. `found` counts down to an online match. `lost` is an online game that has come to an end. */
@@ -138,8 +140,7 @@ function start() {
   function attract(custom = '') {
     match = new Match(seed(), { custom })
     bots = [new Bot(LEVELS[5], 0, seed()), new Bot(LEVELS[4], 1, seed())]
-    court.you = YOU
-    court.foe = hue(1)
+    court.dress(YOU, hue(1))
     court.clear()
   }
 
@@ -182,7 +183,7 @@ function start() {
   let painted = ''
   function paint(fresh = false) {
     const l = LEVELS[saved.level]
-    $('who').innerHTML = inMenu() ? '' : rival ? `${dot(rival.name)}<b>${rival.name}</b> <span id="ping"></span>` : `<i style="--c:${l.color}"></i><b>${l.name}</b> <span>${l.label}</span>`
+    $('who').innerHTML = inMenu() ? '' : rival ? `${dot(rival.name)}<b>${rival.name}</b> ${rank(rival.session.ranked?.leagues?.foe)}<span id="ping"></span>` : `<i style="--c:${l.color}"></i><b>${l.name}</b> <span>${l.label} AI</span>`
     const found = online?.link.foe
     const search = !waiting() || mode === 'wait' ? '' : `<button data-do="lobby">${found ? `${found.name} is here<span>. Connecting…</span>` : WAITS()}</button>`
     if (searched !== search) $('search').innerHTML = searched = search
@@ -220,6 +221,7 @@ function start() {
   /** On the screens of a match against a bot: the place in line is still there. */
   const still = () => !waiting() ? '' : `
       <div class="line"><i class="pulse"></i><p><b>${WAITS()}</b> <time></time><br>You’re still in line. Your match starts by itself.</p><button data-do="lobby">Back to waiting</button></div>`
+  const rank = (league?: string) => (league ? `<span class="rank">${star(league)}<span>${league} rank</span></span>` : '')
   const dot = (name: string) => `<i class="dot" style="--c:${colorOf(name)}"></i>`
   const back = '<button data-do="back" class="back">' + ICON.back + 'Back</button>'
   const choice = (id: string, label: string, options: [does: string, text: string, on: boolean][], off = false) => `
@@ -267,7 +269,7 @@ function start() {
     </section>`
   const rivals = () => `
     <section class="card menu">${back}
-      <h2>Choose your rival</h2>
+      <h2>Choose an AI rival</h2>
       ${custom ? `${chips(custom)}<p class="note">Custom matches don’t count in your results.</p>` : ''}
       <div class="ranks">${LEVELS.map((l, i) => {
         const won = saved.won[i], lost = saved.lost[i]
@@ -312,12 +314,15 @@ function start() {
     paint()
   }
   const meantime = '<div class="row"><button data-do="practice" data-first class="main">Play an AI while you wait</button><button data-do="stop">Stop waiting</button></div>'
-  const arrival = () => `
+  const arrival = () => {
+    const { you, foe } = rival!.session.ranked?.leagues ?? {}
+    return `
     <section class="found"><h2>Match found</h2>
-      <p class="big"><span>${dot(saved.name)}${saved.name}</span> <small>against</small> <span>${dot(rival!.name)}${rival!.name}</span></p>
+      <p class="big"><span>${dot(saved.name)}${saved.name}${rank(you)}</span> <small>against</small> <span>${dot(rival!.name)}${rival!.name}${rank(foe)}</span></p>
       ${chips(match.custom)}
       <p>${online?.link.room?.ranked ? 'Your ranked match' : 'Your match'} starts in</p><p id="starts" class="block"></p>
     </section>`
+  }
   const linkTo = (code: string) => `${location.origin}/play?join=${code}`
   const canShare = !!navigator.share && matchMedia('(pointer: coarse)').matches
   /** Whether the link was copied just now. `false` if the browser would not. */
@@ -332,7 +337,7 @@ function start() {
     </section>` : `
     <section class="card">${back}
       <h2>Climb the leaderboard</h2>
-      <p>Find a match against somebody at your level, win points and earn your league. You need a Stay Put Games account for that. Everything else works without one.</p>
+      <p>Find a match against somebody at your level, win points and earn your star. You need a Stay Put Games account for that. Everything else works without one.</p>
       <p class="note">${PUBLIC}</p>
       <p class="ask" role="status">${shut ? 'Sign-in can’t be reached right now. Try again in a minute.' : ''}</p>
       <div class="row"><button data-do="signIn" data-first class="main">Sign in or create an account</button><button data-do="online">Play online instead</button></div>
@@ -436,7 +441,7 @@ function start() {
     const text = !counts ? `This match didn’t count. You two had already met ${MEETINGS} times today.`
       : !verdict ? 'Checking the result…'
       : placing !== undefined ? `Placement match ${PLACEMENT - placing} of ${PLACEMENT}`
-      : `<b>${verdict.change < 0 ? '−' : '+'}${Math.abs(verdict.change)}</b> Your rating is ${rating}, ${league}.`
+      : `<b>${verdict.change < 0 ? '−' : '+'}${Math.abs(verdict.change)}</b> Your rating is ${rating}, ${rank(league)}.`
     const how = mode === 'lost' && counts && verdict ? (verdict.won ? 'You win. ' : 'This counts as a defeat. ') : ''
     return `<p class="verdict" role="status">${how}${text}</p>`
   }
@@ -610,15 +615,14 @@ function start() {
     tape = new Tape(s, { custom })
     match = tape.start()
     bots = [new Bot(LEVELS[level], 1, seed())]
-    court.you = YOU
-    court.foe = hue(level)
+    court.dress(YOU, hue(level))
     ready()
   }
   /** Go to the court where the online match is played. */
   function face() {
-    const [mine, theirs] = [saved.name, rival!.name].map(colorOf)
-    court.you = light(mine)
-    court.foe = light(theirs === mine ? '#ffffff' : theirs)
+    const { ranked } = rival!.session
+    const [mine, theirs] = paddles({ name: saved.name, league: ranked?.leagues?.you }, { name: rival!.name, league: ranked?.leagues?.foe })
+    court.dress(light(mine), light(theirs), !!ranked)
     if (before) {
       before = null
       court.clear()

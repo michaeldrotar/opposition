@@ -1,5 +1,7 @@
 import { dayName, eventOn, EVENTS } from '../core/calendar'
+import { change, LEAGUES, START } from '../core/rank'
 import { randoms } from '../core/sim'
+import { drawSky, followWidth } from './sky'
 
 /** The drawings and small tables of the page, which stand still. */
 const $ = (i: string) => document.getElementById(i)!
@@ -31,10 +33,9 @@ const race = (p: number, n: number) => {
 }
 const odds = () => {
   const p = Number(($('odd') as HTMLInputElement).value) / 100,
-    g = race(p, 7),
-    v = [p, g, race(g, 2), 1 - (1 - p) ** 7]
+    v = [p, race(p, 7), 1 - (1 - p) ** 7]
   v.forEach((x, i) => {
-    $('o' + i).textContent = x < 0.01 ? 'under 1%' : i === 3 && x > 0.99 ? 'over 99%' : Math.round(x * 100) + '%'
+    $('o' + i).textContent = x < 0.01 ? 'under 1%' : i === 2 && x > 0.99 ? 'over 99%' : Math.round(x * 100) + '%'
     if (i) $('t' + i).style.width = x * 100 + '%'
   })
 }
@@ -55,40 +56,17 @@ $('motes').innerHTML = [
   )
   .join('')
 
-$('stars').innerHTML = [
-  ['Proxima', 'Red dwarf', '#ff5a3c', 14],
-  ['Arcturus', 'Orange', '#ff9a4d', 20],
-  ['Sol', 'Yellow', '#ffd766', 26],
-  ['Procyon', 'Pale yellow', '#fff3d0', 32],
-  ['Vega', 'White', '#dfe8ff', 38],
-  ['Rigel', 'Blue-white', '#a6c4ff', 46],
-  ['Alnitak', 'Blue giant', '#6f9bff', 56],
-]
-  .map(([n, d, c, s]) => `<div><i style="--c:${c};--s:${s}px"></i><b>${n}</b><small>${d}</small></div>`)
+$('stars').innerHTML = LEAGUES.map(({ name, kind, color }, i) => `<div><i style="--c:${color};--s:${56 - i * 7}px"></i><b>${name}</b><small>${kind}</small></div>`)
+  .reverse()
   .join('')
 
 {
-  const r = randoms(31),
-    names = ['Juno', 'Tamsin', 'Oriel', 'Bex', 'Kestrel', 'Pip', 'Nadir', 'Wren'],
-    P = [
-      [300, 92],
-      [418, 150],
-      [196, 168],
-      [478, 72],
-      [108, 88],
-      [340, 232],
-      [500, 236],
-      [150, 252],
-    ],
-    col = ['#6f9bff', '#86abff', '#a6c4ff', '#c2d5ff', '#dfe8ff', '#dfe8ff', '#fff3d0', '#fff3d0']
-  let h = '<defs><filter id="bl" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="7"/></filter></defs>'
-  for (let i = 0; i < 150; i++) h += `<circle cx="${(r() * 600) | 0}" cy="${(r() * 320) | 0}" r="${(r() * 1.3 + 0.3).toFixed(1)}" fill="#cdd9ff" opacity="${(r() * 0.6 + 0.15).toFixed(2)}"/>`
-  h += `<path d="M${[4, 2, 0, 1, 3].map((i) => P[i]).join('L')}M${P[2]}L${P[7]}M${P[0]}L${P[5]}L${P[6]}L${P[1]}" fill="none" stroke="#86abff" opacity=".4"/>`
-  P.forEach(([x, y], i) => {
-    const s = 10 - i * 0.85
-    h += `<circle cx="${x}" cy="${y}" r="${s * 1.7}" fill="${col[i]}" filter="url(#bl)"/><circle cx="${x}" cy="${y}" r="${s * 0.7}" fill="#fff"/><text x="${x}" y="${y + 29}" text-anchor="middle" fill="#dfe6ff" font-size="16" font-family="Outfit Variable,sans-serif">${names[i]}</text>`
-  })
-  $('sky').innerHTML = h + '<text x="16" y="306" fill="#a3aed2" font-size="14" font-family="Outfit Variable,sans-serif">Sample season</text>'
+  const settled = (gap: number) => change({ rating: START, played: 100 }, START + gap, true)
+  $('points').textContent = `Beat an equal for ${settled(0)} points. Beat somebody 200 points above you for ${settled(200)}, or 200 below for ${settled(-200)}. A loss to an equal costs what a win brings. Your first matches of a season count for more, up to ${change({ rating: START, played: 0 }, START, true)} points against an equal.`
+  const sky = document.querySelector<SVGSVGElement>('#sky')!
+  const names = ['Teal Narwhal', 'Amber Falcon', 'Pink Gecko', 'Silver Otter', 'Blue Hippopotamus', 'Red Panda', 'Lime Walrus', 'Golden Lemur', 'Coral Moose', 'Purple Zebra', 'Green Camel']
+  const players = names.map((name, i) => ({ name, league: LEAGUES[Math.floor(i / 2.2)].name }))
+  followWidth(sky, () => drawSky(sky, players, 31))
 }
 
 const mini = (s: string) =>

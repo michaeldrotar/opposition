@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import { carry, change, leagueOf, MEETINGS, PLACEMENT, seasonOf, START } from '../src/core/rank'
 import { Match, ONLINE, RULES } from '../src/core/sim'
 import { fromFilm, signed } from '../src/net/witness'
-import type { Standing, Verdict } from '../src/net/room'
+import type { Leagues, Standing, Verdict } from '../src/net/room'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
@@ -28,12 +28,15 @@ const playerOf = (ctx: QueryCtx, user: string) =>
   ctx.db.query('players').withIndex('by_user', (q) => q.eq('user', user)).order('desc').first()
 
 export async function start(ctx: MutationCtx, host: Member, guest: Member) {
-  const contender = ({ token, name, key, user }: Member) => ({ token, name, key: key!, user: user! })
+  const contender = async ({ token, name, key, user }: Member) => {
+    const { rating, played } = await placeOf(ctx, user!)
+    return { token, name, key: key!, user: user!, ...(played >= PLACEMENT && { league: leagueOf(rating) }) }
+  }
   const pair = [host.user!, guest.user!].sort().join(' ')
   const today = await ctx.db.query('matches').withIndex('by_pair', (q) => q.eq('pair', pair).gt('_creationTime', Date.now() - dayMs)).collect()
   const counts = today.filter((m) => m.counts && m.result?.winner !== 'void').length < MEETINGS
   const seed = crypto.getRandomValues(new Int32Array(1))[0]
-  return ctx.db.insert('matches', { host: contender(host), guest: contender(guest), pair, seed, rules: RULES, counts, broken: [] })
+  return ctx.db.insert('matches', { host: await contender(host), guest: await contender(guest), pair, seed, rules: RULES, counts, broken: [] })
 }
 
 async function rate(ctx: MutationCtx, { user, name }: Ranked['host'], rating: number, won: boolean) {
@@ -114,16 +117,17 @@ const standing = ({ name, rating, won, lost, placed }: Doc<'players'>): Standing
   name, won, lost, ...(placed ? { rating, league: leagueOf(rating) } : { placing: PLACEMENT - won - lost }),
 })
 
-/** What a player may know about their match: its seed, and its result once there is one. */
+/** What a player may know about their match: its seed, both leagues when it began, and its result once there is one. */
 export const follow = query({
   args: { match: v.id('matches'), token: v.string() },
-  handler: async (ctx, { match: id, token }): Promise<{ seed: number; counts: boolean; verdict?: Verdict } | null> => {
+  handler: async (ctx, { match: id, token }): Promise<{ seed: number; counts: boolean; leagues: Leagues; verdict?: Verdict } | null> => {
     const match = await ctx.db.get(id)
     const side = sideOf(match, token)
     if (!match || !side) return null
     const { seed, counts, result } = match
     const player = result && (await playerOf(ctx, match[side].user))
-    return { seed, counts, ...(result && { verdict: { won: result.winner === side, change: result[side], ...(player && { you: standing(player) }) } }) }
+    const leagues = { you: match[side].league, foe: match[otherSide(side)].league }
+    return { seed, counts, leagues, ...(result && { verdict: { won: result.winner === side, change: result[side], ...(player && { you: standing(player) }) } }) }
   },
 })
 
@@ -140,7 +144,7 @@ export const board = query({
   handler: async (ctx, { season }): Promise<{ top: (Standing & { you: boolean })[]; you: Standing | null }> => {
     const user = (await ctx.auth.getUserIdentity())?.subject
     const top = await ctx.db.query('players').withIndex('by_rating', (q) => q.eq('season', season).eq('placed', true)).order('desc').take(listed)
-    const you = user && (await playerOf(ctx, user))
-    return { top: top.map((p) => ({ ...standing(p), you: p.user === user })), you: !user ? null : you && you.season === season ? standing(you) : { name: '', won: 0, lost: 0, placing: PLACEMENT } }
+    const you = user && (await ctx.db.query('players').withIndex('by_user', (q) => q.eq('user', user).eq('season', season)).unique())
+    return { top: top.map((p) => ({ ...standing(p), you: p.user === user })), you: !user ? null : you ? standing(you) : { name: '', won: 0, lost: 0, placing: PLACEMENT } }
   },
 })

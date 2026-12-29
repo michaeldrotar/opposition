@@ -2,7 +2,6 @@ import { ConvexClient, ConvexHttpClient } from 'convex/browser'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { seasonOf } from '../core/rank'
 import { RULES } from '../core/sim'
 import type { Invitation, OpenGame, RoomResponse, Way } from './room'
 import { newKeys, publicKey } from './witness'
@@ -60,9 +59,9 @@ export const dropCode = () => { code = undefined }
 /** The last place to be given up. Until then its game still has the code. */
 let left: Promise<unknown> = Promise.resolve()
 
-/** The best players of this season, now and on every change. `null` if they cannot be asked for. */
-export const followBoard = (on: (board: FunctionReturnType<typeof ranked.board> | null) => void) =>
-  once(client().onUpdate(ranked.board, { season: seasonOf(Date.now()) }, on, () => on(null)))
+/** The best players of a season, now and on every change. `null` if they cannot be asked for. */
+export const followBoard = (season: number, on: (board: FunctionReturnType<typeof ranked.board> | null) => void) =>
+  once(client().onUpdate(ranked.board, { season }, on, () => on(null)))
 
 /** One player's place in a game, with a token that nobody else knows. */
 export class Seat {

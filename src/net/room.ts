@@ -27,6 +27,8 @@ export function toCode(text: string) {
 }
 /** A player's place: a rating and a league, or how many matches are left until they get one. */
 export interface Standing { name: string; won: number; lost: number; rating?: number; league?: string; placing?: number }
+/** The leagues that both players of a ranked match had when it began, if they were placed. */
+export interface Leagues { you?: string; foe?: string }
 export interface Verdict { won: boolean; change: number; you?: Standing }
 /** How to get into a game: join one, host one that is on the list or one that is not (`private`), or be brought together with somebody else for a ranked match. */
 export type Way = { join: string } | 'host' | 'private' | 'rank'

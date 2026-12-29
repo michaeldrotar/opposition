@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { Bot, LEVELS } from '../src/core/bots'
-import { carry, MEETINGS, PLACEMENT, seasonOf, START } from '../src/core/rank'
+import { carry, MEETINGS, PLACEMENT, seasonKey, seasonOf, seasonsUntil, START } from '../src/core/rank'
 import { Match, ONLINE, RULES, type Input } from '../src/core/sim'
 import { leaseMs, type Room } from '../src/net/room'
 import { newKeys, publicKey, sign, toFilm } from '../src/net/witness'
@@ -74,6 +74,15 @@ it('ranks a match between two accounts, and moves a new player further than a se
   const [won, lost] = await finish('host')
   expect(won).toMatchObject({ won: true, change: 32, you: { name: 'Red Otter', won: 1, lost: 0, placing: PLACEMENT - 1 } })
   expect(lost).toMatchObject({ won: false, change: -12, you: { rating: 988, won: 5, lost: 6 } })
+})
+it('tells both players the ranks they began with, if they were placed', async () => {
+  await rated('bo', 1049)
+  const { a, b, match } = await meet()
+  await quit(match, a)
+  await pass(16_000)
+  expect((await see(match, b))!.verdict!.you!.league).toBe('Procyon')
+  expect((await see(match, a))!.leagues).toEqual({ foe: 'Sol' })
+  expect((await see(match, b))!.leagues).toEqual({ you: 'Sol' })
 })
 it('lets nobody gain by trading wins', async () => {
   await rated('ada', 1000)
@@ -191,7 +200,7 @@ it('lists players once they are placed, the best first', async () => {
   const { top, you } = await board('ada')
   expect(top.map((p) => [p.name, p.won, p.lost, p.you])).toEqual([['Red Otter', PLACEMENT, 0, true], ['Blue Hippopotamus', 0, PLACEMENT, false]])
   expect(top[0].rating! - START).toBe(START - top[1].rating!)
-  expect(you).toMatchObject({ rating: top[0].rating, league: 'Skilled' })
+  expect(you).toMatchObject({ rating: top[0].rating, league: 'Procyon' })
   expect(JSON.stringify(top)).not.toMatch(/ada|"bo"/)
 })
 
@@ -204,13 +213,17 @@ it('starts a season halfway back, with an empty leaderboard, and keeps the last 
   await rated('bo', carry(1300))
   const [won] = await finish('host')
   expect(won).toMatchObject({ change: 32, you: { won: 1, lost: 0, placing: PLACEMENT - 1 } })
-  expect((await board(old)).top).toMatchObject([{ rating: 1300, you: true }])
+  expect(await board(old)).toMatchObject({ top: [{ rating: 1300, league: 'Rigel', you: true }], you: { rating: 1300, league: 'Rigel' } })
 })
 
 it('starts the first season with the first ranked match, before the year does', () => {
   const at = (...day: [number, number, number]) => seasonOf(Date.UTC(...day))
   expect(at(2026, 11, 29)).toBe(at(2027, 2, 31))
   expect(at(2027, 3, 1)).toBe(at(2027, 2, 31) + 1)
+})
+it('lists every season so far, the latest first', () => {
+  expect(seasonsUntil(Date.UTC(2026, 11, 29)).map(seasonKey)).toEqual(['2027-1'])
+  expect(seasonsUntil(Date.UTC(2028, 1, 1)).map(seasonKey)).toEqual(['2028-1', '2027-4', '2027-3', '2027-2', '2027-1'])
 })
 
 /** What Clerk sends when an account is deleted. */

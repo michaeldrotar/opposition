@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leaderboard · Opposition</title>
-<meta name="description" content="The best Opposition players, ranked by the matches they’ve won.">
+<meta name="description" content="The best hundred Opposition players of each season are the stars of its sky.">
 <meta name="theme-color" content="#04060d">
 <link rel="canonical" href="https://opposition.stayputgames.com/leaderboard">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -14,18 +14,29 @@
 </head>
 <body>
 <stay-put-header role="navigation" aria-label="Stay Put Games"><a href="https://www.stayputgames.com/">Stay Put Games</a></stay-put-header>
-<main class="privacy">
+<main class="privacy board">
   <p><a class="home" href="/">Opposition</a></p>
   <h1>Leaderboard</h1>
   <p id="season"></p>
   <p id="you" role="status"></p>
   <p id="state" role="status">Loading…</p>
-  <table id="ranking" hidden>
-    <caption>The 100 best players of this season</caption>
-    <thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">League</th><th scope="col">Rating</th><th scope="col">Won</th><th scope="col">Lost</th></tr></thead>
+  <p id="skip" hidden><a href="#ranking">Go to the list</a></p>
+  <svg id="sky" class="map" role="img" aria-label="The sky of this season"></svg>
+  <p><a class="play" href="/play?ranked">Play ranked</a></p>
+  <table id="ranking" tabindex="-1" hidden>
+    <caption>The best players of the season, up to 100</caption>
+    <thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Rank</th><th scope="col">Rating</th><th scope="col">Won</th><th scope="col">Lost</th></tr></thead>
     <tbody></tbody>
   </table>
-  <p><a class="play" href="/play?ranked">Play ranked</a></p>
+
+  <h2>Seasons</h2>
+  <p id="first" hidden>When this season ends, its sky stays here for good.</p>
+  <ul id="seasons"></ul>
+
+  <h2>Ranks</h2>
+  <p>Your rating decides which star you are. In ranked matches your paddle has its colour, once you’re placed.</p>
+  <ul id="ranks"></ul>
+  <p>The AIs are named after the same stars, but that isn’t their rank. Beating Vega doesn’t make you Vega.</p>
 
   <h2>How it works</h2>
   <ul>
@@ -33,7 +44,7 @@
     <li>The game looks for somebody at your level. If nobody turns up within 30 seconds, you play whoever else is looking.</li>
     <li>You win more points for beating somebody better. Losing to a much better player costs very little.</li>
     <li>Your first 10 matches of a season move your rating the most, until the game knows how good you are. So the two players of a match can win and lose different amounts.</li>
-    <li>A season lasts three months, and the first one a few days longer. You get a league and a place here after 5 ranked matches in it.</li>
+    <li>A season lasts three months, and the first one a few days longer. You get a rank and a place here after 5 ranked matches in it.</li>
     <li>In a new season everybody starts halfway between their last rating and 1000.</li>
     <li>Leaving a match counts as a defeat, and so does a lost connection. If a pause runs out, both players lose.</li>
     <li>If you delete your account, your matches and your place here are deleted too.</li>

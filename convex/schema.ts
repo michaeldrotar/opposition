@@ -16,7 +16,14 @@ export const member = v.object({
 })
 
 export const side = v.union(v.literal('host'), v.literal('guest'))
-const contender = v.object({ token: v.string(), name: v.string(), key: v.bytes(), user: v.string() })
+const contender = v.object({
+  token: v.string(),
+  name: v.string(),
+  key: v.bytes(),
+  user: v.string(),
+  /** What they had when the match began, if they were placed. */
+  league: v.optional(v.string()),
+})
 
 export default defineSchema({
   /** A game is `open` until somebody joins, and again if they leave. */

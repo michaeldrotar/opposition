@@ -24,14 +24,20 @@ export const seasonName = (season: number) => season === FIRST ? 'First season, 
 /** What a player starts a new season with: halfway back to where everybody begins. */
 export const carry = (rating: number) => Math.round((rating + START) / 2)
 
-/** From the top. */
-export const LEAGUES: { name: string; from: number }[] = [
-  { name: 'Grandmaster', from: 1400 },
-  { name: 'Master', from: 1250 },
-  { name: 'Expert', from: 1150 },
-  { name: 'Skilled', from: 1050 },
-  { name: 'Regular', from: 950 },
-  { name: 'Casual', from: 850 },
-  { name: 'Newcomer', from: -Infinity },
+/** What the address of a season's leaderboard says, such as 2027-1. */
+export const seasonKey = (season: number) => `${Math.floor(season / 4)}-${(season % 4) + 1}`
+/** Every season so far, the latest first. */
+export const seasonsUntil = (now: number) => Array.from({ length: seasonOf(now) - FIRST + 1 }, (_, i) => seasonOf(now) - i)
+
+/** Real stars, from the hottest to the coolest. The bots have the same names, so always say that this is a rank. */
+export const LEAGUES: { name: string; kind: string; color: string; from: number }[] = [
+  { name: 'Alnitak', kind: 'Blue giant', color: '#6f9bff', from: 1400 },
+  { name: 'Rigel', kind: 'Blue-white', color: '#a6c4ff', from: 1250 },
+  { name: 'Vega', kind: 'White', color: '#dfe8ff', from: 1150 },
+  { name: 'Procyon', kind: 'Pale yellow', color: '#fff3d0', from: 1050 },
+  { name: 'Sol', kind: 'Yellow', color: '#ffd766', from: 950 },
+  { name: 'Arcturus', kind: 'Orange', color: '#ff9a4d', from: 850 },
+  { name: 'Proxima', kind: 'Red dwarf', color: '#ff5a3c', from: -Infinity },
 ]
 export const leagueOf = (rating: number) => LEAGUES.find((l) => rating >= l.from)!.name
+export const starColor = (league?: string) => LEAGUES.find((l) => l.name === league)?.color
