@@ -106,7 +106,7 @@ export function slide(input: HTMLInputElement, text: string) {
 }
 
 /** Whether two games differ in nothing but the basics, so that a match by one can go on by the other. */
-export function alike(a: string, b: string) {
+export function sameCourt(a: string, b: string) {
   const rest = (text: string) => customOf(writeOptions({ ...readOptions(text), ...Object.fromEntries([...ROWS, 'points'].map((key) => [key, 'normal'])) }))
   return rest(a) === rest(b)
 }

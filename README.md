@@ -28,15 +28,16 @@ Records and settings are kept in the browser. Those from the game’s old addres
 | Burst | Click | Burst button, or tap with a second finger | Space |
 | Pause | Button | Button | Esc or P |
 
-The pause button turns into a play button that resumes. The pointer stays visible over the court.
+The gear for the settings is at the top right of every screen, and during a match the pause button is next to it. While the match is paused, it’s a play button that resumes. The pointer stays visible over the court.
 
-Settings open from the gear in the menus and from **Settings** in the pause menu. They turn the sound and the rewards of holiday weeks on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
+Opening the settings during a match pauses it, and closing them leads to the pause menu. They turn the sound and the rewards of holiday weeks on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
 
 `M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen.
 
 Pausing an online match stops it for both players, and a countdown of three seconds comes before it goes on. It works the same in every online match:
 
-- Each player has three pauses in a match.
+- Each player has three pauses in a match. The button says how many are left. With none left, it and the gear still open their screens, which say that the ball is still in play.
+- When the player can’t pause for another reason, the button says why: the match hasn’t started or is over, or the other player has paused.
 - For the first 20 seconds only whoever paused can resume. After that, both can.
 - After a minute the game asks both players whether they are still there, and ends the match a minute later. Either can ask for another minute, up to five in the whole match. A match that ends this way has no winner.
 
@@ -50,15 +51,16 @@ The start screen asks what to play, and the next one who to play with:
 
 - **Versus** is the standard game: **Ranked**, **Unranked**, **Invite a friend** or **Against AI**.
 - **Weekly challenge** plays by the rules of the week: **Find a player**, **Invite a friend** or **Against AI**.
-- **Custom** lists the custom games that are open to anybody. **Create a game** changes the rules, and then **Create lobby** opens one for them.
+- **Custom** has **Create a game** at the top, which changes the rules, and then **Create lobby** opens one for them. The custom games that are open to anybody are listed below it.
 
 Everything but a match against an AI starts in a lobby. It names the kind of game and shows who is there and who is awaited:
 
 - **Anybody can join** is a switch. It starts on, or off for **Invite a friend**, and can change at any time. The lobby, its link and its code stay the same.
 - While it is on, the player meets whoever has waited longest for the same kind of game, or the next one to come. A custom game is also on the list.
 - **Invite a friend** has a link, which opens straight on the invitation, and a five-letter code to type in under **Enter a code** on the start screen. Both work whatever the switch says.
-- **Play an AI while you wait** picks a rival for a match by the same rules. The lobby stays open, and a badge says what the player is waiting for and leads back to it. The match is paused meanwhile, and **Back to the match** goes on with it.
-- **Leave** closes it. A match against an AI that was paused for it stays.
+- **Play an AI while you wait** picks a rival for a match by the same rules. The match is paused meanwhile, and **Back to the match** goes on with it.
+- **Main menu** keeps the lobby open. On every other screen a badge says what the player is waiting for and for how long, and leads back to it. So does choosing the same kind of game again. Anything that would close the lobby asks first.
+- **Leave lobby** closes it. A match against an AI that was paused for it stays.
 
 A ranked match has the same lobby without the switch and the invitation. When somebody is found, both players see who it is and count down five seconds to the match.
 
