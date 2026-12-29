@@ -440,36 +440,8 @@ figcaption {
 #weekly {
   background: linear-gradient(#0a0d1f, #070a18);
 }
-#weekly .two {
-  align-items: center;
-}
 #weekly a {
   color: var(--ice);
-}
-#weekly figure {
-  margin: 0;
-}
-#weekly .two b {
-  margin-right: 6px;
-  color: var(--ink);
-  font: 500 56px/1 var(--serif);
-}
-.course {
-  display: flex;
-  align-items: end;
-  gap: 6px;
-  height: 30px;
-  margin-top: 12px;
-}
-.course i {
-  width: 16px;
-  height: 14px;
-  border-radius: 4px;
-  background: #ff9a4d;
-}
-.course .won {
-  height: 30px;
-  background: #6ea8ff;
 }
 /* The weeks are tiles, five to a line. Each line is full, so that nothing is out of order. */
 #weeks {

@@ -279,8 +279,6 @@ h3 + .option { margin-top: 6px; }
 
 /* What a holiday week offers, and what a match earned. */
 .link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none !important; color: var(--tint); text-decoration: underline; }
-.foot { display: flex; justify-content: space-between; gap: 16px; color: var(--dim); }
-.foot button { flex: none; font-size: inherit; }
 .prize { margin-top: 12px; padding: 8px 14px 9px; font-size: 15px; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 12px; }
 .prize b { font-weight: 500; color: #ffd9a0; }
 
@@ -290,12 +288,4 @@ h3 + .option { margin-top: 6px; }
 .found .big .rank { font: 400 16px/1 'Outfit Variable', system-ui, sans-serif; }
 @media (max-width: 700px) { #who .rank span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 1399px) { #who:has(.rank) ~ #legend { display: none !important; } }
-
-/* The weekly challenge: how each point went, taller for those that were won. */
-.course { display: flex; justify-content: center; align-items: end; gap: 5px; height: 26px; margin: 4px 0 14px; }
-.lobby .course { justify-content: start; }
-.course i { flex: 0 1 14px; height: 12px; border-radius: 4px; background: #ff9a4d; }
-.course .won { height: 26px; background: #6ea8ff; }
-.score small { color: var(--dim); font: 400 17px/1 'Outfit Variable', system-ui, sans-serif; }
-.message { white-space: pre-wrap; }
 @media (prefers-reduced-motion: reduce) { #search i { animation: none !important; } }
