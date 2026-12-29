@@ -1,0 +1,3 @@
+/* The largest letters there are, such as those of a pause. The front page has them too. */
+#count, .block { font: 800 clamp(52px, min(17vw, 26vh), 184px)/1 'Outfit Variable', system-ui, sans-serif; color: #fff; text-shadow: 0 0 0.12em rgba(255, 255, 255, 0.55), 0 0 0.5em rgba(159, 195, 255, 0.55); }
+.block { text-transform: uppercase; letter-spacing: 0.06em; margin-right: -0.06em; }
