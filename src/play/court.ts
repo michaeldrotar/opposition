@@ -1,7 +1,7 @@
 import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
-import { eventOn, type Cosmetic } from '../core/calendar'
+import { type Cosmetic } from '../core/calendar'
 import { FACE, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, type Terms, SHOTS } from '../core/sim'
 import { Fireworks } from './fireworks'
 import { Skies } from './skies'
@@ -15,7 +15,7 @@ const MOTE: Record<MoteKind, RGB> = { quicken: [0.3, 1, 0.75], split: [0.7, 0.45
 const METEOR: RGB = [1, 0.5, 0.14]
 const TOLD: Record<MoteKind, string> = { quicken: 'Quicken · faster shots', split: 'Split · extra ball', charge: 'Charge · burst ready', lantern: 'Lantern · true paths', well: 'Well · gravity at midcourt', veil: 'Veil · dark past the net' }
 
-/** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1]: portrait, only the balls give light, no walls. uP[2], uP[3]: the ends. uP[4] on: balls, with how brightly each shines. */
+/** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1]: portrait, only what is in uP[4] on gives light, no walls, and how many of those there are. uP[2], uP[3]: the ends. uP[4] on: balls and fireworks, with how brightly each shines and how fast that fades with distance. */
 const NEBULA = `void main(){
   vec2 w = world(); if (uP[1].x > .5) w = vec2(-w.y, w.x);
   float in_ = smoothstep(.6,.58,abs(w.y)) * smoothstep(1.01,.985,abs(w.x));
@@ -27,7 +27,7 @@ const NEBULA = `void main(){
   c += uP[3].rgb * uP[3].a * exp(-pow((w.x - 1.) * 2.4, 2.)) * in_ * .16;
   if (uP[1].y > .5) {
     float light = 0.;
-    for (int i = 4; i < 8; i++) { vec2 d = w - uP[i].xy; light += uP[i].z * exp(-dot(d, d) * 11.); }
+    for (int i = 4; i < 4 + int(uP[1].w); i++) { vec2 d = w - uP[i].xy; light += uP[i].z * exp(-dot(d, d) * uP[i].w); }
     c *= min(light, 1.2) * 2.2;
   }
   o = vec4(c, 0.);
@@ -92,7 +92,6 @@ export class Court {
   /** React to what happened in the last ticks. */
   hear(m: Match, events: MatchEvent[], quiet = false) {
     const s = this.sound
-    const midnight = eventOn()?.id === 'midnight'
     for (const e of events) {
       if (e.type === 'serve' || e.type === 'over') continue
       const x = 'x' in e ? e.x : e.who ? FACE : -FACE
@@ -106,9 +105,9 @@ export class Court {
         this.dust.burst(wx, wy, strong ? 46 : 16, strong ? 0.9 : 0.5, 0.004, c, 0.9, away - 1.1, 2.2)
         this.flash[e.who] = strong ? 1.8 : 1
         this.say(SHOTS[e.kind].name, x * 0.84, e.y - 0.05, mix(SHOT[e.kind], WHITE, 0.25), strong ? 22 : 16)
-        if (midnight) this.fireworks.hit(x, e.y, e.rally)
+        if (m.terms.fireworks) this.fireworks.hit(x, e.y, e.rally)
         if (quiet) continue
-        if (midnight) this.fireworks.boom(s, e.rally, pan)
+        if (m.terms.fireworks) this.fireworks.boom(s, e.rally, pan)
         s.reply(e.who === 0, Math.min(4, Math.floor(e.rally / 6)), { vol: e.who ? 0.32 : 0.5, pan })
         if (strong) {
           s.thud(0.35)
@@ -197,12 +196,12 @@ export class Court {
     const lit = m.p[0].lantern > 0
     /** How much can be seen of a ball. Only the player it flies to can't see a veiled one at all. */
     const shown = (b: Ball) => (!lit && m.hides(b) ? 0 : b.dark ? 1 - (this.marker && b.dir < 0 && !lit ? 1 : 0.7) * ease(clamp(((b.x - m.net) * b.dir) / 0.12)) : 1)
-    const lamps = night ? m.balls.map((b) => ({ x: b.px + (b.x - b.px) * k, y: b.py + (b.y - b.py) * k, a: shown(b) * (b.loose ? 0.4 : 1) })) : []
+    const lamps = night ? [...m.balls.map((b) => ({ x: b.px + (b.x - b.px) * k, y: b.py + (b.y - b.py) * k, a: shown(b) * (b.loose ? 0.4 : 1), near: 11 })), ...this.fireworks.lights()].slice(0, 8) : []
     /** How much light falls on a spot. */
-    const light = (x: number, y: number) => (night ? clamp(lamps.reduce((sum, l) => sum + l.a * Math.exp(-((x - l.x) ** 2 + (y - l.y) ** 2) * 11), 0)) : 1)
-    g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0, night ? 1 : 0, open ? 1 : 0], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim], ...lamps.slice(0, 4).map((l) => [l.x, l.y, l.a])])
-    // Not at night, when only the ball gives light.
-    if (!night) this.fireworks.draw(g, X, Y)
+    const light = (x: number, y: number) => (night ? clamp(lamps.reduce((sum, l) => sum + l.a * Math.exp(-((x - l.x) ** 2 + (y - l.y) ** 2) * l.near), 0)) : 1)
+    g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0, night ? 1 : 0, open ? 1 : 0, lamps.length], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
+    // Not when only the ball gives light.
+    if (!night || m.terms.fireworks) this.fireworks.draw(g, X, Y)
     this.skies.snow(g, X, Y)
 
     const N = 56

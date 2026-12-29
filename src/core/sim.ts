@@ -234,6 +234,8 @@ function termsOf(custom: string) {
     perseids: o.event === 'perseids',
     moon: o.event === 'eclipse',
     snow: o.event === 'snow',
+    /** Every hit sets one off, which gives light for a moment. */
+    fireworks: o.event === 'midnight',
     /** How much every hit adds to the ball. */
     grow: o.growth === 'grows' ? 0.012 : 0,
     drifts: o.net === 'drifts' && !idle.includes('net'),
