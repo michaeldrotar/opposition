@@ -21,19 +21,21 @@ button:hover { background: rgba(140, 160, 230, 0.2); }
 #who .so { color: #ffc861; }
 #who .bad { color: #ff8a73; }
 /* A place in line, on every screen but the one for waiting. */
-#search { min-width: 0; margin-left: auto; }
+#search { min-width: 0; margin-left: auto; padding-left: 10px; }
 #search button { display: block; max-width: 100%; min-height: 36px; padding: 5px 58px 6px 34px; border-radius: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 500; border-color: var(--tint); background: #1c3566; }
 #search button::before { --reach: 9px; content: ''; position: absolute; width: 8px; height: 8px; margin: 7px 0 0 -18px; border-radius: 50%; background: var(--tint); animation: pulse 1.6s ease-out infinite; }
 time { font-variant-numeric: tabular-nums; }
 #since { flex: none; width: 48px; margin: 0 14px 0 -48px; font-size: 15px; color: var(--tint); pointer-events: none; }
 body:not(.waiting) #since { display: none; }
-@media (max-width: 520px) { #search span { display: none; } }
+#search .short { display: none; }
+@media (max-width: 520px) { #search .long { display: none; } #search .short { display: inline; } }
 @media (max-width: 520px) { #who:has(~ #search:not(:empty)) span { display: none; } }
 .tools { display: flex; gap: 4px; }
 .icon { padding: 0; width: 44px; border-color: transparent; background: none; display: grid; place-items: center; }
 .icon svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-body:not([data-mode='play']) #stop { display: none; }
-body:is([data-mode='found'], [data-mode='play'], [data-mode='replay']) #gear { display: none; }
+/* The gear is for menus and the pause button for matches. Around a match its place stays empty. */
+.lobby #stop, body:not(.lobby) #gear { display: none; }
+body:not([data-mode='play'], [data-mode='pause']) #stop { visibility: hidden; }
 
 #hint { position: absolute; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); text-align: center; text-wrap: balance; text-shadow: 0 0 8px #000; }
 body:not([data-mode='play']) #hint, body:not([data-mode='replay']) #film { display: none; }
@@ -92,8 +94,29 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .found p:not(.big, .block) { color: var(--dim); }
 #starts { margin-top: 6px; font-variant-numeric: tabular-nums; }
 .pulse { width: 14px; height: 14px; margin: 26px auto 8px; border-radius: 50%; background: var(--tint); animation: pulse 1.6s ease-out infinite; }
-.so-far { display: flex; align-items: center; gap: 18px; margin-top: 18px; color: var(--tint); }
-.so-far .pulse { --reach: 14px; margin: 6px 0 6px 6px; }
+/* A lobby: who is there and who is awaited, who can join, and how to invite somebody. */
+.seats { display: grid; gap: 8px; margin-top: 16px; }
+.seats p { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 14px; min-height: 52px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(140, 160, 230, 0.1); }
+.seats .empty { border: 1px dashed var(--tint); background: none; }
+.seats .pulse { --reach: 9px; width: 10px; height: 10px; margin: 0 2px; }
+.seats b { font-weight: 500; font-size: 18px; color: var(--ink); }
+.seats small { font-size: 14px; }
+.admit { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.admit > span { font-size: 14px; }
+.admit > span b { display: block; font-weight: 500; font-size: 16px; color: var(--ink); }
+.admit div { flex: none; margin: 0; }
+.admit button { flex: none; min-width: 56px; padding: 8px 12px; }
+.admit ~ h3 { margin-top: 18px; color: var(--ink); font-size: 16px; }
+.admit ~ .code { min-height: 44px; margin-top: 6px; }
+.admit ~ .note { margin-top: 8px; }
+/* On a small phone the court gives way, so that every button is in sight. */
+@media (max-aspect-ratio: 11/10) and (max-height: 760px) {
+  .lobby[data-mode='wait'] #sheet { top: calc(52px + 22vh); }
+  .lobby[data-mode='wait'] :is(.choice, .admit ~ h3, .row, .seats) { margin-top: 12px; }
+  .lobby[data-mode='wait'] h2 { font-size: 27px; }
+  .lobby .admit ~ .note { display: none; }
+  .lobby[data-mode='wait'] .seats p { min-height: 44px; padding-block: 4px; }
+}
 .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; margin-top: 20px; padding: 14px 16px 14px 22px; border: 1px solid var(--tint); border-radius: 14px; background: #101c38; text-align: left; font-size: 15px; }
 .line .pulse { --reach: 12px; flex: none; width: 10px; height: 10px; margin: 0; }
 .line p { flex: 1 1 240px; color: var(--dim); }
@@ -158,7 +181,8 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .choice [aria-pressed='true'] { color: var(--ink); border-color: var(--tint); background: color-mix(in srgb, var(--tint) 24%, transparent); }
 .more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 18px; margin-top: 14px; }
 a { color: var(--tint); }
-body[data-mode='play']:not(.touch) #view { cursor: none; }
+/* Bigger than usual and with a glow, to find on a dark court. */
+body:not(.lobby) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M5 4v21l5.500-5l3.600 8l4-1.800l-3.500-7.800h7.400z' stroke-linejoin='round' fill='none' stroke='%23fff' stroke-opacity='.3' stroke-width='6'/%3E%3Cpath d='M5 4v21l5.500-5l3.600 8l4-1.800l-3.500-7.800h7.400z' stroke-linejoin='round' fill='%23fff' stroke='%23101c38' stroke-width='2'/%3E%3C/svg%3E") 5 4, default; }
 
 /* What a custom game changes, and the screen to change it on. */
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin-top: 10px; font-size: 14px; }
@@ -175,10 +199,8 @@ body[data-mode='play']:not(.touch) #view { cursor: none; }
 .go [role='status'] { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .go .chips { margin: 0; color: var(--dim); }
 .go [data-do='standard'] { flex: none; padding: 4px 14px; }
-.go .row { flex-wrap: nowrap; gap: 8px; margin-top: 10px; }
-.go .row button { flex: 1; padding: 6px 4px; font-size: 15px; line-height: 1.15; }
-.go b { font-weight: inherit; }
-.go .row small { display: none; }
+.go .row { margin-top: 10px; }
+.go .row button { flex: 1; }
 .burstless :is(#burst, #legend div:nth-child(2)) { display: none !important; }
 
 /* What a holiday week offers, and what a match earned. */

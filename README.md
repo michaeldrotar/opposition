@@ -28,7 +28,9 @@ Records and settings are kept in the browser. Those from the game’s old addres
 | Burst | Click | Burst button, or tap with a second finger | Space |
 | Pause | Button | Button | Esc or P |
 
-Settings open from the gear in the menus and from the pause screen. They turn the sound and the rewards of holiday weeks on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
+The pause button turns into a play button that resumes. The pointer stays visible over the court.
+
+Settings open from the gear in the menus and from **Settings** in the pause menu. They turn the sound and the rewards of holiday weeks on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Burst button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
 
 `M` mutes. Arrow keys and Enter work the menus. Back, Esc and the browser's back button go back one screen.
 
@@ -48,9 +50,17 @@ The start screen asks what to play, and the next one who to play with:
 
 - **Versus** is the standard game: **Ranked**, **Unranked**, **Invite a friend** or **Against AI**.
 - **Weekly challenge** plays by the rules of the week: **Find a player**, **Invite a friend** or **Against AI**.
-- **Custom** lists the custom games that are open to anybody. **Create a game** changes the rules, and then offers **Open to anybody**, **Invite a friend** or **Against AI**.
+- **Custom** lists the custom games that are open to anybody. **Create a game** changes the rules, and then **Create lobby** opens one for them.
 
-Whoever looks for somebody plays the one who has waited longest for the same kind of game, or waits for the next. Meanwhile a match against an AI by the same rules starts right away, with a badge that shows the search is still on and leads to the button that stops it. When somebody is found, both players see who it is and count down five seconds to the match. An invited friend gets a link, which opens straight on the invitation, or a five-letter code to type in under **Enter a code** on the start screen. Leaving frees the place.
+Everything but a match against an AI starts in a lobby. It names the kind of game and shows who is there and who is awaited:
+
+- **Anybody can join** is a switch. It starts on, or off for **Invite a friend**, and can change at any time. The lobby, its link and its code stay the same.
+- While it is on, the player meets whoever has waited longest for the same kind of game, or the next one to come. A custom game is also on the list.
+- **Invite a friend** has a link, which opens straight on the invitation, and a five-letter code to type in under **Enter a code** on the start screen. Both work whatever the switch says.
+- **Play an AI while you wait** picks a rival for a match by the same rules. The lobby stays open, and a badge says what the player is waiting for and leads back to it.
+- **Leave** closes it.
+
+A ranked match has the same lobby without the switch and the invitation. When somebody is found, both players see who it is and count down five seconds to the match.
 
 The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
 
@@ -97,7 +107,7 @@ With `npm run dev`, `now` tries another week on either page, such as [`/play?wee
 
 ## Custom games
 
-**Create a game** under **Custom** changes the rules, for a match against anybody, a friend or an AI. The match in the background plays by them. The browser keeps the last ones.
+**Create a game** under **Custom** changes the rules for a lobby. The match in the background plays by them. The browser keeps the last ones.
 
 | | Choices, the standard one in bold |
 | --- | --- |
@@ -160,10 +170,10 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` for whoever is online next, `private` for a friend, `rank`, or `join` for a game that was picked or a friend’s), `rules` of a custom game, `mode`, `searching` if it is against an AI and began while waiting for a player, who would cut it short, and `rematch` if the last match was against the same rival by the same rules |
+| `match_started` | A match begins | `against` (`ai` or `player`), `rival` (the AI) or `way` (`host` from a lobby that anybody could join by then, `private` from one that only a friend could, `rank`, or `join` for a game that was picked or a friend’s), `rules` of a custom game, `mode`, `searching` if it is against an AI and began while waiting for a player, who would cut it short, and `rematch` if the last match was against the same rival by the same rules |
 | `match_over` | Somebody wins | the same without `rematch`, `won`, `score`, `score_against`, `seconds`, `longest_rally`, `bursts`, and `shots_` with each kind of shot. A match that was left has no `match_over`. |
 | `replay_watched` | A replay starts | the same as `match_over` until `won` |
-| `player_searched` | Looking for somebody online | `way`, `rules` of a custom game, and `mode` |
+| `player_searched` | Opening a lobby or joining one | `way` as the lobby was opened, `rules` of a custom game, and `mode` |
 | `online_ended` | An online game ends, unless this player left it | `reason` (`account` if a ranked match was refused without one), `met` somebody, `unfinished`, `rules` of a custom game, and `mode` |
 | `game_left` | Leaving, from count.js | adds the `screen` |
 

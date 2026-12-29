@@ -65,6 +65,10 @@ export class Link {
   private unfollow = () => {}
   private ended = false
   private busy = false
+  /** What the website knows about who can join. */
+  private admits: Way
+  /** Somebody else may have begun to wait while there was a player here. */
+  private stale = false
   private lookAt = 0
   private widenAt = 0
   private beatAt = 0
@@ -77,7 +81,8 @@ export class Link {
   private relayTold = false
   private ice = iceServers()
 
-  constructor(private name: string, private on: Listener, private way: Way, private custom?: string, private mode?: GameMode) {
+  constructor(private name: string, private on: Listener, public way: Way, private custom?: string, private mode?: GameMode) {
+    this.admits = way
     addEventListener('pagehide', this.leave)
     void this.enter()
   }
@@ -153,6 +158,8 @@ export class Link {
   /** Take a place in the game, and hear from the website whenever something changes there. */
   private async enter() {
     const seat = (this.seat = new Seat(this.name, this.custom, this.mode))
+    this.admits = this.way
+    this.stale = false
     const room = await seat.take(this.way).catch(() => null)
     if (this.ended) {
       // It was given up while the request was on its way.
@@ -176,11 +183,20 @@ export class Link {
     })
   }
 
-  private async widen() {
+  /** Let anybody join from now on, or only a friend. */
+  admit(anybody: boolean) {
+    this.way = anybody ? 'host' : 'private'
+    this.lookAt = 0
+  }
+  /** Tell the website who can join, which can lead to somebody who is waiting. */
+  private async invite() {
+    const { way } = this
     this.widenAt = performance.now() + 5000
-    const room = await this.seat.widen().catch(() => null)
+    const room = await (way === 'rank' ? this.seat.widen() : this.seat.admit(way === 'host')).catch(() => null)
     if (this.ended || !room || 'status' in room) return
-    this.widened = true
+    if (way === 'rank') this.widened = true
+    this.admits = way
+    this.stale = false
     this.news = room
     this.settle(room)
   }
@@ -208,10 +224,11 @@ export class Link {
       this.reset()
       this.foe = news.foe && isName(news.foe.name) ? { id: news.foe.id, name: news.foe.name } : null
       this.since = performance.now()
+      this.stale = !news.foe
       this.on.change()
     }
     this.room = news
-    if (news.picky && performance.now() >= this.widenAt) return this.widen()
+    if (!news.foe && (news.picky ? performance.now() >= this.widenAt : this.stale || this.admits !== this.way)) return this.invite()
     if (this.foe) await this.connect(news)
   }
 

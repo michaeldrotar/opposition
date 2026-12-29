@@ -77,6 +77,10 @@ export const list = query({
   handler: async (ctx): Promise<OpenGame[]> => (await openOnes(ctx)).filter((g) => !g.unlisted).map(listing),
 })
 
+/** Whoever has waited longest for anybody to play the same kind of game with. */
+const findSame = (games: Game[], { rules, custom, mode }: Pick<Game, 'rules' | 'custom' | 'mode'>) =>
+  games.find((g) => !g.unlisted && g.rules === rules && g.custom === custom && g.mode === mode)
+
 const byCode = (ctx: QueryCtx, code: string) => ctx.db.query('games').withIndex('by_code', (q) => q.eq('code', code)).unique()
 /** Which game a code leads to, now and whenever that changes. */
 export const invitation = query({
@@ -93,31 +97,39 @@ function kindOf(asked?: string, mode?: GameMode) {
   return { ...(custom && { custom }), ...(mode && ruleBy(custom) && { mode }) }
 }
 
-/** Host a game for a friend. */
+/** Open a lobby. If anybody can join, that means playing whoever already waits for the same kind of game. Both in one step, so that two who look at once find each other. */
 export const host = mutation({
-  /** `code`: the one this host had before, to keep links to it working. */
-  args: { token: v.string(), name: v.string(), unlisted: v.optional(v.literal(true)), code: v.optional(v.string()), custom: v.optional(v.string()), mode: v.optional(gameMode) },
-  handler: async (ctx, { token, name, unlisted, code, custom, mode }): Promise<RoomResponse> => {
+  /** `unlisted`: only a friend with the code can join. `code`: the one this host had before, to keep links to it working. */
+  args: { token: v.string(), name: v.string(), rules: v.number(), unlisted: v.optional(v.literal(true)), code: v.optional(v.string()), custom: v.optional(v.string()), mode: v.optional(gameMode) },
+  handler: async (ctx, { token, name, rules, unlisted, code, custom, mode }): Promise<RoomResponse> => {
     const member = newMember(token, name)
     if (await seatOf(ctx, token)) return { status: 'gone' }
-    if ((await openOnes(ctx)).length >= maxOpen) return { status: 'busy' }
+    const kind = { rules, ...kindOf(custom, mode) }
+    const games = await openOnes(ctx)
+    const foe = !unlisted && findSame(games, kind)
+    if (foe) return enter(ctx, foe._id, member)
+    if (games.length >= maxOpen) return { status: 'busy' }
     let free = code && toCode(code)
     while (!free || (await byCode(ctx, free))) free = [...crypto.getRandomValues(new Uint8Array(CODE_LENGTH))].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('')
-    return open(ctx, member, { code: free, ...(unlisted && { unlisted }), ...kindOf(custom, mode) })
+    return open(ctx, member, { code: free, ...(unlisted && { unlisted }), ...kind })
   },
 })
 
-/** Play whoever has waited longest for the same kind of game, or wait for the next to look for it. Both in one step, so that two who look at once find each other. */
-export const find = mutation({
-  args: { token: v.string(), name: v.string(), rules: v.number(), custom: v.optional(v.string()), mode: v.optional(gameMode) },
-  handler: async (ctx, { token, name, rules, custom, mode }): Promise<RoomResponse> => {
-    const member = newMember(token, name)
-    if (await seatOf(ctx, token)) return { status: 'gone' }
-    const kind = kindOf(custom, mode)
-    const games = await openOnes(ctx)
-    const foe = games.find((g) => !g.unlisted && g.rules === rules && g.custom === kind.custom && g.mode === kind.mode)
-    if (foe) return enter(ctx, foe._id, member)
-    return games.length >= maxOpen ? { status: 'busy' } : open(ctx, member, { rules, ...kind })
+/** Let anybody join a lobby from now on, or only a friend with its code. The first can mean moving to the game of somebody else who is waiting. */
+export const admit = mutation({
+  args: { token: v.string(), anybody: v.boolean() },
+  handler: async (ctx, { token, anybody }): Promise<RoomResponse> => {
+    const seat = await seatOf(ctx, token)
+    const game = seat && (await ctx.db.get(seat.game))
+    if (!game || game.ranked || game.host.token !== token) return { status: 'gone' }
+    const { _id, host: { id, name } } = game
+    const foe = anybody && game.open && findSame((await openOnes(ctx)).filter((g) => g._id !== _id), game)
+    if (foe) {
+      await close(ctx, _id)
+      return enter(ctx, foe._id, { id, token, name })
+    }
+    await ctx.db.patch(_id, { unlisted: anybody ? undefined : true })
+    return view((await ctx.db.get(_id))!, 'host')
   },
 })
 
@@ -152,7 +164,7 @@ export const widen = mutation({
     const seat = await seatOf(ctx, token)
     const game = seat && (await ctx.db.get(seat.game))
     if (!game || game.host.token !== token) return { status: 'gone' }
-    if (!game.open || !game.picky) return view(game, 'host')
+    if (!game.open) return view(game, 'host')
     const { _id, host: { id, name, key, user }, rules, rating } = game
     const foe = await findFoe(ctx, { rules, rating: rating!, user: user! })
     if (foe) {
