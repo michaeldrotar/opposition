@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
 import { TOGETHER } from '../src/core/custom'
+import { TWISTS } from '../src/core/twists'
 import { randoms, type MatchEvent } from '../src/core/sim'
 import { Duel, type Ask, type DuelPacket } from '../src/net/duel'
 
@@ -37,6 +38,7 @@ for (const [name, net] of Object.entries({
   'by custom rules': { lag: 6, jitter: 3, custom: 'time:1, ball:fast, balls:2, spin:wild, paddle:free, size:small, often:often' },
   'in Together': { lag: 9, jitter: 6, loss: 0.1, custom: TOGETHER },
   'under every sky': { lag: 6, jitter: 3, custom: 'stars:twin, walls:off, meteors:on, gravity:low, growth:grows, net:drifts, often:often' },
+  ...Object.fromEntries(Object.values(TWISTS).map(({ name, custom }) => [`in ${name}`, { lag: 9, jitter: 6, loss: 0.1, custom }])),
 }))
   it(`both players see the same match ${name}`, () => {
     for (const seed of [5, 6, 7]) {

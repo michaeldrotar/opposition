@@ -43,8 +43,9 @@ export const PARTNER = LEVELS.length - 1
 /** As fast as a bot moves a paddle that follows the hand. */
 const HAND = 1.4
 
-/** `y`, `straight` and `near` are what it last saw of the ball: where it was, where it seemed to go and how close it had come. */
-interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean; y: number; straight: number; near: number }
+/** `y`, `straight` and `near` are what it last saw of the ball: where it was, where it seemed to go and how close it had come. `land` is where it knew then, at `seen`, that the ball would land. */
+interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean; y: number; straight: number; near: number; land: Landing; seen: number }
+interface Landing { y: number; dy: number; t: number }
 
 export class Bot {
   private rnd: () => number
@@ -68,10 +69,13 @@ export class Bot {
       return { to: Math.round(Math.max(-lim, Math.min(lim, to)) * 1000), burst: this.pressed > 0 }
     }
     let ball: Ball | null = null
-    let land = { y: 0, dy: 0, t: 99 }
-    const mine = g.balls.filter((b) => (b.dir > 0) === (this.side === 1)).sort((a, b) => Number(a.loose) - Number(b.loose))
+    let land: Landing = { y: 0, dy: 0, t: 99 }
+    /** Behind the moon it goes by what it last saw, and doesn't know of a ball that it never saw. */
+    const hidden = (b: Ball) => !me.lantern && g.hides(b)
+    const last = this.plan
+    const mine = g.balls.filter((b) => (b.dir > 0) === (this.side === 1) && (b === last?.ball || !hidden(b))).sort((a, b) => Number(a.loose) - Number(b.loose))
     for (const b of mine) {
-      const t = g.trace(b)
+      const t = last && b === last.ball && hidden(b) ? { ...last.land, t: Math.max(0, last.land.t - now + last.seen) } : g.trace(b)
       // A meteor costs nothing, so it comes first only if that leaves time to get to the ball that does.
       const after = b.loose && ball && !ball.loose ? l.react * 1.3 + 0.1 + Math.abs(t.y - land.y) / pace : 0
       if (t.t + after < land.t) { land = t; ball = b }
@@ -84,7 +88,8 @@ export class Bot {
     }
     if (this.plan?.ball !== ball) this.plan = this.decide(g, ball, land, now)
     const plan = this.plan
-    if (!ball.dark || ball.x * ball.dir < 0 || me.lantern) Object.assign(plan, { y: ball.y, straight: g.trace(ball, true).y, near: 1 - Math.min(1, land.t / 1.6) })
+    if (!hidden(ball)) Object.assign(plan, { land, seen: now })
+    if (!hidden(ball) && (!ball.dark || ball.x * ball.dir < 0 || me.lantern)) Object.assign(plan, { y: ball.y, straight: g.trace(ball, true).y, near: 1 - Math.min(1, land.t / 1.6) })
     if (now < plan.from) return go(me.y)
 
     const { straight, near } = plan
@@ -106,7 +111,7 @@ export class Bot {
   }
 
   /** Once for every ball: which shot to play, and with which part of the paddle. */
-  private decide(g: Match, ball: Ball, land: { y: number; dy: number }, now: number): Plan {
+  private decide(g: Match, ball: Ball, land: Landing, now: number): Plan {
     const l = this.level
     const r = this.rnd
     const me = g.p[this.side]
@@ -127,6 +132,6 @@ export class Bot {
       if (d > best) { best = d; off = o }
     }
     // Two dice make small mistakes common and big ones rare.
-    return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save, y: ball.y, straight: g.trace(ball, true).y, near: 0 }
+    return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save, y: ball.y, straight: g.trace(ball, true).y, near: 0, land, seen: now }
   }
 }

@@ -31,6 +31,8 @@ export const OPTIONS = {
   net: { label: 'Centre line', choices: [['normal', 'Still'], ['drifts', 'Drifts', 'Moving net']] },
   /** Not on the Custom game screen: Together is a game of its own. */
   mode: { label: 'Kind of game', choices: [['normal', 'Against each other'], ['together', 'Together', 'Together']] },
+  /** Not on the screen for custom games, because these are played while they are on. */
+  event: { label: 'Event', choices: [['normal', 'None'], ['eclipse', 'Eclipse', 'Eclipse'], ['snow', 'First snow', 'First snow'], ['perseids', 'Perseids', 'Perseids']] },
 } as const
 /** The text of a game of Together. It has no other choices, so that every rally can be compared. */
 export const TOGETHER = 'mode:together'

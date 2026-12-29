@@ -117,8 +117,6 @@ const R = randoms(9),
 $('ev').innerHTML = [
   [
     'Eclipse',
-    'Halloween',
-    'The moon crosses the court and hides whatever passes behind it.',
     'Earn a paddle with a corona',
     `<defs><radialGradient id="e"><stop offset=".55" stop-color="#ffb65c"/><stop offset=".7" stop-color="#e0561c" stop-opacity=".6"/><stop offset="1" stop-color="#e0561c" stop-opacity="0"/></radialGradient></defs><rect width="240" height="170" fill="#170a08"/>` +
       many(30, (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffd9a0" opacity=".6"/>`) +
@@ -126,16 +124,12 @@ $('ev').innerHTML = [
   ],
   [
     'First snow',
-    'Christmas',
-    'Snow settles where the ball has not been. Deep drifts slow it down.',
     'Earn an aurora trail',
     `<defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#0a1d3c"/><stop offset="1" stop-color="#2d5f86"/></linearGradient></defs><rect width="240" height="170" fill="url(#a)"/><path d="M0 60C50 10 90 70 140 34S210 40 240 14V44C200 74 170 60 130 74S40 60 0 96Z" fill="#5cf0c6" opacity=".35"/><path d="M0 84C60 40 110 92 160 58S220 60 240 44V60C200 86 160 84 120 98S40 92 0 112Z" fill="#b995ff" opacity=".3"/><path d="M0 142C40 122 74 150 120 138S200 126 240 144V170H0Z" fill="#eef6ff"/><path d="M0 156C60 140 130 166 240 150V170H0Z" fill="#bcd6ee"/>` +
       many(44, (x, y, r) => `<circle cx="${x}" cy="${y * 0.85}" r="${r * 2 + 0.7}" fill="#fff" opacity=".85"/>`),
   ],
   [
     'Midnight',
-    'New Year',
-    'Every hit sets off a firework, bigger as the rally grows.',
     'Earn a firework score burst',
     `<rect width="240" height="170" fill="#0b0a24"/>` +
       (
@@ -159,8 +153,6 @@ $('ev').innerHTML = [
   ],
   [
     'Perseids',
-    'Mid-August',
-    'Meteors streak across the court. Hit one and it becomes your ball.',
     'Earn a meteor ball',
     `<defs><linearGradient id="p" x2="0" y2="1"><stop stop-color="#0a0f33"/><stop offset="1" stop-color="#4a3570"/></linearGradient><linearGradient id="q" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><rect width="240" height="170" fill="url(#p)"/>` +
       many(50, (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r * 1.2}" fill="#fff" opacity=".7"/>`) +
@@ -175,9 +167,8 @@ $('ev').innerHTML = [
       `<path d="M0 170V146L40 128L82 150L130 122L176 148L240 126V170Z" fill="#120d26"/>`,
   ],
 ]
-  .map(([n, w, d, c, s]) => {
-    const real = EVENTS.find((e) => e.name === n)
-    const when = !real ? `${w} · Idea` : `${w} · ${dayName(real.from)} to ${dayName(real.to)}`
-    return `<article${real ? ' class="real"' : ''}><svg viewBox="0 0 240 170">${s}</svg><div><h3>${n}</h3><small>${when}</small><p>${d}</p><small>${c}</small>${real && eventOn() === real ? '<a href="/play">On now. Play it</a>' : ''}</div></article>`
+  .map(([n, c, s]) => {
+    const event = EVENTS.find((e) => e.name === n)!
+    return `<article><svg viewBox="0 0 240 170">${s}</svg><div><h3>${n}</h3><small>${event.season} · ${dayName(event.from)} to ${dayName(event.to)}</small><p>${event.about}</p><small>${c}</small>${eventOn() === event ? '<a href="/play">On now. Play it</a>' : ''}</div></article>`
   })
   .join('')

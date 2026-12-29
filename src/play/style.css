@@ -194,7 +194,7 @@ body[data-mode='play']:not(.touch) #view { cursor: none; }
 .event small { display: block; font-size: 14px; color: var(--dim); }
 article.event { margin-top: 18px; padding: 14px 16px 18px; }
 .event > p { margin-top: 8px; }
-.event .choice { margin-top: 12px; }
+.event :is(.choice, button) { margin-top: 12px; }
 .link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none !important; color: var(--tint); text-decoration: underline; }
 .prize { margin-top: 12px; padding: 10px 14px; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 12px; }
 .prize b { font-weight: 500; color: #ffd9a0; }
