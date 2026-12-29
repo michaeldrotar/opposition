@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
-import { FACE, LIM, Match, ONLINE, randoms, RULES, shoot, Tape, trace, WALK, type Input, type MatchEvent } from '../src/core/sim'
+import { FACE, LIM, Match, ONLINE, randoms, RULES, shoot, Tape, trace, WALK, type Input, type MatchEvent, type MoteKind } from '../src/core/sim'
 
 const rest: Input = { to: 0, burst: false }
 /** A match with one ball about to reach player 0 at `y`, drifting down. */
@@ -102,6 +102,63 @@ describe('Split', () => {
   })
 })
 
+describe('power-ups', () => {
+  /** Player 0 has just hit a ball that is about to meet a power-up on the centre line. */
+  const taking = (kind: MoteKind) => {
+    const m = new Match(1)
+    m.wait = 0
+    m.balls = [shoot(-0.1, 0.1, 1, 0, 'set', 0)]
+    m.motes = [{ kind, x: 0, y: 0.1, age: 1 }]
+    while (m.motes.some((o) => o.kind === kind && o.age < 14)) m.step(rest, rest)
+    return m
+  }
+  /** Both players return every ball to the same place. Tells what each ball was like as it was hit. */
+  const returns = (m: Match, n: number) => {
+    const seen: { who: 0 | 1; dark: boolean; lit: boolean }[] = []
+    while (seen.length < n) {
+      const at = m.balls[0]
+      const y = mil(trace(at, false, undefined, m.well).y)
+      const lit = m.p[at.dir > 0 ? 1 : 0].lantern > 0
+      m.p.forEach((p) => { p.y = y / 1000; p.past.fill(p.y) })
+      m.step({ to: y, burst: false }, { to: y, burst: false })
+      for (const e of m.events.splice(0)) if (e.type === 'hit') seen.push({ who: e.who, dark: m.balls[0].dark, lit })
+    }
+    return seen
+  }
+  it('Veil hides this ball and the next two shots of whoever took it', () => {
+    const m = taking('veil')
+    expect(m.balls[0].dark).toBe(true)
+    expect(returns(m, 7).map((s) => s.dark && s.who)).toEqual([false, 0, false, 0, false, false, false])
+  })
+  it('Lantern lights the next three balls that come to whoever took it', () => {
+    expect(returns(taking('lantern'), 8).map((s) => s.lit && s.who)).toEqual([false, 0, false, 0, false, 0, false, false])
+  })
+  it('Well pulls balls from both sides towards it, and its true path is known', () => {
+    for (const dir of [1, -1] as const) {
+      const m = taking('well')
+      m.balls = [shoot(-dir * 0.9, -0.2, dir, 0, 'set', 0)]
+      const { y } = trace(m.balls[0], false, undefined, m.well)
+      expect(y).toBeGreaterThan(trace(m.balls[0], true, undefined, m.well).y + 0.1)
+      while (m.balls[0].x * dir < FACE) m.step({ to: 500, burst: false }, { to: 500, burst: false })
+      expect(m.balls[0].y).toBeCloseTo(y, 9)
+    }
+  })
+  it('a well that is about to go bends a ball only until then', () => {
+    const m = taking('well')
+    m.well!.left = 30
+    m.balls = [shoot(-0.2, -0.2, 1, 0, 'set', 0)]
+    const { y } = trace(m.balls[0], false, undefined, m.well)
+    while (m.balls[0].x < FACE) m.step({ to: 500, burst: false }, { to: 500, burst: false })
+    expect(m.balls[0].y).toBeCloseTo(y, 9)
+    expect(m.well).toBeNull()
+  })
+  it('a well is gone when the next ball is served', () => {
+    const m = taking('well')
+    while (m.wait <= 0) m.step(rest, { to: 500, burst: false })
+    expect(m.well).toBeNull()
+  })
+})
+
 describe('a match', () => {
   const play = (a: number, b: number, seed: number) => {
     const tape = new Tape(seed)
@@ -136,7 +193,7 @@ it('plays by the rules of its version', () => {
   // If this changes, raise RULES.
   expect([RULES, match.tick, ...match.score, match.p[0].y, match.p[1].stamina]).toMatchInlineSnapshot(`
     [
-      1,
+      2,
       2057,
       4,
       7,

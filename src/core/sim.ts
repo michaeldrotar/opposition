@@ -8,7 +8,7 @@
  */
 export const TICK = 1 / 60
 /** Raise this whenever the same inputs would play out differently. Only players with the same rules meet, and ranked matches are checked with them. */
-export const RULES = 1
+export const RULES = 2
 export const W = 0.6
 export const FACE = 0.96
 export const HALF = 0.1
@@ -23,10 +23,13 @@ const HOT = 0.15
 const REACHED = HALF + 0.022
 const BASE = 0.95
 const WALL = W - 0.02
+/** How strongly a well pulls, and for how many ticks. */
+const PULL = 0.22
+const WELL = 600
 
 export type ShotKind = 'set' | 'curl' | 'cut' | 'comet' | 'stall'
-export type MoteKind = 'quicken' | 'split' | 'charge'
-export const MOTES: MoteKind[] = ['quicken', 'split', 'charge']
+export type MoteKind = 'quicken' | 'split' | 'charge' | 'lantern' | 'well' | 'veil'
+export const MOTES: MoteKind[] = ['quicken', 'split', 'charge', 'lantern', 'well', 'veil']
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const smooth = (a: number, b: number, x: number) => {
@@ -51,10 +54,14 @@ export interface Ball {
   kind: ShotKind
   bend: number
   quick: number
+  /** Veiled: whoever it flies to can't see it once it is past the net. */
+  dark: boolean
   /** Where it was a tick ago, for drawing between ticks. */
   px: number; py: number
 }
 export interface Mote { kind: MoteKind; x: number; y: number; age: number }
+/** Gravity on the centre line, for `left` more ticks. */
+export interface Well { y: number; left: number }
 export interface Player {
   y: number; py: number; vel: number
   stamina: number; tired: boolean
@@ -65,8 +72,8 @@ export interface Player {
   /** Seconds a burst still waits for a direction. */
   armed: number
   held: boolean
-  /** Hits that Quicken still speeds up. */
-  quick: number
+  /** Hits that Quicken still speeds up, that Veil still hides, and that Lantern still lights the way to. */
+  quick: number; veil: number; lantern: number
   past: number[]
 }
 /** `to` is where the paddle should go, in thousandths of the court. */
@@ -103,15 +110,17 @@ const cos = (a: number) => { const s = a * a; return 1 - (s / 2) * (1 - (s / 12)
  */
 export function shoot(x: number, y: number, dir: 1 | -1, off: number, kind: ShotKind, m: number, quick = 1): Ball {
   const a = clamp(off, -1, 1) * 0.82
-  return { id: 0, x, y, px: x, py: y, dx: cos(a) * dir, dy: sin(a), dir, kind, bend: SHOTS[kind].bend * m, quick }
+  return { id: 0, x, y, px: x, py: y, dx: cos(a) * dir, dy: sin(a), dir, kind, bend: SHOTS[kind].bend * m, quick, dark: false }
 }
 
 /** Move a ball by one tick. True if it touched a wall. */
-export function fly(b: Ball) {
+export function fly(b: Ball, well: Well | null = null) {
   b.px = b.x
   b.py = b.y
   const v = BASE * b.quick * SHOTS[b.kind].pace((b.x * b.dir + 1) / 2)
   b.dy += b.bend * TICK * Math.min(1.4, v)
+  // Only ever across the court, so that no ball turns back.
+  if (well) b.dy += (PULL * TICK * (well.y - b.y)) / (b.x * b.x + (well.y - b.y) * (well.y - b.y) + 0.03)
   b.x += b.dx * v * TICK
   b.y += b.dy * v * TICK
   if (Math.abs(b.y) <= WALL) return false
@@ -121,15 +130,15 @@ export function fly(b: Ball) {
   return true
 }
 
-/** Where a ball will arrive and when. With `straight`, where it only looks as if it will. */
-export function trace(ball: Ball, straight = false, path?: [number, number][]) {
+/** Where a ball will arrive and when. Without `well`, or with `straight`, where it only looks as if it will. */
+export function trace(ball: Ball, straight = false, path?: [number, number][], well: Well | null = null) {
   const b = { ...ball }
   if (straight) b.bend = 0
   let n = 0
   while (b.x * b.dir < FACE && n < 600) {
     path?.push([b.x, b.y])
-    fly(b)
     n++
+    fly(b, !straight && well && n < well.left ? well : null)
   }
   path?.push([b.x, b.y])
   return { y: b.y, dy: b.dy, t: n * TICK }
@@ -139,7 +148,7 @@ export function trace(ball: Ball, straight = false, path?: [number, number][]) {
 export const shotFor = (m: number, dy: number, boosted: boolean): ShotKind =>
   !m ? 'set' : m * dy >= 0 ? (boosted ? 'comet' : 'curl') : boosted ? 'stall' : 'cut'
 
-const player = (): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge: 1, dash: 0, hot: 0, lean: 1, armed: 0, held: false, quick: 0, past: Array(8).fill(0) })
+const player = (): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge: 1, dash: 0, hot: 0, lean: 1, armed: 0, held: false, quick: 0, veil: 0, lantern: 0, past: Array(8).fill(0) })
 
 /** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. */
 export interface Setup { target?: number; flip?: boolean; wait?: number }
@@ -151,6 +160,7 @@ export class Match {
   p: [Player, Player] = [player(), player()]
   balls: Ball[] = []
   motes: Mote[] = []
+  well: Well | null = null
   events: MatchEvent[] = []
   score: [number, number] = [0, 0]
   /** Seconds until the ball in the middle is served. */
@@ -185,6 +195,7 @@ export class Match {
     m.p = this.p.map((p) => ({ ...p, past: [...p.past] })) as [Player, Player]
     m.balls = this.balls.map((b) => ({ ...b }))
     m.motes = this.motes.map((o) => ({ ...o }))
+    m.well = this.well && { ...this.well }
     m.score = [...this.score]
     m.events = []
     m.guess = true
@@ -195,6 +206,7 @@ export class Match {
   private serve() {
     this.balls = [{ ...shoot(0, 0, this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }]
     this.toward = this.toward === 1 ? -1 : 1
+    this.well = null
     this.wait = 1.1
     this.rally = 0
   }
@@ -217,6 +229,7 @@ export class Match {
     }
     for (const m of this.motes) m.age += TICK
     this.motes = this.motes.filter((m) => m.age < 14)
+    if (this.well && --this.well.left <= 0) this.well = null
     for (const ball of [...this.balls]) if (this.ball(ball)) return
   }
 
@@ -271,7 +284,7 @@ export class Match {
 
   /** True once nothing is left in play. */
   private ball(b: Ball) {
-    if (fly(b)) this.events.push({ type: 'wall', x: b.x, y: b.y })
+    if (fly(b, this.well)) this.events.push({ type: 'wall', x: b.x, y: b.y })
     const by = b.dir > 0 ? 0 : 1
     for (const m of this.motes) {
       const dx = m.x - b.x
@@ -288,7 +301,10 @@ export class Match {
       this.best = Math.max(this.best, this.rally)
       const quick = (1 + Math.min(0.45, this.rally * 0.015)) * (p.quick > 0 ? 1.3 : 1)
       if (p.quick > 0) p.quick--
-      this.balls[this.balls.indexOf(b)] = { ...shoot(b.dir * FACE, b.y, b.dir > 0 ? -1 : 1, (b.y - p.y) / REACHED, kind, m, quick), id: ++this.ids }
+      const dark = p.veil > 0
+      if (dark) p.veil--
+      if (p.lantern > 0) p.lantern--
+      this.balls[this.balls.indexOf(b)] = { ...shoot(b.dir * FACE, b.y, b.dir > 0 ? -1 : 1, (b.y - p.y) / REACHED, kind, m, quick), id: ++this.ids, dark }
       p.dash = 0
       p.hot = 0
       // The plain shot pays for the others.
@@ -323,6 +339,11 @@ export class Match {
     } else if (m.kind === 'quicken') {
       b.quick *= 1.3
       p.quick = 3
+    } else if (m.kind === 'lantern') p.lantern = 3
+    else if (m.kind === 'well') this.well = { y: m.y, left: WELL }
+    else if (m.kind === 'veil') {
+      b.dark = true
+      p.veil = 2
     } else if (this.balls.length < 3) this.balls.push({ ...b, id: ++this.ids, dy: -b.dy || 0.3, bend: -b.bend })
     this.events.push({ type: 'mote', who, kind: m.kind, x: m.x, y: m.y })
   }

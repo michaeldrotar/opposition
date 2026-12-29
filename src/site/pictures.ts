@@ -8,7 +8,7 @@ export const GLYPH: Record<string, string> = {
   charge: 'M2-9l-7 10h5l-2 8l7-10h-5z',
   lantern: 'M0-9v3M0 6v3M-9 0h3M6 0h3M-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   well: 'M0 0m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M-9 0a9 9 0 0 1 9-9M9 0a9 9 0 0 1-9 9',
-  eclipse: 'M3-8a8 8 0 1 0 0 16a6 8 0 0 1 0-16',
+  veil: 'M3-8a8 8 0 1 0 0 16a6 8 0 0 1 0-16',
 }
 
 $('reach').innerHTML =
@@ -44,13 +44,13 @@ $('motes').innerHTML = [
   ['quicken', '#4dffc0', 'Quicken', 'Your shots fly faster for a few hits.'],
   ['split', '#b373ff', 'Split', 'A second ball. Miss one and the other plays on.'],
   ['charge', '#ff9e26', 'Charge', 'Your burst is ready again.'],
-  ['lantern', '#ffe699', 'Lantern', 'See the true path of every spin.', 'Not in the demo yet'],
-  ['well', '#7fb0ff', 'Well', 'Gravity in midcourt bends every ball.', 'Not in the demo yet'],
-  ['eclipse', '#ff86c6', 'Veil', 'Your ball goes dark past the net.', 'Not in the demo yet'],
+  ['lantern', '#ffe699', 'Lantern', 'See the true path of every spin.'],
+  ['well', '#7fb0ff', 'Well', 'Gravity in midcourt bends every ball.'],
+  ['veil', '#ff86c6', 'Veil', 'Your ball goes dark past the net.'],
 ]
   .map(
-    ([k, c, n, d, later]) =>
-      `<div><svg viewBox="-20 -20 40 40" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px ${c})"><circle r="18"/><path d="${GLYPH[k]}"/></svg><h3>${n}</h3><p>${d}</p>${later ? `<small>${later}</small>` : ''}</div>`,
+    ([k, c, n, d]) =>
+      `<div><svg viewBox="-20 -20 40 40" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px ${c})"><circle r="18"/><path d="${GLYPH[k]}"/></svg><h3>${n}</h3><p>${d}</p></div>`,
   )
   .join('')
 

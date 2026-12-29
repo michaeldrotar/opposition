@@ -37,7 +37,8 @@ export const LEVELS: Level[] = [
   { name: 'Alnitak', label: 'Pro', about: 'Reads everything. Knows when you are tired.', color: '#7ea6ff', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
 ]
 
-interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean }
+/** `y`, `straight` and `near` are what it last saw of the ball: where it was, where it seemed to go and how close it had come. */
+interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean; y: number; straight: number; near: number }
 
 export class Bot {
   private rnd: () => number
@@ -56,7 +57,7 @@ export class Bot {
     let land = { y: 0, dy: 0, t: 99 }
     for (const b of g.balls) {
       if ((b.dir > 0) !== (this.side === 1)) continue
-      const t = trace(b)
+      const t = trace(b, false, undefined, g.well)
       if (t.t < land.t) { land = t; ball = b }
     }
     if (this.pressed > 0) this.pressed--
@@ -67,12 +68,12 @@ export class Bot {
     }
     if (this.plan?.ball !== ball) this.plan = this.decide(g, ball, land, now)
     const plan = this.plan
+    if (!ball.dark || ball.x * ball.dir < 0 || me.lantern) Object.assign(plan, { y: ball.y, straight: trace(ball, true).y, near: 1 - Math.min(1, land.t / 1.6) })
     if (now < plan.from) return this.go(me.y)
 
-    const straight = trace(ball, true).y
-    const near = 1 - Math.min(1, land.t / 1.6)
-    const guess = straight + (land.y - straight) * l.read + plan.err * (1 - 0.5 * near)
-    if (l.chase && land.t > l.chase) return this.go(ball.y + plan.err)
+    const { straight, near } = plan
+    const guess = straight + (land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near)
+    if (l.chase && land.t > l.chase) return this.go(plan.y + plan.err)
     const spot = Math.max(-LIM, Math.min(LIM, guess - plan.off * HALF))
     const boosted = plan.kind === 'comet' || plan.kind === 'stall'
 
@@ -106,11 +107,11 @@ export class Bot {
     let far = -1
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
-      const to = trace(shoot(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m)).y
+      const to = trace(shoot(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m), false, undefined, g.well).y
       const d = Math.abs(to - foe.y) * l.aim + r() * 0.7 * (1 - l.aim)
       if (d > far) { far = d; off = o }
     }
     // Two dice make small mistakes common and big ones rare.
-    return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save }
+    return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save, y: ball.y, straight: trace(ball, true).y, near: 0 }
   }
 }

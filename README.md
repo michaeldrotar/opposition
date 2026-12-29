@@ -92,8 +92,8 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 | In a burst, or just after | | Comet, a fast Curl | Stall, fast, then brakes past the middle |
 
 - Walking uses stamina, and an empty paddle has to rest. A burst crosses the whole court without any, then takes a while to come back. A Set returns a little of both.
-- The ring on your side marks where the ball looks as if it will land. It leaves spin out.
-- Power-ups appear on the centre line and go to whoever last hit the ball. Quicken speeds up the next shots, Split adds a ball, and Charge refills stamina and burst.
+- The ring on your side marks where the ball looks as if it will land. It leaves spin and gravity out.
+- Power-ups appear on the centre line and go to whoever last hit the ball. Quicken speeds up the next shots, Split adds a ball, and Charge refills stamina and burst. Lantern turns the ring into where the ball really will land, for the next three returns. Well puts a dark star on the centre line that bends every ball, for ten seconds or until the next serve. Veil hides this ball and the next two shots from the rival once they are past the net, with their rings, unless the rival has a Lantern.
 - Rallies speed up as they grow. Every ball that gets past somebody is a point. With another still in play, the rally goes on.
 - Chance decides the serve and the power-ups, never where a shot goes.
 

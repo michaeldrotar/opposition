@@ -10,7 +10,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const ease = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 const COLOR: Record<ShotKind, string> = { set: '#e6ecff', curl: '#5cf0c6', cut: '#b995ff', comet: '#ffb65c', stall: '#ff86c6' }
-const MOTE = { quicken: '#4dffc0', split: '#b373ff', charge: '#ff9e26' }
+const MOTE = { quicken: '#4dffc0', split: '#b373ff', charge: '#ff9e26', lantern: '#ffe699', well: '#7fb0ff', veil: '#ff86c6' }
 
 /** The nebula behind both courts, painted once. */
 const nebula = document.createElement('canvas')
@@ -94,7 +94,7 @@ class Stage {
     g.fill()
     g.globalAlpha = 1
   }
-  ball(x: number, y: number, c: string) { this.glow(x, y, 0.088, c); this.glow(x, y, 0.027, '#ffffff') }
+  ball(x: number, y: number, c: string, a = 1) { this.glow(x, y, 0.088, c, a); this.glow(x, y, 0.027, '#ffffff', a) }
   paddle(x: number, y: number, c: string, dash: boolean, flash = 0) {
     const { g, k } = this
     g.shadowColor = dash ? '#ff9a3c' : c
@@ -105,12 +105,12 @@ class Stage {
     g.fill()
     g.shadowBlur = 0
   }
-  trail(p: Point[], c: string) {
+  trail(p: Point[], c: string, bright = 1) {
     const { g } = this
     g.strokeStyle = c
     for (let i = 1; i < p.length; i++) {
       const a = i / p.length
-      g.globalAlpha = a * a * 0.8
+      g.globalAlpha = a * a * 0.8 * bright
       g.lineWidth = 0.022 * a * this.k
       this.path([p[i - 1], p[i]])
     }
@@ -199,6 +199,20 @@ function step() {
 function drawMatch() {
   const { g } = show
   show.court()
+  if (game.well) {
+    const { y, left } = game.well
+    const a = Math.min(1, left / 60)
+    show.glow(0, y, 0.15, MOTE.well, a)
+    g.globalCompositeOperation = 'source-over'
+    g.globalAlpha = a
+    g.fillStyle = '#000'
+    g.beginPath()
+    g.arc(show.X(0), show.Y(y), 0.038 * show.k, 0, 7)
+    g.fill()
+    g.globalCompositeOperation = 'lighter'
+    show.ring(0, y, MOTE.well, 0.04)
+    g.globalAlpha = 1
+  }
   for (const m of game.motes) {
     const c = MOTE[m.kind]
     if (m.age > 0) show.glow(m.x, m.y, 0.1, c, 0.5)
@@ -214,14 +228,17 @@ function drawMatch() {
   }
   game.p.forEach((p, i) => show.paddle(i ? 0.985 : -0.985, p.y, LEVELS[pair[i]].color, p.dash > 0, flash[i]))
   for (const b of game.balls) {
-    if (game.wait <= 0 && b.dir < 0) {
+    const past = b.x * b.dir
+    const lit = game.p[b.dir > 0 ? 1 : 0].lantern > 0
+    if (game.wait <= 0 && (lit || (b.dir < 0 && !(b.dark && past > 0)))) {
       const path: Point[] = []
-      const l = trace(b, true, path)
-      show.dots(path, 'rgba(190,210,255,.35)')
-      show.ring(-FACE, l.y, 'rgba(190,210,255,.7)', 0.024)
+      const l = trace(b, !lit, path, game.well)
+      show.dots(path, lit ? 'rgba(255,230,153,.6)' : 'rgba(190,210,255,.35)')
+      show.ring(b.dir * FACE, l.y, lit ? MOTE.lantern : 'rgba(190,210,255,.7)', 0.024)
     }
-    show.trail(trails.get(b) ?? [], COLOR[b.kind])
-    show.ball(b.x, b.y, COLOR[b.kind])
+    const a = b.dark ? 1 - 0.75 * ease(0, 0.12, past) : 1
+    show.trail(trails.get(b) ?? [], COLOR[b.kind], a)
+    show.ball(b.x, b.y, COLOR[b.kind], a)
   }
   for (const s of says) show.say(s.text, clamp(s.x, -0.82, 0.82), clamp(s.y - 0.06 - s.t * 0.05, -0.52, 0.55), s.c, 1 - ease(0.8, 1.3, s.t))
   if (game.winner !== null) show.say(pair[0] === pair[1] ? `${game.winner ? 'Right' : 'Left'} wins` : `${LEVELS[pair[game.winner]].name} wins`, 0, 0, '#ffffff')

@@ -7,8 +7,8 @@ export const YOU: RGB = [0.42, 0.66, 1]
 const WHITE: RGB = [1, 1, 1]
 const WALL: RGB = [0.34, 0.55, 0.95]
 export const SHOT: Record<ShotKind, RGB> = { set: [0.8, 0.87, 1], curl: [0.12, 1, 0.6], cut: [0.5, 0.3, 1], comet: [1, 0.46, 0.08], stall: [1, 0.24, 0.55] }
-const MOTE: Record<MoteKind, RGB> = { quicken: [0.3, 1, 0.75], split: [0.7, 0.45, 1], charge: [1, 0.62, 0.15] }
-const TOLD: Record<MoteKind, string> = { quicken: 'Quicken · faster shots', split: 'Split · extra ball', charge: 'Charge · burst ready' }
+const MOTE: Record<MoteKind, RGB> = { quicken: [0.3, 1, 0.75], split: [0.7, 0.45, 1], charge: [1, 0.62, 0.15], lantern: [1, 0.8, 0.35], well: [0.25, 0.48, 1], veil: [1, 0.3, 0.6] }
+const TOLD: Record<MoteKind, string> = { quicken: 'Quicken · faster shots', split: 'Split · extra ball', charge: 'Charge · burst ready', lantern: 'Lantern · true paths', well: 'Well · gravity at midcourt', veil: 'Veil · dark past the net' }
 
 /** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1].x: portrait. uP[2], uP[3]: the ends. */
 const NEBULA = `void main(){
@@ -161,6 +161,19 @@ export class Court {
       g.text(`${m.score[i]}`, x, y, big * (1 + 0.3 * c), mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200)
     }
 
+    if (m.well) {
+      const a = ease(clamp(m.well.left / 60))
+      const x = X(0, m.well.y)
+      const y = Y(0, m.well.y)
+      // The halo first, so that the star itself stays dark.
+      g.ring(x, y, 0.04, 0.003, MOTE.well, a, 0.14, 0.7)
+      g.disc(x, y, 0.038, [0, 0, 0], a, 0, 0, 1)
+      // Light on its way in.
+      for (const n of [0, 1, 2]) {
+        const q = 1 - ((g.t * 0.5 + n / 3) % 1)
+        g.arc(x, y, 0.045 + 0.1 * q, 0.0014, g.t * 1.5 + n * 2.1, 2.4, MOTE.well, a * 0.7 * (1 - q))
+      }
+    }
     for (const o of m.motes) {
       const early = o.age < 0
       const a = early ? 0.22 : ease(clamp(o.age * 3)) * clamp((14 - o.age) / 2) * 0.78 + 0.22 * clamp((14 - o.age) / 2)
@@ -171,16 +184,30 @@ export class Court {
       if (o.kind === 'quicken') for (const d of [-0.012, 0.008]) { g.line(x + d - 0.006, y - 0.014, x + d + 0.008, y, 0.0024, c, a); g.line(x + d + 0.008, y, x + d - 0.006, y + 0.014, 0.0024, c, a) }
       if (o.kind === 'split') for (const d of [-1, 1]) g.disc(x + d * 0.013, y, 0.008, c, a, 0.03)
       if (o.kind === 'charge') g.poly(x, y, 0.018, 4, g.t * 0.8, scale(c, 1.4), a, 0, 0.04)
+      if (o.kind === 'lantern') {
+        g.disc(x, y, 0.007, c, a, 0.04)
+        for (let i = 0; i < 4; i++) { const [u, v] = [Math.cos((i * TAU) / 4), Math.sin((i * TAU) / 4)]; g.line(x + u * 0.014, y + v * 0.014, x + u * 0.021, y + v * 0.021, 0.002, c, a) }
+      }
+      if (o.kind === 'well') {
+        g.disc(x, y, 0.006, c, a, 0.03)
+        for (const from of [0, Math.PI]) g.arc(x, y, 0.019, 0.002, from + g.t, TAU / 4, c, a)
+      }
+      if (o.kind === 'veil') {
+        g.arc(x - 0.002, y, 0.016, 0.002, TAU / 6, (TAU * 2) / 3, c, a)
+        g.arc(x + 0.0129, y, 0.0155, 0.002, 2.035, 2.213, c, a)
+      }
     }
 
-    // Where a ball looks as if it will land. Spin is what makes this wrong, and it corrects itself only as the ball comes in.
+    // Where a ball looks as if it will land. Spin and a well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will.
+    const lit = m.p[0].lantern > 0
+    const guide = lit ? MOTE.lantern : this.you
     if (this.marker && m.wait <= 0)
       for (const b of m.balls) {
-        if (b.dir > 0) continue
+        if (b.dir > 0 || (b.dark && b.x < 0 && !lit)) continue
         const path: [number, number][] = []
-        const l = trace(b, true, path)
-        path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), 0.0024, this.you, 0.14 + 0.36 * (i / path.length)) })
-        g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.026, 0.0016, this.you, 0.75)
+        const l = trace(b, !lit, path, m.well)
+        path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), 0.0024, guide, 0.14 + 0.36 * (i / path.length)) })
+        g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.026, 0.0016, guide, 0.75)
       }
 
     for (const b of m.balls) {
@@ -192,9 +219,12 @@ export class Court {
         // Which way it is about to go.
         for (let i = 1; i <= 3; i++) g.disc(X(b.dir * (0.03 + i * 0.03), 0), Y(b.dir * (0.03 + i * 0.03), 0), 0.004, WALL, 0.7 - i * 0.15)
       }
+      // Only the player it flies to can't see a veiled ball at all.
+      const hidden = this.marker && b.dir < 0 && !lit ? 1 : 0.7
+      const a = b.dark ? 1 - hidden * ease(clamp((x * b.dir) / 0.12)) : 1
       const strong = b.kind === 'comet' || b.kind === 'stall'
-      this.trails.get(b.id)?.draw(g, strong ? 0.015 : 0.011, c, strong ? 0.9 : 0.6)
-      g.disc(X(x, y), Y(x, y), 0.0135, scale(mix(c, WHITE, 0.55), 1.5), 1, strong ? 0.15 : 0.1, 0.5)
+      this.trails.get(b.id)?.draw(g, strong ? 0.015 : 0.011, c, (strong ? 0.9 : 0.6) * a)
+      g.disc(X(x, y), Y(x, y), 0.0135, scale(mix(c, WHITE, 0.55), 1.5), a, strong ? 0.15 : 0.1, 0.5)
     }
 
     m.p.forEach((p, i) => this.paddle(g, p, i, k))
