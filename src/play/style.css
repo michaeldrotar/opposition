@@ -26,10 +26,10 @@ button:hover { background: rgba(140, 160, 230, 0.2); }
 #who span { color: var(--dim); font-variant-numeric: tabular-nums; }
 #who .so { color: #ffc861; }
 #who .bad { color: #ff8a73; }
-/* How the lobby stands, in the same place on every screen. It is a button wherever it leads to the lobby. */
-#search { --c: var(--tint); position: relative; flex: none; display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 10px; width: 244px; height: 44px; margin: 0 8px 0 auto; padding: 0 16px 0 9px; border: 1px solid transparent; border-radius: 22px; }
-#search:has(button:not([hidden])) { border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, #0b1226); }
-#search:has(button:hover) { background: color-mix(in srgb, var(--c) 34%, #0b1226); }
+/* How the lobby stands, in the same place on every screen. It looks the same wherever it is, but for a brighter border where it leads to the lobby. */
+#search { --c: var(--tint); position: relative; flex: none; display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 10px; width: 244px; height: 44px; margin: 0 8px 0 auto; padding: 0 16px 0 9px; border: 1px solid #2c3963; border-radius: 22px; background: #131c38; }
+#search:has(button:not([hidden])) { border-color: var(--tint); }
+#search:has(button:hover) { background: #1e2b52; }
 #search button { position: absolute; inset: -1px; min-height: 0; border: 0; border-radius: 22px; background: none; }
 #search i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #0b1226; }
 #search svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -40,12 +40,12 @@ button:hover { background: rgba(140, 160, 230, 0.2); }
 #search[data-stage='starting'] { --c: #fff; }
 #search[data-stage='starting'] svg { fill: currentColor; stroke-width: 1; }
 #search[data-stage='ended'] { --c: #ffc08a; }
-#search:is(:not([data-stage]), [data-stage='']) { width: 0; margin: 0; padding: 0; overflow: hidden; }
+#search:is(:not([data-stage]), [data-stage='']) { width: 0; margin: 0; padding: 0; border: 0; overflow: hidden; }
 @keyframes spin { to { rotate: 1turn; } }
 /* What doesn’t fit wraps out of sight. */
 #stands :is(b, span) { display: block; height: 18px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
 #stands b { font-size: 15px; font-weight: 500; }
-#stands span { margin-right: 38px; font-size: 14px; color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
+#stands span { margin-right: 38px; font-size: 14px; color: #c3cef2; }
 time { font-variant-numeric: tabular-nums; }
 #since { position: absolute; right: 16px; bottom: 3px; font-size: 14px; line-height: 18px; }
 @media (max-width: 520px) {
@@ -70,7 +70,7 @@ body:not([data-mode='found'], [data-mode='play'], [data-mode='pause']) #stop { d
   body:not(.lobby).waiting #mute { display: none; }
   #stop[aria-disabled='true'] span, #stop[aria-label^='No'] span { position: absolute; top: 44px; right: 62px; font-size: 14px; color: #ffd9a0; }
 }
-body[data-mode='found'] #stop span { position: absolute; top: 44px; right: 62px; font-size: 14px; color: #ffd9a0; }
+body[data-mode='found'] #stop span { position: absolute; top: 49px; right: 62px; font-size: 14px; color: #ffd9a0; }
 
 #hint { position: absolute; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); text-align: center; text-wrap: balance; text-shadow: 0 0 8px #000; }
 body:not([data-mode='play']) #hint, body:not([data-mode='replay']) #film { display: none; }
