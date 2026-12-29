@@ -471,214 +471,193 @@ figcaption {
   height: 30px;
   background: #6ea8ff;
 }
+/* The weeks are tiles, five to a line. Each line is full, so that nothing is out of order. */
 #weeks {
   display: grid;
-  gap: 20px;
-  margin-top: 28px;
-}
-#weeks section {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 4px 20px;
-}
-#weeks h4 {
-  position: sticky;
-  top: 44px;
-  align-self: start;
-  margin: 0;
-  padding: 10px 0;
-  font: 500 18px/1.3 var(--serif);
-}
-#weeks ul {
-  display: grid;
-  margin: 0;
+  grid-template-columns: repeat(60, minmax(0, 1fr));
+  margin: 18px -3px 0;
   padding: 0;
   list-style: none;
 }
 #weeks li {
-  position: relative;
-  border-top: 1px solid var(--line);
-}
-#weeks summary {
-  position: relative;
   display: grid;
-  grid-template-columns: 124px 200px minmax(0, 1fr) 20px;
-  gap: 0 16px;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  cursor: pointer;
-  list-style: none;
+  grid-column-end: span var(--across);
+  padding: 3px;
 }
-#weeks summary::-webkit-details-marker {
-  display: none;
+.week {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0a0e20;
+  font-size: 13.5px;
+  line-height: 1.25;
 }
-#weeks summary:hover {
-  background: rgba(140, 160, 230, 0.1);
+.week.on {
+  border-color: var(--ice);
 }
-/* Points down, and up once it is open. */
-#weeks summary::after {
-  content: '';
-  grid-area: 1 / -2;
-  justify-self: center;
-  width: 8px;
-  height: 8px;
-  border: solid var(--dim);
-  border-width: 0 2px 2px 0;
-  transform: translateY(-2px) rotate(45deg);
+.week > * {
+  margin: 0;
 }
-#weeks [open] > summary::after {
-  transform: translateY(2px) rotate(225deg);
-}
-#weeks time,
-#weeks span {
-  font-size: 15px;
-  line-height: 1.35;
+.week time {
   color: var(--dim);
-}
-#weeks time {
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
-#weeks b {
+.week time b {
+  color: var(--ink);
   font-weight: 600;
 }
-#weeks b svg,
-#weeks dt svg {
-  width: 18px;
-  height: 18px;
-  margin-left: 7px;
-  vertical-align: -3px;
+.week h4 {
+  font: 600 16px/1.25 'Outfit Variable', 'Outfit stand-in', system-ui, sans-serif;
+}
+.week p {
+  color: var(--dim);
+}
+.week .parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-top: auto;
+  padding-top: 3px;
+  color: var(--ice);
+  font-size: 12.5px;
+}
+.week i {
+  font-style: normal;
+  white-space: nowrap;
+}
+.week i svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
   fill: none;
-  stroke: var(--ice);
-  stroke-width: 1.8;
+  stroke: currentColor;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#weeks dt svg {
-  margin: 0 8px 0 0;
-}
-#weeks .now {
-  margin: 6px 0;
-  border: 1px solid var(--sun);
-  border-radius: 12px;
-}
-#weeks .now + li {
-  border-top: 0;
-}
-#weeks .now b small {
-  display: block;
-  color: var(--sun);
-}
-#weeks li > a {
+/* The match goes behind the text, which gets brighter in return. */
+.week .preview,
+.week .preview::after {
   position: absolute;
-  top: 12px;
-  right: 52px;
-  display: grid;
-  place-items: center;
-  height: 44px;
-  padding: 0 18px;
-  border-radius: 12px;
+  z-index: -1;
+  inset: 0;
+}
+.week .preview {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.week .preview.on {
+  opacity: 1;
+}
+.week .preview::after {
+  content: '';
+  z-index: 0;
+  background: linear-gradient(90deg, rgba(5, 8, 22, 0.6), rgba(5, 8, 22, 0.12));
+}
+.week canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.week.on :is(time, h4, p) {
+  color: #fff;
+  text-shadow:
+    0 0 2px #050816,
+    0 0 5px #050816,
+    0 0 12px #050816;
+}
+/* It takes the place of nothing: there is only the date to its left. */
+#weeks a {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 4px 12px 5px;
+  border-radius: 9px;
   background: var(--sun);
   color: #1a1206;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }
-#weeks li > a:hover {
+#weeks a::after {
+  content: '';
+  position: absolute;
+  inset: -8px -6px -10px -10px;
+}
+#weeks a:hover {
   background: #fff;
 }
-#weeks .now summary {
-  min-height: 68px;
-  padding-right: 12px;
+#weeks .week:not(.on, .now) a {
+  opacity: 0;
+  pointer-events: none;
 }
-#weeks .now summary > span,
-#weeks .now summary > small {
-  margin-right: 140px;
+.week.now {
+  border-color: var(--sun);
 }
-/* A holiday has a picture and a colour of its own. */
-#weeks .holiday {
-  margin: 6px 0;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--c) 9%, #0a0d1f);
+.week em {
+  margin-right: 4px;
+  color: var(--sun);
+  font-style: normal;
+  font-weight: 600;
 }
-#weeks .holiday + li {
-  border-top: 0;
+#weeks .now a {
+  top: 10px;
+  right: 10px;
+  padding: 8px 18px 9px;
+  font-size: 16px;
 }
-#weeks .holiday summary {
-  min-height: 92px;
-  isolation: isolate;
+/* A holiday has a picture and a colour of its own, and is twice as wide. */
+.week.holiday {
+  min-height: 126px;
+  padding: 10px 16px 11px;
+  border-color: color-mix(in srgb, var(--c) 60%, transparent);
+  background: color-mix(in srgb, var(--c) 13%, #0a0d1f);
 }
-#weeks .holiday summary svg {
+.week.holiday.on {
+  border-color: var(--c);
+}
+.week .art {
   position: absolute;
-  z-index: -1;
+  z-index: -2;
   inset: 0 0 0 auto;
-  width: 38%;
+  width: 62%;
   height: 100%;
-  mask: linear-gradient(90deg, transparent, #000 75%);
+  mask: linear-gradient(90deg, transparent, #000 80%);
 }
-#weeks .holiday summary::after {
-  grid-row: 1 / span 2;
+.week.holiday time {
+  color: color-mix(in srgb, var(--c) 85%, #fff);
 }
-#weeks .holiday b {
-  grid-row: span 2;
-  font: 500 24px/1.15 var(--serif);
+.week.holiday h4 {
+  font: 500 27px/1.2 var(--serif);
 }
-#weeks .holiday time {
-  grid-row: span 2;
-}
-#weeks .holiday span {
-  align-self: end;
+.week.holiday p:not(.parts) {
+  max-width: 62%;
   color: var(--ink);
+  font-size: 14px;
 }
-#weeks .holiday summary > small {
-  align-self: start;
+.week.holiday .preview::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 26%, rgba(5, 8, 22, 0.85)), color-mix(in srgb, var(--c) 10%, transparent));
 }
-#weeks .holiday small,
-#weeks .gift dt {
-  color: var(--c);
+.week .gift {
+  color: color-mix(in srgb, var(--c) 85%, #fff);
+  font-size: 14.5px;
 }
-#weeks .look {
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: 16px 28px;
-  align-items: center;
-  padding: 8px 12px 20px;
+.week.holiday .parts {
+  align-items: baseline;
 }
-#weeks figure {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 10px 14px;
+.week .gift b {
+  font-weight: 600;
 }
-/* The room for the court and the button below it, until they are there. */
-#weeks figure:empty {
-  padding-bottom: 54px;
-}
-#weeks figure:empty::before {
-  content: '';
-}
-#weeks figure:empty::before,
-#weeks figure div {
-  grid-column: 1 / -1;
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1.727;
-  overflow: hidden;
-  border-radius: 12px;
-  background: #000;
-}
-#weeks canvas {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-}
-#weeks.alone figure {
+#holidays {
   display: none;
-}
-#weeks.alone .look {
-  grid-template-columns: minmax(0, 62ch);
 }
 .hidden {
   position: absolute;
@@ -713,42 +692,71 @@ figcaption {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 860px) {
-  #weeks section,
-  #weeks .look {
-    grid-template-columns: minmax(0, 1fr);
+/* Four on top of each other, to swipe through. */
+@media (max-width: 1060px) {
+  #weeks {
+    grid-template: repeat(48, minmax(0, 1fr)) / none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(296px, 80%);
+    height: 460px;
+    margin-inline: calc(-1 * max(5vw, 16px));
+    padding: 0 calc(max(5vw, 16px) - 3px) 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: calc(max(5vw, 16px) - 3px);
   }
-  #weeks h4 {
-    position: static;
-    padding: 0;
+  #weeks li {
+    grid-column-end: auto;
+    grid-row-end: span var(--down);
+    scroll-snap-align: start;
   }
-  #weeks summary {
-    grid-template-columns: minmax(0, 1fr) auto 20px;
-    gap: 0 12px;
+  .week,
+  .week.holiday {
+    min-height: 0;
   }
-  #weeks li b {
-    grid-area: 1 / 1;
+  #weeks .now a {
+    top: auto;
+    bottom: 10px;
   }
-  #weeks li time {
-    grid-area: 1 / 2;
+  #weeks .now.holiday a {
+    top: 10px;
+    bottom: auto;
   }
-  #weeks summary span,
-  #weeks summary > small {
-    grid-column: 1 / -2;
+  .week.now:not(.holiday) h4 {
+    font-size: 20px;
   }
-  #weeks .now summary > span,
-  #weeks .now summary > small {
-    margin-right: 0;
+  .week .art {
+    inset: 0;
+    width: 100%;
+    height: 62%;
+    mask: linear-gradient(#000 45%, transparent);
   }
-  #weeks .holiday summary > span,
-  #weeks .holiday summary > small {
-    margin-right: 22%;
+  .week.holiday {
+    justify-content: end;
   }
-  #weeks .holiday summary svg {
-    opacity: 0.6;
+  .week.holiday .parts {
+    margin-top: 0;
   }
-  #weeks li > a {
-    position: static;
-    margin: 4px 12px 12px;
+  .week.holiday p:not(.parts) {
+    max-width: none;
+  }
+  #holidays {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 14px;
+  }
+  #holidays button {
+    min-height: 44px;
+    padding-inline: 9px;
+    font-size: 14px;
+    border-color: color-mix(in srgb, var(--c) 60%, transparent);
+    color: var(--c);
+  }
+}
+@media (max-width: 350px) {
+  #weeks {
+    height: 520px;
   }
 }
