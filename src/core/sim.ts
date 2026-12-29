@@ -1,3 +1,5 @@
+import { customOf, moot, readOptions } from './custom'
+
 /**
  * One match. The same seed and the same inputs always play out the same way, in
  * every browser: that is what makes a replay a list of inputs. So nothing in here
@@ -20,7 +22,6 @@ export const DASH = 2.3
 const REACH = 0.6
 /** Seconds after a burst in which a hit still counts as boosted. */
 const HOT = 0.15
-const REACHED = HALF + 0.022
 const BASE = 0.95
 const WALL = W - 0.02
 /** How strongly a well pulls, and for how many ticks. */
@@ -148,16 +149,50 @@ export function trace(ball: Ball, straight = false, path?: [number, number][], w
 export const shotFor = (m: number, dy: number, boosted: boolean): ShotKind =>
   !m ? 'set' : m * dy >= 0 ? (boosted ? 'comet' : 'curl') : boosted ? 'stall' : 'cut'
 
-const player = (): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge: 1, dash: 0, hot: 0, lean: 1, armed: 0, held: false, quick: 0, veil: 0, lantern: 0, past: Array(8).fill(0) })
+/** What a custom game changes, in numbers. Without changes, these are the standard rules. */
+function termsOf(custom: string) {
+  const o = readOptions(custom)
+  const idle: string[] = moot(o)
+  const half = HALF * { small: 0.6, normal: 1, large: 1.6 }[o.size]
+  return {
+    /** Half of a paddle, and how far its middle can go. */
+    half,
+    lim: o.size === 'normal' ? LIM : W - 0.02 - half,
+    /** How fast a paddle goes without a burst. `Infinity` takes it to the player's hand at once. */
+    walk: { normal: WALK, fast: WALK * 2, free: Infinity }[o.paddle],
+    tires: o.stamina === 'normal' && o.paddle !== 'free',
+    /** Seconds until a burst is back. 0: there are none. */
+    refill: { off: 0, normal: 11, fast: 3 }[o.burst],
+    motes: MOTES.filter((kind) => o[kind] === 'normal' && !idle.includes(kind)),
+    /** Seconds between two power-ups, and how many can wait on the court. */
+    every: { rare: 12, normal: 5, often: 1.5 }[o.often],
+    most: { rare: 1, normal: 2, often: 5 }[o.often],
+    pace: { slow: 0.7, normal: 1, fast: 1.35, faster: 1.7 }[o.ball],
+    /** How much faster every hit of a rally makes the ball, and the most that adds up to. */
+    gain: { off: 0, normal: 0.015, fast: 0.04 }[o.rally],
+    cap: o.rally === 'fast' ? 0.8 : 0.45,
+    balls: { normal: 1, 2: 2, 3: 3 }[o.balls],
+    spin: { off: 0, normal: 1, wild: 2 }[o.spin],
+    guide: o.guide === 'normal',
+    points: o.points === 'normal' ? 0 : Number(o.points),
+    /** Ticks until time is up. */
+    time: o.time === 'normal' ? Infinity : Number(o.time) * 60 * 60,
+    /** How far behind the paddle's face a ball can still be hit. A custom ball can be fast enough to skip the usual stretch in one tick. */
+    deep: custom ? 1.12 : 1.02,
+  }
+}
+export type Terms = ReturnType<typeof termsOf>
 
-/** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. */
-export interface Setup { target?: number; flip?: boolean; wait?: number }
+const player = (charge: number): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge, dash: 0, hot: 0, lean: 1, armed: 0, held: false, quick: 0, veil: 0, lantern: 0, past: Array(8).fill(0) })
+
+/** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. `custom` is what a custom game changes. */
+export interface Setup { target?: number; flip?: boolean; wait?: number; custom?: string }
 
 /** How every online match is set up. */
 export const ONLINE = { target: 7, wait: 3 }
 
 export class Match {
-  p: [Player, Player] = [player(), player()]
+  p: [Player, Player]
   balls: Ball[] = []
   motes: Mote[] = []
   well: Well | null = null
@@ -176,14 +211,23 @@ export class Match {
   /** Only a guess at what comes next: a ball that gets past somebody flies on until it is known that it did. */
   private guess = false
   target: number
+  /** What this match changes about the standard rules, if anything. */
+  readonly custom: string
+  readonly terms: Terms
 
-  constructor(public seed: number, { target = 7, flip = false, wait }: Setup = {}) {
-    this.target = target
+  constructor(public seed: number, { target = 7, flip = false, wait, custom }: Setup = {}) {
+    this.custom = customOf(custom)
+    this.terms = termsOf(this.custom)
+    this.p = [player(this.terms.refill && 1), player(this.terms.refill && 1)]
+    this.target = this.terms.points || target
     this.dice = seed | 0
     this.toward = this.rnd() < 0.5 !== flip ? 1 : -1
     this.serve()
     if (wait) this.wait = wait
   }
+
+  /** Seconds left of a time limit. The rally that is still going then is played out, and if that makes it even, the next point wins. */
+  get left() { return Math.max(0, this.terms.time - this.tick) * TICK }
 
   private rnd() {
     return roll((this.dice = advance(this.dice)))
@@ -204,11 +248,19 @@ export class Match {
 
   /** By turns to each side, from the middle and gently. */
   private serve() {
-    this.balls = [{ ...shoot(0, 0, this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }]
-    this.toward = this.toward === 1 ? -1 : 1
+    const back = this.toward === 1 ? -1 : 1
+    this.balls = Array.from({ length: this.terms.balls }, (_, i) => ({ ...this.launch(0, 0, i % 2 ? back : this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }))
+    this.toward = back
     this.well = null
     this.wait = 1.1
     this.rally = 0
+  }
+
+  /** A shot by the rules of this match. */
+  launch(x: number, y: number, dir: 1 | -1, off: number, kind: ShotKind, m: number, quick = 1): Ball {
+    const b = shoot(x, y, dir, off, kind, m, quick * this.terms.pace)
+    b.bend *= this.terms.spin
+    return b
   }
 
   step(a: Input, b: Input) {
@@ -222,10 +274,15 @@ export class Match {
       return
     }
     this.moteIn -= TICK
-    if (this.moteIn <= 0 && this.motes.length < 2) {
-      this.moteIn = 5
+    const { motes, every, most } = this.terms
+    if (this.moteIn <= 0 && motes.length && this.motes.length < most) {
+      this.moteIn = every
+      const kind = motes[Math.floor(this.rnd() * motes.length)]
       // On the centre line and seen early, so that it is as much one player's as the other's.
-      this.motes.push({ kind: MOTES[Math.floor(this.rnd() * MOTES.length)], x: 0, y: (this.rnd() - 0.5) * 0.9, age: -1.5 })
+      let y = (this.rnd() - 0.5) * 0.9
+      // Where there are many, keep them apart.
+      for (let i = 0; i < 9 && most > 2 && this.motes.some((m) => Math.abs(m.y - y) < 0.1); i++) y = (this.rnd() - 0.5) * 0.9
+      this.motes.push({ kind, x: 0, y, age: -1.5 })
     }
     for (const m of this.motes) m.age += TICK
     this.motes = this.motes.filter((m) => m.age < 14)
@@ -235,14 +292,16 @@ export class Match {
 
   private move(i: 0 | 1, input: Input) {
     const p = this.p[i]
-    const to = clamp(input.to / 1000, -LIM, LIM)
+    const { lim, walk, tires, refill } = this.terms
+    const to = clamp(input.to / 1000, -lim, lim)
     const d = to - p.y
     p.py = p.y
     if (input.burst && !p.held && p.charge >= 1) p.armed = 0.25
     p.held = input.burst
     if (p.armed > 0) {
       p.armed -= TICK
-      if (Math.abs(d) > 0.03) {
+      // A paddle that follows the hand is never far behind it.
+      if (Math.abs(d) > (walk === Infinity ? 0.002 : 0.03)) {
         p.armed = 0
         p.charge = 0
         p.dash = 0.42
@@ -251,7 +310,7 @@ export class Match {
       }
     }
     const dashing = p.dash > 0
-    const top = dashing ? DASH : p.tired ? 0 : WALK
+    const top = dashing ? Math.max(DASH, walk) : p.tired ? 0 : walk
     const dy = clamp(d, -top * TICK, top * TICK)
     p.y += dy
     p.vel = dy / TICK
@@ -262,7 +321,7 @@ export class Match {
       p.hot = HOT
       // It ends where the player wanted to be.
       if (p.dash <= 0 || Math.abs(to - p.y) < 0.002) p.dash = 0
-    } else {
+    } else if (tires) {
       const rest = this.wait > 0 ? 3 : Math.abs(dy) > 0.0004 ? 0.25 : 1
       p.stamina = Math.min(1, p.stamina - Math.abs(dy) / REACH + TICK * 0.2 * rest)
       if (p.stamina <= 0) {
@@ -270,7 +329,7 @@ export class Match {
         p.tired = true
       } else if (p.stamina > 0.3) p.tired = false
     }
-    p.charge = Math.min(1, p.charge + TICK / 11)
+    if (refill) p.charge = Math.min(1, p.charge + TICK / refill)
     p.past.push(p.y)
     p.past.shift()
   }
@@ -294,33 +353,36 @@ export class Match {
     if (b.x * b.dir < FACE) return false
     const i = by ? 0 : 1
     const p = this.p[i]
-    if (b.x * b.dir < 1.02 && Math.abs(b.y - p.y) <= REACHED) {
+    const { half, deep, refill, gain, cap } = this.terms
+    const reached = half + 0.022
+    if (b.x * b.dir < deep && Math.abs(b.y - p.y) <= reached) {
       const m = this.swing(p)
       const kind = shotFor(m, b.dy, p.hot > 0)
       this.rally++
       this.best = Math.max(this.best, this.rally)
-      const quick = (1 + Math.min(0.45, this.rally * 0.015)) * (p.quick > 0 ? 1.3 : 1)
+      const quick = (1 + Math.min(cap, this.rally * gain)) * (p.quick > 0 ? 1.3 : 1)
       if (p.quick > 0) p.quick--
       const dark = p.veil > 0
       if (dark) p.veil--
       if (p.lantern > 0) p.lantern--
-      this.balls[this.balls.indexOf(b)] = { ...shoot(b.dir * FACE, b.y, b.dir > 0 ? -1 : 1, (b.y - p.y) / REACHED, kind, m, quick), id: ++this.ids, dark }
+      this.balls[this.balls.indexOf(b)] = { ...this.launch(b.dir * FACE, b.y, b.dir > 0 ? -1 : 1, (b.y - p.y) / reached, kind, m, quick), id: ++this.ids, dark }
       p.dash = 0
       p.hot = 0
       // The plain shot pays for the others.
       if (kind === 'set') {
         p.stamina = Math.min(1, p.stamina + 0.12)
-        p.charge = Math.min(1, p.charge + 0.12)
+        if (refill) p.charge = Math.min(1, p.charge + 0.12)
       }
       this.events.push({ type: 'hit', who: i, kind, x: b.dir * FACE, y: b.y, rally: this.rally })
     } else if (b.x * b.dir > 1.06 && !this.guess) {
       this.score[by]++
       this.events.push({ type: 'point', who: by, x: b.x, y: b.y })
       this.balls = this.balls.filter((x) => x !== b)
-      if (this.score[by] >= this.target) {
+      const [a, z] = this.score
+      if (this.score[by] >= this.target || (!this.left && a !== z)) {
         this.balls = []
-        this.winner = by
-        this.events.push({ type: 'over', who: by })
+        this.winner = a > z ? 0 : 1
+        this.events.push({ type: 'over', who: this.winner })
       } else if (this.balls.length) return false
       else this.serve()
       this.motes = []
@@ -333,7 +395,7 @@ export class Match {
     const p = this.p[who]
     m.age = 99
     if (m.kind === 'charge') {
-      p.charge = 1
+      p.charge = this.terms.refill && 1
       p.stamina = 1
       p.tired = false
     } else if (m.kind === 'quicken') {
@@ -344,7 +406,7 @@ export class Match {
     else if (m.kind === 'veil') {
       b.dark = true
       p.veil = 2
-    } else if (this.balls.length < 3) this.balls.push({ ...b, id: ++this.ids, dy: -b.dy || 0.3, bend: -b.bend })
+    } else if (this.balls.length < this.terms.balls + 2) this.balls.push({ ...b, id: ++this.ids, dy: -b.dy || 0.3, bend: -b.bend })
     this.events.push({ type: 'mote', who, kind: m.kind, x: m.x, y: m.y })
   }
 }

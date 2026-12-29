@@ -1,6 +1,9 @@
-import { LIM, type Input, type Player } from '../core/sim'
+import { TICK, type Input, type Match } from '../core/sim'
 
 export type Means = 'mouse' | 'touch' | 'keys'
+
+/** How fast the keys move a paddle that follows a pointer at once. */
+const KEYS = 1.1
 
 /** The player's hands: a mouse, fingers or keys, turned into the same input. */
 export class Hands {
@@ -78,11 +81,11 @@ export class Hands {
   }
 
   /** Once per tick. */
-  read(me: Player): Input {
+  read({ p: [me], terms: { lim, walk } }: Match): Input {
     const dir = Number(this.down) - Number(this.up)
-    const y = this.target ?? (dir ? dir * LIM : me.y)
+    const y = this.target ?? (walk === Infinity ? me.y + dir * KEYS * TICK : dir ? dir * lim : me.y)
     const burst = this.pressed
     this.pressed = false
-    return { to: Math.round(Math.max(-LIM, Math.min(LIM, y)) * 1000), burst }
+    return { to: Math.round(Math.max(-lim, Math.min(lim, y)) * 1000), burst }
   }
 }

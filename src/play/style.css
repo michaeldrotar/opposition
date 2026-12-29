@@ -160,3 +160,23 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 18px; margin-top: 14px; }
 a { color: var(--tint); }
 body[data-mode='play']:not(.touch) #view { cursor: none; }
+
+/* What a custom game changes, and the screen to change it on. */
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin-top: 10px; font-size: 14px; }
+:is(.lobby, .ranks) .chips { justify-content: start; }
+.chips span { padding: 1px 10px 2px; border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); border-radius: 12px; color: var(--ink); background: rgba(12, 22, 48, 0.8); }
+.ranks .chips { grid-column: 2 / -1; margin: 4px 0 3px; }
+.found .chips { margin-bottom: 18px; }
+.pair [data-do='custom'] { grid-column: 1 / -1; }
+.rules .choice { margin-top: 12px; }
+.rules .choice div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
+.rules .choice button { padding: 6px 4px; line-height: 1.15; }
+.rules .choice + h3 { margin-top: 28px; }
+.rules h3 { color: var(--ink); font-size: 18px; }
+.go { position: sticky; bottom: -24px; margin-top: 20px; padding: 12px 0 24px; background: linear-gradient(transparent, #04060d 14px); }
+.go [role='status'] { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.go .chips { margin: 0; color: var(--dim); }
+.go [data-do='standard'] { flex: none; padding: 4px 14px; }
+.go .row { flex-wrap: nowrap; gap: 8px; margin-top: 10px; }
+.go .row button { flex: 1; padding-inline: 4px; font-size: 15px; }
+.burstless :is(#burst, #legend div:nth-child(2)) { display: none !important; }

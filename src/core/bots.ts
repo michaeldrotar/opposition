@@ -1,4 +1,4 @@
-import { DASH, FACE, HALF, LIM, randoms, shoot, trace, WALK, type Ball, type Input, type Match, type ShotKind } from './sim'
+import { DASH, FACE, randoms, TICK, trace, type Ball, type Input, type Match, type ShotKind } from './sim'
 
 /**
  * The bots, from newcomer to pro. They move a paddle through the same inputs as a
@@ -37,6 +37,9 @@ export const LEVELS: Level[] = [
   { name: 'Alnitak', label: 'Pro', about: 'Reads everything. Knows when you are tired.', color: '#7ea6ff', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
 ]
 
+/** As fast as a bot moves a paddle that follows the hand. */
+const HAND = 1.4
+
 /** `y`, `straight` and `near` are what it last saw of the ball: where it was, where it seemed to go and how close it had come. */
 interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean; y: number; straight: number; near: number }
 
@@ -53,6 +56,12 @@ export class Bot {
     const l = this.level
     const me = g.p[this.side]
     const now = g.tick / 60
+    const { half, lim, walk } = g.terms
+    const pace = Math.min(walk, HAND)
+    const go = (y: number): Input => {
+      const to = walk === Infinity ? Math.max(me.y - HAND * TICK, Math.min(me.y + HAND * TICK, y)) : y
+      return { to: Math.round(Math.max(-lim, Math.min(lim, to)) * 1000), burst: this.pressed > 0 }
+    }
     let ball: Ball | null = null
     let land = { y: 0, dy: 0, t: 99 }
     for (const b of g.balls) {
@@ -64,33 +73,29 @@ export class Bot {
     if (!ball || g.wait > 0) {
       this.plan = null
       // Drift home while there is nothing to do, with stamina to spare.
-      return this.go(me.stamina > 0.6 ? me.y * 0.5 : me.y)
+      return go(me.stamina > 0.6 ? me.y * 0.5 : me.y)
     }
     if (this.plan?.ball !== ball) this.plan = this.decide(g, ball, land, now)
     const plan = this.plan
     if (!ball.dark || ball.x * ball.dir < 0 || me.lantern) Object.assign(plan, { y: ball.y, straight: trace(ball, true).y, near: 1 - Math.min(1, land.t / 1.6) })
-    if (now < plan.from) return this.go(me.y)
+    if (now < plan.from) return go(me.y)
 
     const { straight, near } = plan
     const guess = straight + (land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near)
-    if (l.chase && land.t > l.chase) return this.go(plan.y + plan.err)
-    const spot = Math.max(-LIM, Math.min(LIM, guess - plan.off * HALF))
+    if (l.chase && land.t > l.chase) return go(plan.y + plan.err)
+    const spot = Math.max(-lim, Math.min(lim, guess - plan.off * half))
     const boosted = plan.kind === 'comet' || plan.kind === 'stall'
 
-    const gap = Math.abs(spot - me.y) - HALF * 0.8
-    if (plan.save && me.charge >= 1 && land.t < 0.5 && gap > (me.tired ? 0 : WALK * land.t)) {
+    const gap = Math.abs(spot - me.y) - half * 0.8
+    if (plan.save && me.charge >= 1 && land.t < 0.5 && gap > (me.tired ? 0 : pace * land.t)) {
       this.pressed = 3
-      return this.go(spot)
+      return go(spot)
     }
     if (boosted && me.charge >= 1 && land.t < 0.14 && Math.abs(me.y - spot) < 0.4) this.pressed = 3
-    if (me.dash > 0) return this.go(boosted ? spot + plan.m * 0.05 : spot)
+    if (me.dash > 0) return go(boosted ? spot + plan.m * 0.05 : spot)
     // To hit on the move, wait to one side and arrive with the ball.
-    const lead = boosted ? DASH * Math.min(land.t, 0.07) : WALK * Math.min(land.t, 0.25)
-    return this.go(spot - plan.m * lead + (land.t < 0.06 ? plan.m * 0.05 : 0))
-  }
-
-  private go(y: number): Input {
-    return { to: Math.round(Math.max(-LIM, Math.min(LIM, y)) * 1000), burst: this.pressed > 0 }
+    const lead = boosted ? DASH * Math.min(land.t, 0.07) : pace * Math.min(land.t, 0.25)
+    return go(spot - plan.m * lead + (land.t < 0.06 ? plan.m * 0.05 : 0))
   }
 
   /** Once for every ball: which shot to play, and with which part of the paddle. */
@@ -107,7 +112,7 @@ export class Bot {
     let far = -1
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
-      const to = trace(shoot(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m), false, undefined, g.well).y
+      const to = trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m), false, undefined, g.well).y
       const d = Math.abs(to - foe.y) * l.aim + r() * 0.7 * (1 - l.aim)
       if (d > far) { far = d; off = o }
     }

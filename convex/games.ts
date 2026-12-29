@@ -1,5 +1,6 @@
 /** Open games: brings two players together and passes on what their browsers need to connect. */
 import { v } from 'convex/values'
+import { customOf } from '../src/core/custom'
 import { NEAR } from '../src/core/rank'
 import { RULES } from '../src/core/sim'
 import { isName } from '../src/net/names'
@@ -26,6 +27,7 @@ function view(game: Game, role: Side): Room {
     self: self.id,
     hostId: game.host.id,
     ...(role === 'host' && game.code && { code: game.code }),
+    ...(game.custom && { custom: game.custom }),
     ...(foe && { foe: { id: foe.id, name: foe.name, ...(foe.signal && { signal: foe.signal }) } }),
     ...(game.picky && !game.guest && { picky: true as const }),
     ...(isRanked(game) && { ranked: { foeKey: foe!.key!, ...(game.match && { match: game.match }) } }),
@@ -43,7 +45,7 @@ function newMember(token: string, name: string) {
 }
 const sit = (ctx: MutationCtx, game: Id<'games'>, token: string) =>
   ctx.db.insert('seats', { game, token, seen: Date.now() })
-async function open(ctx: MutationCtx, host: Game['host'], more: Pick<Game, 'code' | 'unlisted' | 'ranked' | 'rules' | 'rating' | 'picky'>) {
+async function open(ctx: MutationCtx, host: Game['host'], more: Pick<Game, 'code' | 'unlisted' | 'custom' | 'ranked' | 'rules' | 'rating' | 'picky'>) {
   const id = await ctx.db.insert('games', { host, open: true, ...more })
   await sit(ctx, id, host.token)
   await ctx.scheduler.runAfter(leaseMs, internal.games.sweep, { id })
@@ -66,9 +68,10 @@ export async function close(ctx: MutationCtx, id: Id<'games'>) {
   await ctx.db.delete(id)
 }
 
+const listing = ({ _id, host, custom }: Game): OpenGame => ({ id: _id, name: host.name, ...(custom && { custom }) })
 export const list = query({
   args: {},
-  handler: async (ctx): Promise<OpenGame[]> => (await openOnes(ctx)).filter((g) => !g.unlisted).map(({ _id, host }) => ({ id: _id, name: host.name })),
+  handler: async (ctx): Promise<OpenGame[]> => (await openOnes(ctx)).filter((g) => !g.unlisted).map(listing),
 })
 
 const byCode = (ctx: QueryCtx, code: string) => ctx.db.query('games').withIndex('by_code', (q) => q.eq('code', code)).unique()
@@ -77,20 +80,21 @@ export const invitation = query({
   args: { code: v.string() },
   handler: async (ctx, { code }): Promise<Invitation | null> => {
     const game = await byCode(ctx, code)
-    return game && { id: game._id, name: game.host.name, open: game.open }
+    return game && { ...listing(game), open: game.open }
   },
 })
 
 export const host = mutation({
   /** `code`: the one this host had before, to keep links to it working. */
-  args: { token: v.string(), name: v.string(), unlisted: v.optional(v.literal(true)), code: v.optional(v.string()) },
-  handler: async (ctx, { token, name, unlisted, code }): Promise<RoomResponse> => {
+  args: { token: v.string(), name: v.string(), unlisted: v.optional(v.literal(true)), code: v.optional(v.string()), custom: v.optional(v.string()) },
+  handler: async (ctx, { token, name, unlisted, code, custom: asked }): Promise<RoomResponse> => {
     const member = newMember(token, name)
     if (await seatOf(ctx, token)) return { status: 'gone' }
     if ((await openOnes(ctx)).length >= maxOpen) return { status: 'busy' }
+    const custom = customOf(asked)
     let free = code && toCode(code)
     while (!free || (await byCode(ctx, free))) free = [...crypto.getRandomValues(new Uint8Array(CODE_LENGTH))].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('')
-    return open(ctx, member, { code: free, ...(unlisted && { unlisted }) })
+    return open(ctx, member, { code: free, ...(unlisted && { unlisted }), ...(custom && { custom }) })
   },
 })
 

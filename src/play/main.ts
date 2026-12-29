@@ -4,9 +4,10 @@ import '@fontsource-variable/fraunces'
 import { Sound } from '../audio/sound'
 import { Gfx, type RGB } from '../gfx/gfx'
 import { Bot, LEVELS } from '../core/bots'
+import { customOf, describe, moot, OPTIONS, readOptions, writeOptions, type Option } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
-import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
+import { Match, MOTES, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, ACCOUNT_PAGE, followAccount, mayDevelop, signIn } from '../net/account'
@@ -18,14 +19,14 @@ import { Court, YOU } from './court'
 import { Hands, type Means } from './hands'
 import './style.css'
 
-/** `home` leads to the bots and to the list of games `online`. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is for an opponent. `found` counts down to an online match. `lost` is an online game that has come to an end. */
-type Mode = 'home' | 'bots' | 'online' | 'invite' | 'account' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
-const MENUS: Mode[] = ['home', 'bots', 'online', 'invite', 'account', 'wait', 'lost']
-interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[] }
+/** `home` leads to the bots, to the list of games `online` and to `custom` games. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is for an opponent. `found` counts down to an online match. `lost` is an online game that has come to an end. */
+type Mode = 'home' | 'bots' | 'custom' | 'online' | 'invite' | 'account' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
+const MENUS: Mode[] = ['home', 'bots', 'custom', 'online', 'invite', 'account', 'wait', 'lost']
+interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[]; custom: string }
 
 const TITLE = 'Opposition · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, taught: [] })
+const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, taught: [], custom: '' })
 const saved: Saved = (() => {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem('opposition') ?? '{}') } } catch { return blank() }
 })()
@@ -39,6 +40,7 @@ const ICON = {
   bot: '<svg viewBox="0 0 24 24"><path d="M5 9h14v10H5zM12 9V5M9 13.500v1.500M15 13.500v1.500M2.500 12.500v3M21.500 12.500v3"/><circle cx="12" cy="4" r="1"/></svg>',
   online: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a5.700 5.700 0 0 0 0 8M16 8a5.700 5.700 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg>',
   rank: '<svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v5M8 20h8"/></svg>',
+  custom: '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><path d="M18.4 10.3L21.2 10.5L21.2 13.5L18.4 13.7L17.7 15.3L19.5 17.5L17.5 19.5L15.3 17.7L13.7 18.4L13.5 21.2L10.5 21.2L10.3 18.4L8.7 17.7L6.5 19.5L4.5 17.5L6.3 15.3L5.6 13.7L2.8 13.5L2.8 10.5L5.6 10.3L6.3 8.7L4.5 6.5L6.5 4.5L8.7 6.3L10.3 5.6L10.5 2.8L13.5 2.8L13.7 5.6L15.3 6.3L17.5 4.5L19.5 6.5L17.7 8.7z"/><circle cx="12" cy="12" r="2.800"/></svg>',
   sound: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></svg>',
@@ -81,6 +83,8 @@ function start() {
   let acc = 0
   let shots: Partial<Record<ShotKind, number>> = {}
   let bursts = 0
+  /** The last match was against the same rival by the same rules, and was played to the end. */
+  let rematch = false
   /** Set at the end of a match, to let the last point be seen. */
   let ending = 0
   /** The online game this player is in, if any. */
@@ -93,11 +97,14 @@ function start() {
   let before: Match | null = null
   /** How the last online game was entered. */
   let way: Way = 'host'
+  /** What the next match against a bot changes about the rules, and what the game hosted online does. Empty for the standard game. */
+  let custom = ''
+  let hosted = ''
   /** Who the last online match was against. They may have left since. */
   let rival: { name: string; wins: number[]; session: Session } | null = null
   let stopClock = () => {}
   /** The kind of match, for the counts. Never who the other player is. */
-  const kind = () => (rival ? { against: 'player', way: typeof way === 'string' ? way : 'join' } : { against: 'ai', rival: LEVELS[saved.level].name })
+  const kind = () => ({ ...(rival ? { against: 'player', way: typeof way === 'string' ? way : 'join' } : { against: 'ai', rival: LEVELS[saved.level].name }), ...(tape.setup.custom && { rules: tape.setup.custom }) })
   /** What this player asks of the online match besides moving, and whether that has yet to arrive there. */
   let ask: Ask = null
   let asking = false
@@ -123,8 +130,8 @@ function start() {
   const hue = (level: number) => light(LEVELS[level].color)
 
   /** Two bots play behind the menu. */
-  function attract() {
-    match = new Match(seed())
+  function attract(custom = '') {
+    match = new Match(seed(), { custom })
     bots = [new Bot(LEVELS[5], 0, seed()), new Bot(LEVELS[4], 1, seed())]
     court.you = YOU
     court.foe = hue(1)
@@ -132,6 +139,8 @@ function start() {
   }
 
   const inMenu = () => MENUS.includes(mode)
+  /** Have two bots play by these rules, unless they already do. */
+  const backdrop = (custom = '') => { if (!inMenu() || match.custom !== custom) attract(custom) }
   /** An online match goes on in all of these. */
   const inMatch = () => mode === 'found' || mode === 'play' || mode === 'pause'
   /** The settings are open, on top of the start screen or the pause screen. */
@@ -151,6 +160,7 @@ function start() {
     inSettings = false
     document.body.dataset.mode = to
     document.body.classList.toggle('lobby', inMenu())
+    document.body.classList.toggle('burstless', !match.terms.refill)
     acc = 0
     court.marker = !inMenu()
     if (to !== 'play') court.cursor = null
@@ -174,7 +184,7 @@ function start() {
     document.body.classList.toggle('waiting', !!search)
     showTime()
     const sheet = $('sheet')
-    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, online: joining, invite: invited, account: joinUp, wait: way === 'rank' ? seeking : hosting, found: arrival, lost, pause, over: result }
+    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, custom: rules, online: joining, invite: invited, account: joinUp, wait: way === 'rank' ? seeking : hosting, found: arrival, lost, pause, over: result }
     const html = (inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
@@ -207,9 +217,9 @@ function start() {
       <div class="line"><i class="pulse"></i><p><b>${WAITS()}</b> <time></time><br>You’re still in line. Your match starts by itself.</p><button data-do="lobby">Back to waiting</button></div>`
   const dot = (name: string) => `<i class="dot" style="--c:${colorOf(name)}"></i>`
   const back = '<button data-do="back" class="back">' + ICON.back + 'Back</button>'
-  const choice = (id: string, label: string, options: [does: string, text: string, on: boolean][]) => `
+  const choice = (id: string, label: string, options: [does: string, text: string, on: boolean][], off = false) => `
       <div class="choice" role="group" aria-labelledby="${id}"><span id="${id}">${label}</span>
-        <div>${options.map(([does, text, on]) => `<button data-do="${does}" aria-pressed="${on}">${text}</button>`).join('')}</div>
+        <div>${options.map(([does, text, on]) => `<button data-do="${does}" aria-pressed="${on}"${off ? ' aria-disabled="true"' : ''}>${text}</button>`).join('')}</div>
       </div>`
   const settings = () => {
     const touch = hands.means === 'touch' || matchMedia('(any-pointer: coarse)').matches
@@ -241,21 +251,61 @@ function start() {
         <button data-do="bots" data-first>${ICON.bot}<b>Play against AI</b><small>Seven rivals, from newcomer to pro</small></button>
         ${canMeet ? `<button data-do="online">${ICON.online}<b>Play online</b><small>${!waiting() ? 'Join somebody or host a game' : way === 'rank' ? 'This stops the search for a ranked match' : 'You’re hosting. Go back to waiting'}</small></button>
         <button data-do="rank">${ICON.rank}<b>Play ranked</b><small>${waiting() ? (way === 'rank' ? 'You’re in line. Go back to waiting' : 'This stops hosting') : account === 'out' ? 'Climb the leaderboard with an account' : 'Climb the leaderboard'}</small></button>` : ''}
+        <button data-do="custom">${ICON.custom}<b>Custom game</b><small>Play by your own rules</small></button>
       </div>
       <p class="more">${canMeet ? '<a href="/leaderboard">Leaderboard</a>' : ''}${account === 'in' ? `<a href="${ACCOUNT_PAGE}">Account</a>` : ''}<a href="/">About the game</a></p>
     </section>`
   const rivals = () => `
     <section class="card menu">${back}
       <h2>Choose your rival</h2>
+      ${custom ? `${chips(custom)}<p class="note">Custom matches don’t count in your results.</p>` : ''}
       <div class="ranks">${LEVELS.map((l, i) => {
         const won = saved.won[i], lost = saved.lost[i]
-        return `<button data-level="${i}" ${i === saved.level ? 'data-first' : ''} style="--c:${l.color};--s:${12 + i * 3}px"><i></i><b>${l.name} <span>${l.label}</span></b><small>${l.about}</small><em>${won + lost ? `${won}–${lost}` : ''}</em></button>`
+        return `<button data-level="${i}" ${i === saved.level ? 'data-first' : ''} style="--c:${l.color};--s:${12 + i * 3}px"><i></i><b>${l.name} <span>${l.label}</span></b><small>${l.about}</small><em>${won + lost && !custom ? `${won}–${lost}` : ''}</em></button>`
       }).join('')}</div>
     </section>`
-  const meantime = '<div class="row"><button data-do="bots" data-first class="main">Play an AI while you wait</button><button data-do="stop">Stop waiting</button></div>'
+  /** What a game changes about the rules. */
+  const chips = (custom?: string) => (custom ? `<span class="chips">${describe(custom).map((text) => `<span>${text}</span>`).join('')}</span>` : '')
+  const GROUPS: [string, Option[]][] = [['Length', ['points', 'time', 'ball', 'rally']], ['Ball', ['balls', 'spin', 'guide']], ['Paddles', ['paddle', 'size', 'stamina', 'burst']]]
+  const rules = () => {
+    const o = readOptions(saved.custom)
+    const idle = moot(o)
+    const row = (key: Option) => choice(`rule-${key}`, OPTIONS[key].label + (key === 'stamina' && idle.includes(key) ? ': not used when paddles follow you' : ''), OPTIONS[key].choices.map(([value, text]) => [`${key}:${value}`, text, o[key] === value]), idle.includes(key))
+    const kinds = MOTES.map((key) => `<button data-do="${key}:" aria-pressed="${o[key] === 'normal' && !idle.includes(key)}"${idle.includes(key) ? ' aria-disabled="true"' : ''}>${OPTIONS[key].label}</button>`).join('')
+    return `
+    <section class="card menu rules">${back}
+      <h2>Custom game</h2>
+      <p>Change any rule. The match you see plays by them.</p>
+      ${GROUPS.map(([title, keys]) => `<h3>${title}</h3>${keys.map(row).join('')}`).join('')}
+      <h3>Power-ups</h3>
+      <div class="choice" role="group" aria-labelledby="kinds"><span id="kinds">Which ones</span><div>${kinds}</div></div>
+      ${row('often')}
+      <div class="go">
+        <div role="status">${chips(custom) || '<span class="chips">Standard rules</span>'}${saved.custom ? '<button data-do="standard">Reset</button>' : ''}</div>
+        ${waiting() && canMeet ? `<p class="note">${way === 'rank' ? 'Hosting stops the search for a ranked match.' : 'Hosting replaces the game you’re hosting now.'}</p>` : ''}
+        <div class="row">${canMeet ? '<button data-do="hostCustom" class="main">Host public</button><button data-do="privateCustom" class="main">Host private</button>' : ''}<button data-do="bots"${canMeet ? '' : ' class="main"'}>Play an AI</button></div>
+      </div>
+    </section>`
+  }
+  /** Change one rule. Without a value, turn it on or off. */
+  function tweak(change: string) {
+    const o = readOptions(saved.custom)
+    const [key, value] = change.split(':') as [Option, string]
+    if (moot(o).includes(key)) return
+    saved.custom = writeOptions(readOptions(`${saved.custom}, ${key}:${value || (o[key] === 'normal' ? 'off' : 'normal')}`))
+    adopt()
+  }
+  function adopt() {
+    save()
+    custom = customOf(saved.custom)
+    attract(custom)
+    paint()
+  }
+  const meantime = '<div class="row"><button data-do="practice" data-first class="main">Play an AI while you wait</button><button data-do="stop">Stop waiting</button></div>'
   const arrival = () => `
     <section class="found"><h2>Match found</h2>
       <p class="big"><span>${dot(saved.name)}${saved.name}</span> <small>against</small> <span>${dot(rival!.name)}${rival!.name}</span></p>
+      ${chips(match.custom)}
       <p>${online?.link.room?.ranked ? 'Your ranked match' : 'Your match'} starts in</p><p id="starts" class="block"></p>
     </section>`
   const linkTo = (code: string) => `${location.origin}/play?join=${code}`
@@ -299,7 +349,7 @@ function start() {
     <section class="card">${back}
       <h2>${foe ? 'Somebody is here' : way === 'private' ? 'Waiting for your friend' : 'Waiting for a player'}</h2>
       <p class="big">${foe ? dot(foe.name) + foe.name : dot(saved.name) + saved.name}</p>
-      <p role="status">${foe ? 'Connecting. This takes a few seconds.' : `${way === 'private' ? 'Only somebody with your link or code can join.' : 'Anybody online can join. Your link or code brings a friend straight here.'} The match starts by itself.`}</p>
+      <p role="status">${foe ? 'Connecting. This takes a few seconds.' : `${way === 'private' ? 'Only somebody with your link or code can join.' : 'Anybody online can join. Your link or code brings a friend straight here.'} The match starts by itself.`}</p>${chips(hosted)}
       ${foe || !code ? '' : `<div class="code"><b aria-label="Your code: ${[...code].join(' ')}">${code}</b><button data-do="copy">${copied ? 'Link copied' : 'Copy link'}</button>${canShare ? '<button data-do="share">Send link</button>' : ''}</div>${copied === false ? `<p class="address">${linkTo(code)}</p>` : ''}
       <p class="note">With the code, they choose “Play online” and type it in.</p>`}
       <div class="so-far"><i class="pulse"></i>${foe ? '' : '<time></time>'}</div>
@@ -320,11 +370,12 @@ function start() {
     <section class="card">${back}
       <h2>Play online</h2>
       <p role="status">${!reached ? 'The list can’t be reached. Trying again…' : !games ? 'Looking for games…' : some ? 'These players are waiting for somebody.' : 'Nobody is waiting right now. Host a game, and play an AI until somebody joins.'}</p>
-      <div class="ranks">${(games ?? []).map((g, i) => `<button data-join="${g.id}" ${i ? '' : 'data-first'} style="--c:${colorOf(g.name)};--s:20px"><i></i><b>${g.name}</b><small>Waiting for somebody to play</small></button>`).join('')}</div>
+      <div class="ranks">${(games ?? []).map((g, i) => `<button data-join="${g.id}" ${i ? '' : 'data-first'} style="--c:${colorOf(g.name)};--s:20px"><i></i><b>${g.name}</b>${chips(g.custom) || '<small>Waiting for somebody to play</small>'}</button>`).join('')}</div>
       <h3>Host a game</h3>
       <div class="ways pair">
         <button data-do="host" ${some ? '' : 'data-first'}><b>Public</b><small>Anybody online can join</small></button>
         <button data-do="private"><b>Private</b><small>Only with your link or code</small></button>
+        <button data-do="custom"><b>Custom</b><small>Change the rules first</small></button>
       </div>
       <h3><label for="code">Join with a code</label></h3>
       <form id="enter"><input id="code" placeholder="Five letters" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button>Join</button></form>
@@ -337,7 +388,7 @@ function start() {
     const code = toCode(text)
     const game = code ? await findGame(code).catch(() => undefined) : null
     if (mode !== 'online' || online) return
-    if (game?.open) return joinGame(game.id, game.name)
+    if (game?.open) return joinGame(game.id, game.name, game.custom)
     wrong = !code ? 'A code has five letters.' : game === undefined ? 'The game can’t be looked up. Try again in a minute.' : game ? 'That game already has two players.' : 'No game has that code right now.'
     paint()
     document.querySelector('.ask')?.scrollIntoView({ block: 'nearest' })
@@ -349,7 +400,7 @@ function start() {
     return `
     <section class="card">
       <h2>${invitation?.open ? 'You’re invited' : invitation ? 'Somebody was faster' : invitation === null ? 'That game is over' : 'Looking for your game'}</h2>
-      ${invitation?.open ? `<p class="big">${dot(name!)}${name}</p><p role="status">wants to play Opposition with you: a paddle duel, first to 7.</p>` : `<p role="status">${invitation ? `${name}’s game already has two players.` : invitation === null ? 'Your friend has left it. Ask them for a new link.' : 'This takes a moment.'}</p>`}
+      ${invitation?.open ? `<p class="big">${dot(name!)}${name}</p><p role="status">wants to play Opposition with you: a paddle duel${invitation.custom ? ' with custom rules' : ', first to 7'}.</p>${chips(invitation.custom)}` : `<p role="status">${invitation ? `${name}’s game already has two players.` : invitation === null ? 'Your friend has left it. Ask them for a new link.' : 'This takes a moment.'}</p>`}
       <div class="row">${invitation?.open ? '<button data-do="accept" data-first class="main">Join the match</button>' : ''}<button data-do="home" ${invitation?.open ? '' : 'data-first'}>Main menu</button></div>
       ${invitation?.open ? `<h3>Controls</h3><dl class="keys">${controls(hands.means === 'touch' ? 'touch' : 'desk')}</dl>` : ''}
     </section>`
@@ -401,7 +452,7 @@ function start() {
     <section class="still"><h2 class="block">Paused</h2>
       <div class="then">
         ${!duel ? '' : `<p${duel.late ? ` class="ask">${STILL}` : `>${theirs ? `${foe} paused the match.` : `You have ${duel.pauses || 'no'} ${duel.pauses === 1 ? 'pause' : 'pauses'} left in this match.`}${warning()}`}</p><p id="until"></p>`}
-        <div class="row"><button data-do="resume" ${theirs ? 'id="wait"' : 'data-first class="main"'}>Resume</button><button data-do="settings">Settings</button>${duel ? '<button data-do="home">Leave</button>' : '<button data-do="again">Start over</button><button data-do="bots">Change rival</button><button data-do="home">Main menu</button>'}</div>${still()}
+        <div class="row"><button data-do="resume" ${theirs ? 'id="wait"' : 'data-first class="main"'}>Resume</button><button data-do="settings">Settings</button>${duel ? '<button data-do="home">Leave</button>' : `<button data-do="again">Start over</button><button data-do="bots">Change rival</button>${match.custom ? '<button data-do="custom">Change rules</button>' : ''}<button data-do="home">Main menu</button>`}</div>${still()}
         ${duel?.late ? stay() : ''}
       </div>
     </section>`
@@ -432,7 +483,7 @@ function start() {
       ? `${more()}<button data-do="replay">Watch replay</button><button data-do="home">Main menu</button>`
       : rival && online
       ? online.ranked ? `${more()}<button data-do="replay">Watch replay</button><button data-do="home">Main menu</button>` : `<button data-do="rematch" data-first class="main" ${online.asked ? 'aria-disabled="true"' : ''}>${online.asked ? 'Waiting for them…' : 'Rematch'}</button><button data-do="replay">Watch replay</button><button data-do="home">Leave</button>`
-      : `${won && next ? `<button data-do="next" data-first class="main">Face ${next.name}</button><button data-do="again">Rematch</button>` : '<button data-do="again" data-first class="main">Rematch</button>'}<button data-do="replay">Watch replay</button><button data-do="bots">Change rival</button><button data-do="home">Main menu</button>`
+      : `${won && next ? `<button data-do="next" data-first class="main">Face ${next.name}</button><button data-do="again">Rematch</button>` : '<button data-do="again" data-first class="main">Rematch</button>'}<button data-do="replay">Watch replay</button><button data-do="bots">Change rival</button>${match.custom ? '<button data-do="custom">Change rules</button>' : ''}<button data-do="home">Main menu</button>`
     return `
     <section class="card"><h2>${title}</h2>
       <p class="score">${match.score[0]}<span>:</span>${match.score[1]}</p>
@@ -446,9 +497,9 @@ function start() {
 
   /** Who hosts the game that was picked. */
   let wanted = ''
-  function joinGame(id: string, name: string) {
+  function joinGame(id: string, name: string, custom?: string) {
     wanted = name
-    goOnline({ join: id })
+    goOnline({ join: id }, custom)
     show('online')
   }
   /** Leave the online game, if there is one. */
@@ -466,13 +517,14 @@ function start() {
     void awake?.then((lock) => lock?.release())
     awake = on ? navigator.wakeLock?.request('screen').catch(() => null) : undefined
   }
-  function goOnline(to: Way, tries = 0) {
+  function goOnline(to: Way, rules = '', tries = 0) {
     quit()
     rival = null
     way = to
+    hosted = rules
     save()
     if (!tries) since = performance.now()
-    if (!tries) report('player_searched', { way: typeof to === 'string' ? to : 'join' })
+    if (!tries) report('player_searched', { way: typeof to === 'string' ? to : 'join', ...(rules && { rules }) })
     let found = false
     const session: Session = new Session(saved.name, way, {
       change: () => {
@@ -490,6 +542,7 @@ function start() {
       begin: () => {
         const { foe } = session.link
         if (online !== session || !foe || !session.duel) return
+        rematch = rival?.session === session
         rival = { name: foe.name, wins: session.wins, session }
         stayAwake(true)
         before = session.duel.rest ? match : null
@@ -501,7 +554,7 @@ function start() {
       end: (reason) => {
         if (online !== session) return
         const { duel } = session
-        report('online_ended', { reason, met: !!duel, unfinished: !!duel && duel.live.winner === null })
+        report('online_ended', { reason, met: !!duel, unfinished: !!duel && duel.live.winner === null, ...(rules && { rules }) })
         quit()
         if (reason === 'account') {
           shut = true
@@ -509,7 +562,7 @@ function start() {
         }
         if (typeof way === 'string' && !duel) {
           // That one came to nothing. There may be others.
-          if (tries < 3) return goOnline(way, tries + 1)
+          if (tries < 3) return goOnline(way, rules, tries + 1)
           if (mode !== 'wait') return paint()
         }
         why = reason
@@ -518,7 +571,7 @@ function start() {
         attract()
         show('lost')
       },
-    })
+    }, rules)
     online = session
     paint()
     stopClock = clock(() => {
@@ -538,12 +591,13 @@ function start() {
     })
   }
 
-  function begin(level: number) {
+  function begin(level: number, again = false) {
     rival = null
+    rematch = again
     saved.level = level
     save()
     const s = seed()
-    tape = new Tape(s)
+    tape = new Tape(s, { custom })
     match = tape.start()
     bots = [new Bot(LEVELS[level], 1, seed())]
     court.you = YOU
@@ -571,7 +625,7 @@ function start() {
     ending = 0
     ask = holder = null
     asking = staying = aside = ended = late = false
-    report('match_started', kind())
+    report('match_started', { ...kind(), rematch })
     show(to)
   }
   function rewatch() {
@@ -650,6 +704,7 @@ function start() {
     else if (mode === 'replay') leave()
     else if (!rival && (mode === 'pause' || mode === 'over')) does.bots()
     else if (mode === 'bots' && waiting()) show('wait')
+    else if (mode === 'bots' && custom) does.custom()
     else if (mode === 'wait') does.stop()
     else if (mode === 'pause') does.resume()
     else if (mode === 'online' && online) does.online()
@@ -669,14 +724,19 @@ function start() {
       }
       step()
     },
-    again: () => begin(saved.level),
+    again: () => begin(saved.level, mode === 'over'),
     next: () => begin(saved.level + 1),
     back: goBack,
-    home: () => { if (!waiting()) quit(); rival = null; if (!inMenu()) attract(); show('home') },
-    bots: () => { if (!waiting()) quit(); rival = null; if (!inMenu()) attract(); show('bots') },
+    home: () => { if (!waiting()) quit(); rival = null; custom = ''; backdrop(); show('home') },
+    bots: () => { if (!waiting()) quit(); rival = null; backdrop(custom); show('bots') },
+    practice: () => { custom = hosted; does.bots() },
+    custom: () => { if (!waiting()) quit(); rival = null; custom = customOf(saved.custom); backdrop(custom); show('custom') },
+    standard: () => { saved.custom = ''; adopt() },
+    hostCustom: () => { dropCode(); goOnline('host', custom); show('wait') },
+    privateCustom: () => { dropCode(); goOnline('private', custom); show('wait') },
     host: () => { dropCode(); goOnline('host'); show('wait') },
     private: () => { dropCode(); goOnline('private'); show('wait') },
-    accept: () => { if (invitation) joinGame(invitation.id, invitation.name) },
+    accept: () => { if (invitation) joinGame(invitation.id, invitation.name, invitation.custom) },
     copy: () => {
       const code = online?.link.room?.code
       if (!code) return
@@ -687,15 +747,16 @@ function start() {
       const code = online?.link.room?.code
       if (code) void navigator.share({ title: 'Opposition', text: 'Play me at Opposition!', url: linkTo(code) }).catch(() => {})
     },
-    lobby: () => { if (mode === 'play') return hold(); if (!inMenu()) attract(); show('wait') },
+    lobby: () => { if (mode === 'play') return hold(); backdrop(hosted); show('wait') },
     stop: () => { quit(); if (way === 'rank') does.home(); else does.online() },
-    online: () => { if (waiting() && way !== 'rank') return does.lobby(); quit(); rival = games = null; wrong = ''; if (!inMenu()) attract(); show('online'); look() },
+    online: () => { if (waiting() && way !== 'rank') return does.lobby(); quit(); rival = games = null; custom = wrong = ''; backdrop(); show('online'); look() },
     rank: () => {
       if (waiting() && way === 'rank') return does.lobby()
       if (account === 'in') goOnline('rank')
       else quit()
       rival = null
-      if (!inMenu()) attract()
+      custom = ''
+      backdrop()
       shut = false
       show(account === 'in' ? 'wait' : 'account')
     },
@@ -729,7 +790,8 @@ function start() {
     const b = (e.target as Element).closest('button')
     if (!b) return
     if (b.dataset.level) begin(+b.dataset.level)
-    else if (b.dataset.join) joinGame(b.dataset.join, b.querySelector('b')!.textContent!)
+    else if (b.dataset.join) joinGame(b.dataset.join, b.querySelector('b')!.textContent!, games?.find((g) => g.id === b.dataset.join)?.custom)
+    else if (b.dataset.do?.includes(':')) tweak(b.dataset.do)
     else if (b.dataset.do) does[b.dataset.do]()
   })
   $('ui').addEventListener('submit', (e) => {
@@ -776,7 +838,7 @@ function start() {
   const LESSONS: { id: string; when: () => boolean; done: () => boolean; say: Record<Means, string> }[] = [
     { id: 'move', when: () => true, done: () => total() >= 2, say: { mouse: 'Move the mouse to meet the ball.', touch: 'Drag anywhere to meet the ball.', keys: 'Hold an arrow key to meet the ball.' } },
     { id: 'mote', when: () => match.motes.some((m) => m.age > -1), done: () => seen, say: { mouse: 'Send the ball through the light for a power-up.', touch: 'Send the ball through the light for a power-up.', keys: 'Send the ball through the light for a power-up.' } },
-    { id: 'spin', when: () => true, done: () => total() - (shots.set ?? 0) >= 2, say: { mouse: 'Keep moving as you hit the ball and it bends.', touch: 'Keep moving as you hit the ball and it bends.', keys: 'Keep moving as you hit the ball and it bends.' } },
+    { id: 'spin', when: () => !!match.terms.spin, done: () => total() - (shots.set ?? 0) >= 2, say: { mouse: 'Keep moving as you hit the ball and it bends.', touch: 'Keep moving as you hit the ball and it bends.', keys: 'Keep moving as you hit the ball and it bends.' } },
     { id: 'burst', when: () => match.p[0].charge >= 1, done: () => bursts >= 2, say: { mouse: 'Move and click just as the ball arrives. A burst makes the shot stronger.', touch: 'Tap Burst just as the ball arrives. It makes the shot stronger.', keys: 'Move and press Space just as the ball arrives. A burst makes the shot stronger.' } },
     { id: 'rest', when: () => match.p[0].tired, done: () => false, say: { mouse: 'You’re out of breath. Stand still to recover.', touch: 'You’re out of breath. Stand still to recover.', keys: 'You’re out of breath. Stand still to recover.' } },
   ]
@@ -785,7 +847,7 @@ function start() {
   function hint() {
     let text = ''
     if (mode === 'play' && resting() && !online?.duel?.stuck) text = ended ? `${rival?.name} resumed. Get ready…` : 'Get ready…'
-    else if (mode === 'play' && online?.duel && match.winner === null && (online.duel.stuck || match.tick < 170)) text = online.duel.stuck ? `Waiting for ${online.link.foe?.name}…` : `You play ${online.link.foe?.name}. First to 7.${online.ranked?.counts ? ' This one is ranked.' : ''}`
+    else if (mode === 'play' && online?.duel && match.winner === null && (online.duel.stuck || match.tick < 170)) text = online.duel.stuck ? `Waiting for ${online.link.foe?.name}…` : `You play ${online.link.foe?.name}. First to ${match.target}.${match.custom ? ' Custom rules.' : ''}${online.ranked?.counts ? ' This one is ranked.' : ''}`
     else if (mode === 'play' && match.winner === null) {
       const tired = LESSONS[4]
       if (tired.when()) text = tired.say[hands.means]
@@ -825,18 +887,18 @@ function start() {
   function tick() {
     if (inMenu()) {
       match.step(bots[0].think(match), bots[1].think(match))
-      if (match.winner !== null) attract()
+      if (match.winner !== null) attract(match.custom)
     } else if (online?.duel && inMatch()) {
       const { duel } = online
       const me = duel.live.p[0]
       if (!duel.stuck) {
-        duel.step(mode === 'play' ? hands.read(me) : { to: Math.round(me.y * 1000), burst: false }, staying ? 'stay' : ask)
+        duel.step(mode === 'play' ? hands.read(duel.live) : { to: Math.round(me.y * 1000), burst: false }, staying ? 'stay' : ask)
         asking = staying = false
       }
       return heed(duel.events())
     } else if (mode === 'play' && !rival) {
       const b = bots[0].think(match)
-      tape.record(match, hands.read(match.p[0]), b)
+      tape.record(match, hands.read(match), b)
     } else if (mode === 'replay') {
       if (at < tape.inputs.length) match.step(...tape.inputs[at++])
     } else return
@@ -854,7 +916,7 @@ function start() {
       if (e.type === 'mote') seen = true
       if (e.type === 'over') {
         if (online?.duel) online.wins[e.who]++
-        else (e.who ? saved.lost : saved.won)[saved.level]++
+        else if (!match.custom) (e.who ? saved.lost : saved.won)[saved.level]++
         save()
         const { score, tick, best } = online?.duel?.live ?? match
         report('match_over', { ...kind(), won: !e.who, score: score[0], score_against: score[1], seconds: Math.round(tick * TICK), longest_rally: best, bursts, ...Object.fromEntries(Object.entries(shots).map(([shot, n]) => [`shots_${shot}`, n])) })

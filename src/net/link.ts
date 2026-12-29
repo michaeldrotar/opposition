@@ -77,7 +77,7 @@ export class Link {
   private relayTold = false
   private ice = iceServers()
 
-  constructor(private name: string, private on: Listener, private way: Way) {
+  constructor(private name: string, private on: Listener, private way: Way, private custom?: string) {
     addEventListener('pagehide', this.leave)
     void this.enter()
   }
@@ -152,7 +152,7 @@ export class Link {
 
   /** Take a place in the game, and hear from the website whenever something changes there. */
   private async enter() {
-    const seat = (this.seat = new Seat(this.name))
+    const seat = (this.seat = new Seat(this.name, this.custom))
     const room = await seat.take(this.way).catch(() => null)
     if (this.ended) {
       // It was given up while the request was on its way.

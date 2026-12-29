@@ -1,12 +1,14 @@
 /** What the game's database and the game say to each other to bring two players together. */
 export type Signal = { sdp: string } | { relay: true }
-export interface OpenGame { id: string; name: string }
+/** `custom`: what a custom game changes about the rules. */
+export interface OpenGame { id: string; name: string; custom?: string }
 export interface Room {
   id: string
   self: string
   hostId: string
   /** What the host can give to a friend. */
   code?: string
+  custom?: string
   foe?: { id: string; name: string; signal?: Signal }
   /** Only somebody at the same level will do so far. */
   picky?: true
@@ -14,7 +16,7 @@ export interface Room {
   ranked?: { foeKey: ArrayBuffer; match?: string }
 }
 /** A game that a code leads to. */
-export interface Invitation { id: string; name: string; open: boolean }
+export interface Invitation extends OpenGame { open: boolean }
 /** Without vowels, so that a code is never a word, and nothing that looks like something else. */
 export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
 export const CODE_LENGTH = 5

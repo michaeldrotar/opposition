@@ -1,4 +1,4 @@
-import { LIM, Match, ONLINE, Tape, TICK, type Input, type MatchEvent } from '../core/sim'
+import { Match, ONLINE, Tape, TICK, type Input, type MatchEvent } from '../core/sim'
 import { pack as packInput, unpack as unpackInput } from './witness'
 
 /**
@@ -114,7 +114,7 @@ class Course {
 /** Whatever it says about one player, the other says about the other. It starts from the version of the packets, so that two versions do not match. */
 const digest = (m: Match, flip: boolean) => {
   const [a, b] = flip ? [1, 0] : [0, 1]
-  let n = VERSION + m.score[a] * 31 + m.score[b] * 37 + m.rally * 41 + m.balls.length * 43
+  let n = VERSION + [...m.custom].reduce((sum, c) => sum * 31 % 1e6 + c.charCodeAt(0), 0) * 47 + m.score[a] * 31 + m.score[b] * 37 + m.rally * 41 + m.balls.length * 43
   for (const v of [m.p[a].y, m.p[b].y * 3, m.p[a].stamina * 5, ...m.balls.map((o) => o.y * 7)]) n = (n * 33 + Math.round((v + 9) * 1e6)) % 1e9
   return n
 }
@@ -140,11 +140,11 @@ export class Duel {
   private checks = new Map<number, number>()
   private last: [number, number] = [0, 0]
 
-  /** `rest`: ticks until it starts. */
-  constructor(seed: number, private flip: boolean, target = ONLINE.target, rest = 0) {
+  /** `rest`: ticks until it starts. `custom`: what a custom game changes. */
+  constructor(seed: number, private flip: boolean, target = ONLINE.target, rest = 0, custom?: string) {
     this.sureAt = new Course(rest)
     this.liveAt = new Course(rest)
-    this.tape = new Tape(seed, { ...ONLINE, target, flip })
+    this.tape = new Tape(seed, { ...ONLINE, target, flip, custom })
     this.sure = this.tape.start()
     this.live = this.sure.copy()
   }
@@ -218,8 +218,9 @@ export class Duel {
     const v = m.copy()
     v.events = m.events
     const foe = v.p[1]
-    foe.y = Math.max(-LIM, Math.min(LIM, foe.y + this.off.foe))
-    foe.py = Math.max(-LIM, Math.min(LIM, foe.py + this.off.foe))
+    const { lim } = v.terms
+    foe.y = Math.max(-lim, Math.min(lim, foe.y + this.off.foe))
+    foe.py = Math.max(-lim, Math.min(lim, foe.py + this.off.foe))
     for (const b of v.balls) {
       const o = this.off.balls.get(b.id)
       if (!o) continue
@@ -272,7 +273,8 @@ export class Duel {
       if (!sure && (who === 1 || e.type === 'point' || e.type === 'over')) continue
       const key = `${e.type}${who ?? ''}${e.type === 'hit' ? e.rally : e.type === 'wall' ? Math.sign(e.y) : ''}`
       this.heard = this.heard.filter((h) => this.sure.tick - h.tick < 90)
-      const known = this.heard.find((h) => h.key === key && Math.abs(h.tick - m.tick) <= SAME)
+      // Two balls can score at almost the same moment, and points are never a guess.
+      const known = e.type !== 'point' && this.heard.find((h) => h.key === key && Math.abs(h.tick - m.tick) <= SAME)
       if (known) continue
       this.heard.push({ key, tick: m.tick })
       this.out.push(e)
