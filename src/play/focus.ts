@@ -16,10 +16,10 @@ export function next(boxes: Box[], at: number, way: Way) {
   return row.reduce((a, b) => (far(b) < far(a) ? b : a))
 }
 
-/** The buttons, links and fields on the screen, those at the top first. An open screen covers the buttons of a replay. A link to another website would lead to where a controller can't come back from. */
+/** The buttons, links, fields and icons on the screen, those at the top first. An open screen covers the buttons of a replay. A link to another website would lead to where a controller can't come back from. */
 function choices() {
   const seen = (what: string) => [...document.querySelectorAll<HTMLElement>(what)].filter((el) => el.checkVisibility({ visibilityProperty: true }))
-  const sheet = seen('#sheet :is(button, a[href^="/"], input)')
+  const sheet = seen('#sheet :is(button, a[href^="/"], input, .icons [id])')
   return [...seen('#bar button'), ...(sheet.length ? sheet : seen('#film button'))]
 }
 

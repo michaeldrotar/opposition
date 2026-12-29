@@ -35,7 +35,8 @@ export function picks(title: string, texts: string[], does: string, on: string, 
         <div class="title"><h3 id="of-${id}">${title}</h3>${texts.length > few ? `<button data-do="more:${id}" class="link" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${texts.length}`}</button>` : ''}</div>
         <div class="kept">${texts.slice(0, open ? undefined : few).map((text) => {
           const changes = changesOf(text)
-          return `<div><button data-do="${does}:${text}" class="icons single" aria-pressed="${text === on}" aria-label="${namesOf(changes)}">${icons(changes)}</button>${loved ? `<button data-do="star:${text}" class="fav" aria-pressed="${loved.includes(text)}" aria-label="Favorite: ${namesOf(changes)}" title="Favorite">${STAR}</button>` : ''}</div>`
+          const strange = changes.filter(({ icon }) => icon.odd).length
+          return `<div${strange > 4 || changes.length - strange > 3 ? ' class="wide"' : ''}><button data-do="${does}:${text}" aria-pressed="${text === on}" aria-label="${namesOf(changes)}">${icons(changes)}</button>${loved ? `<button data-do="star:${text}" class="fav" aria-pressed="${loved.includes(text)}" aria-label="Favorite: ${namesOf(changes)}" title="Favorite">${STAR}</button>` : ''}</div>`
         }).join('')}</div>
       </div>`
 }

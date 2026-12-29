@@ -1,6 +1,8 @@
+import { changesOf } from '../core/custom'
 import { randoms } from '../core/sim'
-import { COSMETICS, partsOf, playable, rewardOf, type Cosmetic, type Week } from '../core/weekly'
+import { COSMETICS, playable, rewardOf, type Cosmetic, type Week } from '../core/weekly'
 import { away, dayOf, datesOf, followWeeks, pastWeeks, thisWeek, weekBy } from '../net/weeks'
+import { fit, icons, nameIcons } from '../play/tags'
 import { shapesOf, type Shape } from './shapes'
 
 /** This week and the past ones, as tiles. The one that somebody points at, focuses or taps shows a match by its rules behind its text. */
@@ -50,14 +52,12 @@ const ART: Record<Cosmetic, string> = {
 }
 const HUE: Record<Cosmetic, string> = { corona: '#ff9a4d', aurora: '#5cf0c6', firework: '#ff86c6', meteor: '#b3a6ff' }
 
-const icon = (lines: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${lines}</svg>`
 const art = (cosmetic: Cosmetic) => `<svg class="art" viewBox="0 0 240 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[cosmetic]}</svg>`
 const item = (cosmetic: Cosmetic) => `<b>${COSMETICS[cosmetic].name.toLowerCase()}</b>`
 function tile(week: Week, shape: Shape) {
   const on = week === thisWeek()
   const open = playable(week)
   const reward = rewardOf(week)
-  const parts = partsOf(week).anomalies.map((m) => `<i${m.custom === 'chaos:on' ? ' data-chaos' : ''}>${icon(m.icon)}<span>${m.name}</span></i>`)
   // Of all these only one is a stop for the Tab key. The arrow keys go from there to the others.
   const link = (address: string, text: string) => `<a href="${address}" data-stop tabindex="-1">${text}</a>`
   return `<li class="${shape}"><div class="week${on ? ' now' : ''}${week.season ? ' holiday' : ''}${open ? '' : ' gone'}" data-week="${week.custom}"${reward ? ` style="--c:${HUE[reward]}"` : ''}>
@@ -65,7 +65,7 @@ function tile(week: Week, shape: Shape) {
     <time datetime="${dayOf(week)}">${on ? '<em>This week</em> ' : ''}${datesOf(week)}${week.season ? ` · ${week.season}` : ''}</time>
     <h4>${week.name}</h4>
     ${reward ? `<p class="gift">${on ? `Earns the ${item(reward)}` : `Earned the ${item(reward)} in its week`}</p>` : ''}
-    ${parts.length && open ? `<p class="parts">${parts.join('')}</p>` : ''}
+    ${open ? icons(changesOf(week.custom)) : ''}${week.custom.includes('chaos:on') ? '<p class="twist"></p>' : ''}
     <p class="about">${open ? week.about : 'No longer available'}</p>
     ${!open ? '' : on ? link('/play?weekly', 'Play it now') : link(`/play?weekly=${dayOf(week)}`, `Play it<span class="hidden">: ${week.name}</span>`)}
   </div></li>`
@@ -84,6 +84,7 @@ function fill() {
   if (shown === (shown = html)) return
   drop()
   list.innerHTML = html
+  fit(list)
   list.scrollLeft = 0
   stops()[0]?.setAttribute('tabindex', '0')
   const reward = now && playable(now) && rewardOf(now)
@@ -104,9 +105,10 @@ let soon = 0
 let able = typeof WebGL2RenderingContext !== 'undefined'
 const alone = () => { stop(); stop = () => {}; able = false }
 
+/** What Chaos has picked for this point of the match. */
 const told = (week: HTMLElement, name: string) => {
-  const chaos = week.querySelector('[data-chaos] span')
-  if (chaos) chaos.textContent = name ? `Chaos: ${name}` : 'Chaos'
+  const twist = week.querySelector('.twist')
+  if (twist) twist.textContent = name
 }
 async function look(week: HTMLElement) {
   try {
@@ -176,7 +178,8 @@ const ends = () => {
   ;[list.scrollLeft < 2, list.scrollLeft > list.scrollWidth - list.clientWidth - 2].forEach((end, i) => turns[i].setAttribute('aria-disabled', String(end)))
 }
 list.addEventListener('scroll', ends, { passive: true })
-new ResizeObserver(ends).observe(list)
+new ResizeObserver(() => { fit(list); ends() }).observe(list)
+nameIcons(list, '.week')
 
 const update = () => { fill(); ends() }
 update()

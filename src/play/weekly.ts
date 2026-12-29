@@ -1,7 +1,8 @@
-import { readOptions } from '../core/custom'
+import { changesOf, readOptions } from '../core/custom'
 import { COSMETICS, playable, rewardOf, WEEK, type Cosmetic, type Rule, type Week } from '../core/weekly'
 import { away, datesOf, pastWeeks, thisWeek } from '../net/weeks'
 import { opponents } from './opponents'
+import { icons } from './tags'
 
 /** Those that were earned, and whether each is turned on. */
 type Earned = Partial<Record<Cosmetic, boolean>>
@@ -46,7 +47,7 @@ function challenge(week: Week, past: boolean, waiting: Waiting, earned: Earned) 
       <p>This version of the game can’t play this challenge. Reload the page to get the latest one.</p>`
   return `
       <h2>${week.name}</h2>
-      <p>${about(week)}</p>
+      <p>${about(week)}</p>${icons(changesOf(week.custom), 'week')}
       <p class="note">First to ${points === 'normal' ? 7 : points} · ${past ? `The challenge of ${datesOf(week)}` : `Until ${end(week)} · ${left(week)}`}</p>${reward ? `
       <p class="prize">${reward in earned ? `You’ve earned the <b>${item}</b>.` : past ? `The <b>${item}</b> could only be earned in that week.` : `Finish a match, win or lose, to earn the <b>${item}</b>.`}</p>` : ''}
       <div class="ways plain">${opponents(waiting !== null, n ? ['Find a player', `${n === 1 ? 'Somebody is' : `${n} players are`} waiting for you`] : undefined)}
@@ -63,7 +64,7 @@ function earlier(waiting: Waiting) {
       <div class="ranks past">${[...weeks.filter(({ n }) => n), ...weeks.filter(({ n }) => !n)].map(({ week, n }) => {
         const title = `<b>${week.name} <span>${datesOf(week)}</span></b>`
         return playable(week)
-          ? `<button data-week="${week.custom}"${n ? ' class="taken"' : ''}>${title}<small>${about(week)}</small>${n ? `<em><i class="pulse"></i>${n} waiting</em>` : ''}</button>`
+          ? `<button data-week="${week.custom}"${n ? ' class="taken"' : ''}>${title}<small>${about(week)}</small>${icons(changesOf(week.custom))}${n ? `<em><i class="pulse"></i>${n} waiting</em>` : ''}</button>`
           : `<div>${title}<small>No longer available</small></div>`
       }).join('')}</div>`
 }
