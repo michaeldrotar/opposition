@@ -1,6 +1,6 @@
 /** Open games: brings two players together and passes on what their browsers need to connect. */
 import { v } from 'convex/values'
-import { customOf, TOGETHER } from '../src/core/custom'
+import { customOf } from '../src/core/custom'
 import { DAILY } from '../src/core/daily'
 import { TWISTS } from '../src/core/twists'
 import { NEAR } from '../src/core/rank'
@@ -98,7 +98,7 @@ export const host = mutation({
     const custom = customOf(asked)
     let free = code && toCode(code)
     while (!free || (await byCode(ctx, free))) free = [...crypto.getRandomValues(new Uint8Array(CODE_LENGTH))].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('')
-    return open(ctx, member, { code: free, ...(unlisted && { unlisted }), ...(custom && { custom }), ...(mode && (mode === 'together' ? custom === TOGETHER : (mode === 'daily' ? DAILY : Object.values(TWISTS)).some((rule) => rule.custom === custom)) && { mode }) })
+    return open(ctx, member, { code: free, ...(unlisted && { unlisted }), ...(custom && { custom }), ...(mode && (mode === 'daily' ? DAILY : Object.values(TWISTS)).some((rule) => rule.custom === custom) && { mode }) })
   },
 })
 

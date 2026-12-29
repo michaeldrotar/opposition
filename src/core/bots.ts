@@ -37,9 +37,6 @@ export const LEVELS: Level[] = [
   { name: 'Alnitak', label: 'Pro', about: 'Reads everything. Knows when you are tired.', color: '#7ea6ff', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
 ]
 
-/** Who plays Together with somebody who has no partner. */
-export const PARTNER = LEVELS.length - 1
-
 /** As fast as a bot moves a paddle that follows the hand. */
 const HAND = 1.4
 
@@ -60,7 +57,7 @@ export class Bot {
     const l = this.level
     const me = g.p[this.side]
     const now = g.tick / 60
-    const { half, lim, terms: { walk, open } } = g
+    const { half, lim, walk, open } = g.terms
     /** Without walls, the top is next to the bottom. */
     const round = (y: number) => (open && Math.abs(y) > W ? y - Math.sign(y) * 2 * W : y)
     const pace = Math.min(walk, HAND)
@@ -116,20 +113,17 @@ export class Bot {
     const r = this.rnd
     const me = g.p[this.side]
     const foe = g.p[1 - this.side]
-    const { together } = g.terms
     let kind: ShotKind = r() < l.spin ? (r() < 0.55 ? 'curl' : 'cut') : 'set'
     if (me.charge >= 1 && r() < l.attack) kind = r() < 0.55 ? 'comet' : 'stall'
-    // A partner gets the plain shot, as close to them as a rival's would be far away.
-    if (together) kind = 'set'
     const along = land.dy >= 0 ? 1 : -1
     const m = kind === 'set' ? 0 : kind === 'cut' || kind === 'stall' ? -along : along
     let off = (r() - 0.5) * 1.1
-    let best = -Infinity
+    let far = -1
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
       const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, g.grown(ball))).y
-      const d = Math.abs(to - foe.y) * (together ? -l.aim : l.aim) + r() * 0.7 * (1 - l.aim)
-      if (d > best) { best = d; off = o }
+      const d = Math.abs(to - foe.y) * l.aim + r() * 0.7 * (1 - l.aim)
+      if (d > far) { far = d; off = o }
     }
     // Two dice make small mistakes common and big ones rare.
     return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save, y: ball.y, straight: g.trace(ball, true).y, near: 0, land, seen: now }

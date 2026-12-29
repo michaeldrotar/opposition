@@ -16,7 +16,7 @@ export const member = v.object({
 })
 
 /** What a game is, if it is neither standard nor simply custom. */
-export const gameMode = v.union(v.literal('daily'), v.literal('together'), v.literal('event'))
+export const gameMode = v.union(v.literal('daily'), v.literal('event'))
 export const side = v.union(v.literal('host'), v.literal('guest'))
 const contender = v.object({
   token: v.string(),
@@ -39,7 +39,7 @@ export default defineSchema({
     unlisted: v.optional(v.literal(true)),
     /** What a custom game changes about the rules. */
     custom: v.optional(v.string()),
-    /** Those rules are the daily rule, of an event or of Together. */
+    /** Those rules are the daily rule or an event’s. */
     mode: v.optional(gameMode),
     /** It is not on the list either: its host is looking for a ranked match. */
     ranked: v.optional(v.literal(true)),
