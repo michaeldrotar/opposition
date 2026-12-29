@@ -1,3 +1,7 @@
+import { MUTATORS, type Mutator } from './mutators'
+import { KINDS, POWERUPS, type MoteKind } from './powerups'
+import { TWISTS } from './twists'
+
 /**
  * What a custom game can change. Each choice has a value, what the screen says while it
  * is chosen, and what the change is called elsewhere. `normal` is how the standard game is
@@ -6,43 +10,44 @@
  */
 type Choice = readonly [value: string, text: string, told?: string]
 const points: Choice[] = Array.from({ length: 13 }, (_, i) => (i === 4 ? ['normal', 'First to 7'] : [`${i + 3}`, `First to ${i + 3}`, `First to ${i + 3}`]))
+const anomaly = <V extends string>(value: V, { name }: Mutator) => ({ label: name, choices: [['normal', 'Off'], [value, 'On', name]] }) as const
+/** A kind of power-up, to have or to leave out. */
+const kind = (id: MoteKind) => ({ label: POWERUPS[id].name, choices: [['normal', 'On'], ['off', 'Off', `No ${POWERUPS[id].name}`]] }) as const
+const event = <E extends keyof typeof TWISTS>(id: E) => [id, TWISTS[id].name, TWISTS[id].name] as const
 
 export const OPTIONS = {
   points: { label: 'Points to win', choices: points },
   ball: { label: 'Ball speed', choices: [['60', 'Very slow', 'Very slow ball'], ['80', 'Slow', 'Slow ball'], ['normal', 'Normal'], ['115', 'Brisk', 'Brisk ball'], ['135', 'Fast', 'Fast ball'], ['165', 'Very fast', 'Very fast ball'], ['200', 'Extreme', 'Extreme ball']] },
-  /** On the screen, this is a mutator. */
-  rally: { label: 'Long rallies speed up', choices: [['normal', 'Normally'], ['fast', 'Quickly', 'Runaway']] },
+  rally: anomaly('fast', MUTATORS.runaway),
   paddle: { label: 'Paddle speed', choices: [['normal', 'Normal'], ['150', 'Quick', 'Quick paddles'], ['200', 'Fast', 'Fast paddles'], ['300', 'Very fast', 'Very fast paddles'], ['500', 'Extreme', 'Extreme paddles'], ['800', 'Like your hand', 'Paddles as fast as your hand']] },
   size: { label: 'Paddle size', choices: [['60', 'Very small', 'Very small paddles'], ['80', 'Small', 'Small paddles'], ['normal', 'Normal'], ['130', 'Large', 'Large paddles'], ['160', 'Very large', 'Very large paddles']] },
   stamina: { label: 'Stamina', choices: [['half', 'Half', 'Half the stamina'], ['normal', 'Normal'], ['double', 'Double', 'Double stamina'], ['off', 'Never tires', 'Paddles never tire']] },
   bursts: { label: 'Bursts', choices: [['0', 'None', 'No bursts'], ['normal', 'One'], ['2', 'Two in store', 'Two bursts in store'], ['3', 'Three in store', 'Three bursts in store']] },
-  spin: { label: 'Spin', choices: [['normal', 'Normal'], ['wild', 'Wild', 'Wild spin']] },
+  spin: anomaly('wild', MUTATORS.spin),
   powerups: { label: 'Power-ups', choices: [['off', 'Off', 'No power-ups'], ['rare', 'Rare', 'Rare power-ups'], ['normal', 'Normal'], ['often', 'Often', 'Frequent power-ups']] },
-  quicken: { label: 'Quicken', choices: [['normal', 'On'], ['off', 'Off', 'No Quicken']] },
-  split: { label: 'Split', choices: [['normal', 'On'], ['off', 'Off', 'No Split']] },
-  charge: { label: 'Charge', choices: [['normal', 'On'], ['off', 'Off', 'No Charge']] },
-  lantern: { label: 'Lantern', choices: [['normal', 'On'], ['off', 'Off', 'No Lantern']] },
-  well: { label: 'Well', choices: [['normal', 'On'], ['off', 'Off', 'No Well']] },
-  veil: { label: 'Veil', choices: [['normal', 'On'], ['off', 'Off', 'No Veil']] },
-  stars: { label: 'Dark stars', choices: [['normal', 'None'], ['twin', 'Two', 'Twin wells']] },
-  light: { label: 'Light', choices: [['normal', 'Normal'], ['ball', 'Only the ball', 'Long night']] },
-  walls: { label: 'Walls', choices: [['normal', 'On'], ['off', 'Off', 'Open sky']] },
-  meteors: { label: 'Meteors', choices: [['normal', 'None'], ['on', 'Shower', 'Meteor shower']] },
-  gravity: { label: 'Gravity', choices: [['normal', 'None'], ['low', 'Low', 'Low gravity']] },
-  net: { label: 'Centre line', choices: [['normal', 'Still'], ['drifts', 'Drifts', 'Moving net']] },
-  zones: { label: 'Slow zones', choices: [['normal', 'None'], ['slow', 'Two', 'Slow zones']] },
-  twister: { label: 'Twister', choices: [['normal', 'None'], ['on', 'One', 'Twister']] },
-  shields: { label: 'Shields', choices: [['normal', 'None'], ['on', 'One each', 'Shields']] },
-  chaos: { label: 'Chaos', choices: [['normal', 'Off'], ['on', 'On', 'Chaos']] },
+  quicken: kind('quicken'),
+  split: kind('split'),
+  charge: kind('charge'),
+  lantern: kind('lantern'),
+  well: kind('well'),
+  veil: kind('veil'),
+  stars: anomaly('twin', MUTATORS.wells),
+  light: anomaly('ball', MUTATORS.night),
+  walls: anomaly('off', MUTATORS.open),
+  meteors: anomaly('on', MUTATORS.meteors),
+  gravity: anomaly('low', MUTATORS.gravity),
+  net: anomaly('drifts', MUTATORS.net),
+  zones: anomaly('slow', MUTATORS.zones),
+  twister: anomaly('on', MUTATORS.twister),
+  shields: anomaly('on', MUTATORS.shields),
+  chaos: anomaly('on', MUTATORS.chaos),
   /** Not on the screen, because these are played in the weekly challenge. */
-  event: { label: 'Event', choices: [['normal', 'None'], ['eclipse', 'Eclipse', 'Eclipse'], ['snow', 'First snow', 'First snow'], ['perseids', 'Perseids', 'Perseids'], ['midnight', 'Midnight', 'Midnight']] },
+  event: { label: 'Event', choices: [['normal', 'None'], event('eclipse'), event('snow'), event('perseids'), event('midnight')] },
 } as const
 
 export type Option = keyof typeof OPTIONS
 export type Options = { [K in Option]: (typeof OPTIONS)[K]['choices'][number][0] }
 const KEYS = Object.keys(OPTIONS) as Option[]
-/** Each kind of power-up, to have or to leave out. */
-export const KINDS = ['quicken', 'split', 'charge', 'lantern', 'well', 'veil'] as const
 export const choicesOf = (key: Option): readonly Choice[] => OPTIONS[key].choices
 
 /** Choices that make no difference next to the others. */

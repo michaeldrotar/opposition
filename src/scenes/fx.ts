@@ -1,6 +1,8 @@
 import type { Gfx, RGB } from '../gfx/gfx'
 
 export const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
+/** The light of a colour such as `#9fc3ff`. */
+export const light = (hex: string): RGB => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as unknown as RGB
 export const scale = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k]
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 export const ease = (k: number) => k * k * (3 - 2 * k)
