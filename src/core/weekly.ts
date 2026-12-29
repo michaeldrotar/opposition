@@ -1,5 +1,6 @@
 import { Bot, LEVELS } from './bots'
-import { MUTATORS } from './mutators'
+import { describe } from './custom'
+import { MUTATORS, type Mutator } from './mutators'
 import { randoms, Tape } from './sim'
 import { TWISTS } from './twists'
 
@@ -27,18 +28,37 @@ export interface Rule {
   custom: string
 }
 /** `date`: the day, as month × 100 + day, whose whole week it takes. */
-export interface Holiday extends Rule { date: number; season: string; cosmetic: Cosmetic }
+export interface Holiday extends Rule { date: number; season: string; cosmetic: Cosmetic; more: string }
 
-const { wells, night, open, meteors, gravity, net } = MUTATORS
-/** They take turns in this order. */
+/**
+ * They take turns in this order, so each comes up twice a year. Nothing but its place in
+ * line decides when. Neighbours have no mutator in common.
+ */
 export const TURNS: Rule[] = [
-  wells,
-  night,
-  open,
-  { ...meteors, custom: `points:11, ${meteors.custom}` },
-  gravity,
-  { name: 'Heavy legs', about: 'Half the stamina, two bursts in store.', custom: 'stamina:half, bursts:2' },
-  net,
+  { name: 'Binary stars', about: 'Every shot has to find its way past two dark stars.', custom: 'stars:twin' },
+  { name: 'Moonwalk', about: 'Everything arcs, and two bursts let you leap after it.', custom: 'bursts:2, gravity:low' },
+  { name: 'Supernova', about: 'Every hit makes the ball faster. Two bursts help you keep up.', custom: 'rally:fast, bursts:2' },
+  { name: 'Shooting stars', about: 'Small balls rain through the dark.', custom: 'points:15, light:ball, meteors:on' },
+  { name: 'Force field', about: 'A shield behind you stops one ball per point.', custom: 'shields:on' },
+  { name: 'Wormhole', about: 'Wild curls leave on one side and come back on the other.', custom: 'spin:wild, walls:off' },
+  { name: 'Tidal drift', about: 'Power-ups everywhere, and the centre line carries them away.', custom: 'points:9, powerups:often, net:drifts' },
+  { name: 'Nebula', about: 'Drifting clouds slow down any ball inside them.', custom: 'zones:slow' },
+  { name: 'Black hole', about: 'Two dark stars, and no light but the ball.', custom: 'stars:twin, light:ball' },
+  { name: 'Great red spot', about: 'A storm wanders over the court and throws the ball off its path.', custom: 'twister:on' },
+  { name: 'Moonfall', about: 'Small balls arc down on you.', custom: 'points:15, meteors:on, gravity:low' },
+  { name: 'White dwarf', about: 'Tiny paddles, with three bursts in store.', custom: 'size:60, bursts:3' },
+  { name: 'Red giant', about: 'Huge paddles, and a ball that needs them.', custom: 'points:9, ball:165, size:160' },
+  { name: 'Three bodies', about: 'Dark stars, low gravity and wild spin all pull at the ball.', custom: 'spin:wild, stars:twin, gravity:low' },
+  { name: 'Deep space', about: 'No walls, and no light but the ball.', custom: 'light:ball, walls:off' },
+  { name: 'Asteroid belt', about: 'Small balls rain in, and a shield stops one ball per point.', custom: 'points:15, meteors:on, shields:on' },
+  { name: 'Escape velocity', about: 'The ball arcs, until it flies too fast to fall.', custom: 'rally:fast, gravity:low' },
+  { name: 'Big bang', about: 'Anything can happen: another mutator for every point.', custom: 'chaos:on' },
+  { name: 'Rogue planet', about: 'The centre line won’t stay put, and the ball won’t slow down.', custom: 'rally:fast, net:drifts' },
+  { name: 'Gas giant', about: 'Slow clouds, a storm, and a pull that tires you twice as fast.', custom: 'points:9, stamina:half, zones:slow, twister:on' },
+  { name: 'Light speed', about: 'The fastest ball there is, and paddles to match.', custom: 'ball:200, paddle:300' },
+  { name: 'Dark matter', about: 'Something in the dark slows the ball down.', custom: 'light:ball, zones:slow' },
+  { name: 'Free fall', about: 'No floor. What drops out at the bottom comes in at the top.', tall: 'No walls. What falls out on the right comes in on the left.', custom: 'walls:off, gravity:low' },
+  { name: 'Solar storm', about: 'Meteors, a whirl and wild spin, all at once.', custom: 'points:15, spin:wild, meteors:on, twister:on' },
 ]
 /** They come back every year. A turn that falls into one of their weeks waits for the next. */
 export const HOLIDAYS: Holiday[] = [
@@ -69,6 +89,13 @@ export function ruleOf(week: number): Rule | Holiday {
 }
 /** Whose rules these are, if they belong to any week. */
 export const ruleBy = (custom?: string): Rule | Holiday | undefined => [...HOLIDAYS, ...TURNS].find((rule) => rule.custom === custom)
+/** The mutators in some rules, and everything else that they change, for people to read. */
+export function partsOf({ custom }: Rule) {
+  const parts = custom.split(', ')
+  const mutators: Mutator[] = Object.values(MUTATORS).filter((mutator) => parts.includes(mutator.custom))
+  const also = parts.filter((part) => !part.startsWith('event:') && !mutators.some((mutator) => mutator.custom === part)).flatMap((part) => describe(part))
+  return { mutators, also }
+}
 export const rewardOf = (rule?: Rule | Holiday) => (rule && 'cosmetic' in rule ? rule.cosmetic : undefined)
 
 /** Who everybody plays against. */

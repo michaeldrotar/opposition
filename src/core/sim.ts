@@ -366,6 +366,8 @@ export class Match {
   private dice: number
   /** Dice for the power-ups alone, and for the meteors. `null`: they share the ones for the serves, so that taking longer over a point changes what comes next. */
   private lots: [motes: number, meteors: number] | null
+  /** Where the last power-ups appeared. */
+  private dealt: number[] = []
   private ids = 0
   private moteIn = 3
   private toward: 1 | -1
@@ -560,8 +562,10 @@ export class Match {
       const kind = motes[Math.floor(this.lot() * motes.length)]
       // On the centre line and seen early, so that it is as much one player's as the other's.
       let y = (this.lot() - 0.5) * 0.9
-      // Where there are many, keep them apart.
-      for (let i = 0; i < 9 && most > 2 && this.motes.some((m) => Math.abs(m.y - y) < 0.1); i++) y = (this.lot() - 0.5) * 0.9
+      // Where there are many, keep them apart. Which of them somebody took already must not change what everybody gets.
+      const near = this.lots ? this.dealt : this.motes.map((m) => m.y)
+      for (let i = 0; i < 9 && most > 2 && near.some((at) => Math.abs(at - y) < 0.1); i++) y = (this.lot() - 0.5) * 0.9
+      this.dealt = [...this.dealt, y].slice(-4)
       this.motes.push({ kind, x: this.net, y, age: -1.5 })
     }
     for (const m of this.motes) m.age += TICK

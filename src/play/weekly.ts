@@ -85,10 +85,10 @@ export function weeklyScreen(back: string, sheet: boolean, waiting: number | nul
       <h2>${rule.name}</h2>
       <p>${about(rule)}</p>
       <p class="note">First to ${points === 'normal' ? 7 : points} · Until ${end()} · ${left()}</p>${reward ? `
-      <p class="prize">${reward in earned ? `You’ve earned the <b>${item}</b>. It’s in the settings.` : `Finish a match, win or lose, to earn the <b>${item}</b>.`}</p>` : ''}
+      <p class="prize">${reward in earned ? `You’ve earned the <b>${item}</b>.` : `Finish a match, win or lose, to earn the <b>${item}</b>.`}</p>` : ''}
       <div class="ways plain">${opponents(waiting !== null, waiting ? ['Find a player', `${waiting === 1 ? 'Somebody is' : `${waiting} players are`} waiting for you`] : undefined, true, best ? `Your best score this week is ${scored(best)}` : `The same match for everybody, up to ${TOP.toLocaleString('en-US')} points`)}
       </div>
-      <div class="note foot"><span>Next week: ${ruleOf(week + 1).name}</span>${best ? shareButton(sheet, 'my best', 'link') : ''}</div>${best ? written(week) : ''}
+      <div class="note foot"><span>Next week: ${ruleOf(week + 1).name}. <a href="/#year">See the whole year</a></span>${best ? shareButton(sheet, 'my best', 'link') : ''}</div>${best ? written(week) : ''}
     </section>`
 }
 

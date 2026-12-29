@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
+import { customOf } from '../src/core/custom'
 import { Match } from '../src/core/sim'
-import { challengeOf, HOLIDAYS, messageOf, pointsOf, RIVAL, ruleOf, scoreOf, startOf, tally, TURNS, weekOf, type Point } from '../src/core/weekly'
+import { challengeOf, HOLIDAYS, messageOf, partsOf, pointsOf, RIVAL, ruleOf, scoreOf, startOf, tally, TURNS, weekOf, type Point } from '../src/core/weekly'
 
 const at = (time: string) => weekOf(Date.parse(time))
 const nameAt = (time: string) => ruleOf(at(time)).name
@@ -31,6 +32,22 @@ describe('a week', () => {
   })
 })
 
+describe('the rules', () => {
+  it.each([...TURNS, ...HOLIDAYS])('of $name are written like those of any custom game, and all of them can be read', (rule) => {
+    expect(customOf(rule.custom)).toBe(rule.custom)
+    const { mutators, also } = partsOf(rule)
+    const event = rule.custom.includes('event:') ? 1 : 0
+    expect(mutators.length + also.length + event).toBe(rule.custom.split(', ').length)
+  })
+  it('are all different', () => {
+    for (const key of ['name', 'about', 'custom'] as const) expect(new Set([...TURNS, ...HOLIDAYS].map((rule) => rule[key])).size).toBe(TURNS.length + HOLIDAYS.length)
+  })
+  it('never have the same mutator two weeks in a row', () => {
+    const weeks = Array.from({ length: 300 }, (_, i) => partsOf(ruleOf(WEEK - 1 + i)).mutators)
+    weeks.slice(1).forEach((mutators, i) => expect(mutators.filter((mutator) => weeks[i].includes(mutator))).toEqual([]))
+  })
+})
+
 /** What a player of some level gets to see in a match: every serve, power-up and meteor. */
 function dealt(match: Match, level: number, foe: Bot) {
   const me = new Bot(LEVELS[level], 0, level)
@@ -44,8 +61,7 @@ function dealt(match: Match, level: number, foe: Bot) {
     match.step(me.think(match), foe.think(match))
     if (match.events.splice(0).some((e) => e.type === 'point') && match.balls.length && match.wait > 0) serve()
     for (const mote of match.motes) motes.add(`${mote.kind} ${mote.y}`)
-    // A Well bends one a little in the tick in which it appears.
-    for (const b of match.balls) if (b.loose && !known.has(b.id)) meteors.add(`${Math.abs(b.dx).toFixed(2)} ${b.dy.toFixed(2)}`)
+    for (const b of match.balls) if (b.loose && !known.has(b.id)) meteors.add(`${Math.abs(b.px)} ${b.py}`)
   }
   return [serves, [...motes], [...meteors]]
 }
@@ -61,7 +77,11 @@ describe('the match against the AI', () => {
     weak.forEach((all, i) => {
       const n = Math.min(all.length, strong[i].length)
       if (i < 2) expect(n).toBeGreaterThan(1)
-      expect(all.slice(0, n)).toEqual(strong[i].slice(0, n))
+      if (!i) return expect(all.slice(0, n)).toEqual(strong[i].slice(0, n))
+      // What comes in the tick in which a point ends is gone before anybody sees it.
+      const both = all.filter((one) => strong[i].includes(one))
+      expect(both).toEqual(strong[i].filter((one) => all.includes(one)))
+      expect(both.length).toBeGreaterThanOrEqual(n - 2)
     })
   })
   it('differs from the one of the next turn by the same rule', () => {
@@ -102,7 +122,7 @@ describe('the score', () => {
 })
 
 it('a shared result has the rule, the score, the points and the link', () => {
-  expect(messageOf(WEEK, [won(1), lost(2), won(3)], 'https://example.com/play?weekly')).toBe('Opposition weekly challenge: Twin wells\n687 of 1,000 · 2:1\n🟦🟧🟦\nhttps://example.com/play?weekly')
+  expect(messageOf(WEEK, [won(1), lost(2), won(3)], 'https://example.com/play?weekly')).toBe('Opposition weekly challenge: Binary stars\n687 of 1,000 · 2:1\n🟦🟧🟦\nhttps://example.com/play?weekly')
 })
 
 describe('the best score', () => {
