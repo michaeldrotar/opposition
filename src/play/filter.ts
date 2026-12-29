@@ -1,6 +1,6 @@
 import { ANOMALIES, type Anomaly } from '../core/anomalies'
 import { BASICS, moot, partOf, readOptions, SHOWN, toldOf, type Option, type Part } from '../core/custom'
-import { row, tile } from './rules'
+import { part, row, tile } from './rules'
 
 /** Which open games to show, as text like that of a game: they have all of it. Unlike there, a default can be asked for too, such as `points:normal, stars:twin`. */
 
@@ -25,14 +25,9 @@ export const siftedBy = (filter: string) => toldOf(soughtBy(filter))
 export function filterForm(filter: string) {
   const chosen = new Map(partsOf(filter))
   const idle = moot(readOptions(filter))
-  return `
-      <div class="title"><h3>Basics</h3><button data-do="clear" class="link"${filter ? '' : ' aria-disabled="true"'}>Clear all</button></div>
-      ${BASICS.map((key) => row(key, chosen.get(key), 'want')).join('')}
-      <div class="option" role="group" aria-labelledby="of-anomalies"><h3 id="of-anomalies">Anomalies</h3>
-        <div class="tiles">${Object.values<Anomaly>(ANOMALIES).map((anomaly) => {
-          const [key, value] = partOf(anomaly)
-          const lost = idle.includes(key)
-          return tile(`want:${key}:${value}`, !lost && chosen.has(key), lost, anomaly.icon, anomaly.name, lost ? 'Needs power-ups.' : '')
-        }).join('')}</div>
-      </div>`
+  return part('rules', BASICS.map((key) => row(key, chosen.get(key), 'want')).join('')) + part('anomalies', Object.values<Anomaly>(ANOMALIES).map((anomaly) => {
+    const [key, value] = partOf(anomaly)
+    const lost = idle.includes(key)
+    return tile(`want:${key}:${value}`, !lost && chosen.has(key), lost, anomaly.icon, anomaly.name, lost ? 'Needs power-ups.' : '')
+  }).join(''))
 }

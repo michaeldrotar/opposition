@@ -149,9 +149,9 @@ The week that somebody points at, focuses or taps shows two bots playing by its 
 
 ## Custom games
 
-**Create a game** under **Custom** changes the rules for a lobby. The match in the background plays by them. The screen starts from the standard rules.
+**Create a game** under **Custom** changes the rules for a lobby. The match in the background plays by them. The screen has two parts: **Game rules**, from the points to the power-ups, and **Anomalies**.
 
-The basics are a slider for the points and a row of buttons for each of the others. The default is marked, and a changed setting has a bar beside its name. Anomalies have their default beside the heading, which is also the way back to it:
+The game rules are a slider for the points and a row of buttons for each of the others. The default is marked, and a changed setting has a bar beside its name. Anomalies have their default beside the heading, which is also the way back to it:
 
 | | In the text | Choices, the default in bold |
 | --- | --- | --- |
@@ -187,7 +187,9 @@ Above the form are settings to use again. Pressing one fills in the form. Nothin
 - A star counts at once, but everything stays in its place until the player leaves the screen. Pressing it again undoes it. A setting that loses its star becomes the newest recent one.
 - The browser keeps both lists. [`src/play/shelf.ts`](src/play/shelf.ts) looks after them, and leaves out what no longer exists.
 
-**Filter** above the open games leaves only those that have everything the player picks, defaults included. It has the same settings in the same order as the form, and favorites to pick as a whole. The list keeps updating meanwhile. If no game matches, **Create this game** opens the form with what was picked. [`src/play/filter.ts`](src/play/filter.ts) does that.
+The form keeps the last settings for as long as the session of the browser, also when the page is loaded again. They are gone once its player signs out, on whatever page that happens. **Reset all** brings back the standard rules.
+
+**Filter** above the open games leaves only those that have everything the player picks, defaults included. It has the same two parts as the form, and favorites to pick as a whole. Its button says how many games that leaves, keeps up with them, and goes back to the list, which shows what it is filtered by. If no game matches, **Set up a game like this** opens the form with what was picked. Without open games there is nothing to filter. [`src/play/filter.ts`](src/play/filter.ts) does that.
 
 `/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). They join the recent settings once the player creates the lobby or plays. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge and never earns a reward, whatever its rules.
 
@@ -195,8 +197,7 @@ Above the form are settings to use again. Pressing one fills in the form. Nothin
 
 - Using a boost leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Boost button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger, keys and a controller. A faster one gets further before it tires. With keys or a d-pad, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
-- The list of games, the lobby, the invitation and the countdown show what a game changes as icons, in the order of the form. Green arrows and numbers are more than usual, yellow ones less, and a red cross is none. Anomalies are violet, and one icon stands for all of them together. Pointing at an icon says its name, and a click, a tap or Enter spells all of them out.
-- A game on the list takes one line, which ends with how many more changes there are.
+- Wherever a game’s rules show, on the custom and the weekly screens and on the front page, they are icons on two rows: the game rules in the order of the form, and then the anomalies. A row without any is left out. Green arrows and numbers are more than usual, yellow ones less, and a red cross is none. Anomalies are violet, and one icon stands for all of them together. Pointing at an icon, focusing or tapping it says its name. With the focus on a button that has icons in it, all of their names show. A row that is too long ends with how many more there are. [`src/play/tags.ts`](src/play/tags.ts) does that.
 - A rematch keeps the rules.
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
 - Bots play by the same rules.

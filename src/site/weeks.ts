@@ -1,17 +1,17 @@
-import { partsOf, type Week } from '../core/weekly'
+import { changesOf } from '../core/custom'
+import type { Week } from '../core/weekly'
 import { away, dayOf, datesOf, followWeeks, pastWeeks, thisWeek, weekOf } from '../net/weeks'
+import { fit, icons, nameIcons } from '../play/tags'
 
 /** This week and the past ones, as tiles. The one that somebody points at, focuses or taps shows a match by its rules behind its text. */
-const icon = (lines: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${lines}</svg>`
 function tile(week: Week, shape = '') {
   const on = week === thisWeek()
-  const parts = partsOf(week).anomalies.map((m) => `<i${m.custom === 'chaos:on' ? ' data-chaos' : ''}>${icon(m.icon)}<span>${m.name}</span></i>`)
   // Of all these only one is a stop for the Tab key. The arrow keys go from there to the others.
   const link = (address: string, text: string) => `<a href="${address}" data-stop tabindex="-1">${text}</a>`
   return `<li class="${shape}"><div class="week${on ? ' now' : ''}" data-week="${week.began}">
     <time datetime="${dayOf(week)}">${on ? '<em>This week</em> ' : ''}${datesOf(week)}</time>
     <h4>${week.name}</h4>
-    ${parts.length ? `<p class="parts">${parts.join('')}</p>` : ''}
+    ${icons(changesOf(week.custom))}${week.custom.includes('chaos:on') ? '<p class="twist"></p>' : ''}
     <p class="about">${week.about}</p>
     ${on ? link('/play?weekly', 'Play it now') : link(`/play?weekly=${dayOf(week)}`, `Play it<span class="hidden">: ${week.name}</span>`)}
   </div></li>`
@@ -29,6 +29,7 @@ function fill() {
   if (shown === (shown = html)) return
   drop()
   list.innerHTML = html
+  fit(list)
   list.scrollLeft = 0
   stops()[0]?.setAttribute('tabindex', '0')
 }
@@ -41,9 +42,10 @@ let soon = 0
 let able = typeof WebGL2RenderingContext !== 'undefined'
 const alone = () => { stop(); stop = () => {}; able = false }
 
+/** What Chaos has picked for this point of the match. */
 const told = (week: HTMLElement, name: string) => {
-  const chaos = week.querySelector('[data-chaos] span')
-  if (chaos) chaos.textContent = name ? `Chaos: ${name}` : 'Chaos'
+  const twist = week.querySelector('.twist')
+  if (twist) twist.textContent = name
 }
 async function look(week: HTMLElement) {
   try {
@@ -113,7 +115,8 @@ const ends = () => {
   ;[list.scrollLeft < 2, list.scrollLeft > list.scrollWidth - list.clientWidth - 2].forEach((end, i) => turns[i].setAttribute('aria-disabled', String(end)))
 }
 list.addEventListener('scroll', ends, { passive: true })
-new ResizeObserver(ends).observe(list)
+new ResizeObserver(() => { fit(list); ends() }).observe(list)
+nameIcons(list, '.week')
 
 const update = () => { fill(); ends() }
 update()

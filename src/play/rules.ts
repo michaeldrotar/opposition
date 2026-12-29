@@ -31,22 +31,22 @@ export const row = (key: Option, value: string | undefined, does: 'set' | 'want'
 export const tile = (does: string, on: boolean, idle: boolean, drawing: string, name: string, text: string) =>
   `<button data-do="${does}" aria-pressed="${on}"${off(idle)}>${icon(drawing)}<b>${name}</b>${text && `<small>${text}</small>`}</button>`
 
-/** Everything between the title of that screen and what to do with the rules. */
+/** One of the two parts of the screen, which the filter has too. `more` goes beside its title. */
+export const part = (id: 'rules' | 'anomalies', inside: string, more = '') => `
+      <div class="part${id === 'rules' ? '' : ' strange'}" role="group" aria-labelledby="of-${id}">
+        <div class="title"><h3 id="of-${id}">${id === 'rules' ? 'Game rules' : 'Anomalies'}</h3>${more}</div>
+        ${id === 'rules' ? inside : `<div class="tiles">${inside}</div>`}
+      </div>`
+/** The rules of the game, and then the anomalies. */
 export function rulesForm(text: string) {
   const o = readOptions(text)
   const idle = moot(o)
   const plain = Object.values<Anomaly>(ANOMALIES).every((anomaly) => o[partOf(anomaly)[0]] === 'normal')
-  return `
-      <div class="title"><h3>Basics</h3><button data-do="reset:" class="link"${off(!writeOptions(o))}>Reset all</button></div>
-      ${BASICS.map((key) => (key === 'points' ? slider : row)(key, o[key])).join('')}
-      <div class="option" role="group" aria-labelledby="of-anomalies"${changed(!plain)}>
-        <div class="title"><h3 id="of-anomalies">Anomalies</h3><button data-do="reset:anomalies" class="usual"${off(plain)} aria-label="${plain ? 'At' : 'Back to'} the default: none">${icon(plain ? '<path d="M5 12.500l4.500 4.500L19 7.500"/>' : '<path d="M4.500 5v5h5M5 10a8 8 0 1 1-1 5"/>')}Default: none</button></div>
-        <div class="tiles">${Object.entries<Anomaly>(ANOMALIES).map(([id, anomaly]) => {
-          const [key, value] = partOf(anomaly)
-          const lost = idle.includes(key)
-          return tile(`anomaly:${id}`, !lost && o[key] === value, lost, anomaly.icon, anomaly.name, lost ? 'Needs power-ups.' : about(anomaly))
-        }).join('')}</div>
-      </div>`
+  return part('rules', BASICS.map((key) => (key === 'points' ? slider : row)(key, o[key])).join('')) + part('anomalies', Object.entries<Anomaly>(ANOMALIES).map(([id, anomaly]) => {
+    const [key, value] = partOf(anomaly)
+    const lost = idle.includes(key)
+    return tile(`anomaly:${id}`, !lost && o[key] === value, lost, anomaly.icon, anomaly.name, lost ? 'Needs power-ups.' : about(anomaly))
+  }).join(''), `<button data-do="reset:anomalies" class="usual"${off(plain)} aria-label="${plain ? 'At' : 'Back to'} the default: none">${icon(plain ? '<path d="M5 12.500l4.500 4.500L19 7.500"/>' : '<path d="M4.500 5v5h5M5 10a8 8 0 1 1-1 5"/>')}Default: none</button>`)
 }
 
 /** The rules after a button on this screen was pressed. */

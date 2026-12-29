@@ -1,7 +1,8 @@
-import { readOptions } from '../core/custom'
+import { changesOf, readOptions } from '../core/custom'
 import { WEEK, type Rule, type Week } from '../core/weekly'
 import { away, datesOf, pastWeeks, thisWeek } from '../net/weeks'
 import { opponents } from './opponents'
+import { icons } from './tags'
 
 /** What a rule says on this screen. */
 export const about = (rule?: Rule) => (!rule ? '' : rule.tall && innerHeight > innerWidth ? rule.tall : rule.about)
@@ -37,7 +38,7 @@ function challenge(week: Week, past: boolean, waiting: Waiting) {
   const n = waiting?.(week.began)
   return `
       <h2>${week.name}</h2>
-      <p>${about(week)}</p>
+      <p>${about(week)}</p>${icons(changesOf(week.custom), 'week')}
       <p class="note">First to ${points === 'normal' ? 7 : points} · ${past ? `The challenge of ${datesOf(week)}` : `Until ${end(week)} · ${left(week)}`}</p>
       <div class="ways plain">${opponents(waiting !== null, n ? ['Find a player', `${n === 1 ? 'Somebody is' : `${n} players are`} waiting for you`] : undefined)}
       </div>${waiting ? '' : `
@@ -50,5 +51,5 @@ function earlier(waiting: Waiting) {
   const all = weeks.reduce((sum, { n }) => sum + n, 0)
   return `
       <h3 class="title games">Past weeks<span role="status">${all ? `${all} waiting for a player` : ''}</span></h3>
-      <div class="ranks past">${[...weeks.filter(({ n }) => n), ...weeks.filter(({ n }) => !n)].map(({ week, n }) => `<button data-week="${week.began}"${n ? ' class="taken"' : ''}><b>${week.name} <span>${datesOf(week)}</span></b><small>${about(week)}</small>${n ? `<em><i class="pulse"></i>${n} waiting</em>` : ''}</button>`).join('')}</div>`
+      <div class="ranks past">${[...weeks.filter(({ n }) => n), ...weeks.filter(({ n }) => !n)].map(({ week, n }) => `<button data-week="${week.began}"${n ? ' class="taken"' : ''}><b>${week.name} <span>${datesOf(week)}</span></b><small>${about(week)}</small>${icons(changesOf(week.custom))}${n ? `<em><i class="pulse"></i>${n} waiting</em>` : ''}</button>`).join('')}</div>`
 }
