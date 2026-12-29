@@ -49,8 +49,8 @@ export default defineSchema({
     rules: v.number(),
     /** These two have not met too often today. */
     counts: v.boolean(),
-    /** Who broke it off, in the order in which it was heard. */
-    broken: v.array(v.object({ side, how: v.union(v.literal('quit'), v.literal('lost'), v.literal('silent')) })),
+    /** Who broke it off, in the order in which it was heard. `begun`: whether they could show that the match had begun for the other too. Older pages don't say. */
+    broken: v.array(v.object({ side, how: v.union(v.literal('quit'), v.literal('lost'), v.literal('silent')), begun: v.optional(v.boolean()) })),
     result: v.optional(v.object({ winner: v.union(side, v.literal('nobody'), v.literal('void')), host: v.number(), guest: v.number() })),
     /** Both players' inputs, to look into a match that seems wrong. */
     film: v.optional(v.bytes()),

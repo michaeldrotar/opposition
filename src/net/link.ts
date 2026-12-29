@@ -1,6 +1,7 @@
 import { connectRelay } from './relay'
 import { Seat } from './lobby'
 import { isName } from './names'
+import type { Proof } from './witness'
 import { beatMs, pickyMs, type Room, type RoomResponse, type Way } from './room'
 
 export type Path = 'Direct' | 'Relayed' | 'Via server'
@@ -54,6 +55,8 @@ export class Link {
   hosting = false
   /** A ranked match has been played to the end, so that nobody can break it off any more. */
   settled = false
+  /** That a ranked match has begun for the other player too. */
+  proof: Proof | null = null
   /** Milliseconds there and back. */
   ping: number | null = null
   seat!: Seat
@@ -120,7 +123,7 @@ export class Link {
   part(lost: boolean) {
     if (this.ended) return
     this.say('bye')
-    if (this.room) void this.seat.leave(this.room.ranked?.match, lost).catch(() => {})
+    if (this.room) void this.seat.leave(this.room.ranked?.match, lost, this.proof).catch(() => {})
     this.close()
   }
   private say(word: string) {

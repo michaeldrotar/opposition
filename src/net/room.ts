@@ -25,7 +25,8 @@ export function toCode(text: string) {
 }
 /** A player's place: a rating and a league, or how many matches are left until they get one. */
 export interface Standing { name: string; won: number; lost: number; rating?: number; league?: string; placing?: number }
-export interface Verdict { won: boolean; change: number; you?: Standing }
+/** `void`: the match never began for one of the two, and counts for neither. */
+export interface Verdict { won: boolean; change: number; void?: true; you?: Standing }
 /** How to get into a game: join one, host one that is on the list or one that is not (`private`), or be brought together with somebody else for a ranked match. */
 export type Way = { join: string } | 'host' | 'private' | 'rank'
 /** `gone`: the game is over or its host has left. `full`: somebody else was first. `busy`: too many games. `account`: a ranked match takes one. */

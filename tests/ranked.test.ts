@@ -154,6 +154,36 @@ for (const [name, how, change] of [
     expect([(await see(match, a))!.verdict!.change, (await see(match, b))!.verdict!.change]).toEqual(change)
   })
 
+/** Leave with the other player's signature on the match, as proof that it had begun for them. */
+const leave = async (match: Match_, { token }: Player, foe: Player | null, film = new ArrayBuffer(0)) =>
+  db.mutation(games.leave, { token, match, lost: true, proof: foe && { film, signature: await sign(foe.keys, match, film) } })
+
+it('counts a match that never began for one of the two for neither', async () => {
+  for (let i = 0; i < MEETINGS + 1; i++) {
+    const { a, b, match } = await meet()
+    // One never heard of the match, and the other has no signature from them.
+    await db.mutation(games.leave, { token: b.token, lost: true })
+    await leave(match, a, null)
+    if (i % 2) await pass(16_000)
+    if (i % 2) expect([(await see(match, a))!.verdict, (await see(match, b))!.verdict]).toEqual(Array(2).fill({ won: false, change: 0, void: true }))
+  }
+  expect(await db.run((ctx) => ctx.db.query('players').collect())).toEqual([])
+  expect((await finish('host'))[0]).toMatchObject({ change: 32, you: { placing: PLACEMENT - 1 } })
+})
+
+for (const [name, claim] of [
+  ['that the match never began', (m: Match_, b: Player) => db.mutation(games.leave, { token: b.token, match: m, proof: null })],
+  ['nothing about the match', (_: Match_, b: Player) => db.mutation(games.leave, { token: b.token })],
+  ['that it never began, with a signature of their own', (m: Match_, b: Player) => leave(m, b, b).then(() => {})],
+] as const)
+  it(`believes the signature of whoever leaves and says ${name}`, async () => {
+    const { a, b, match } = await meet()
+    await claim(match, b)
+    await leave(match, a, b, new ArrayBuffer(240))
+    await pass(16_000)
+    expect((await see(match, b))!.verdict).toMatchObject({ won: false, change: -32 })
+  })
+
 it('lets a finished match overrule somebody who left at the end', async () => {
   const { a, b, match } = await meet()
   const film = play((await see(match, a))!.seed, 'guest')

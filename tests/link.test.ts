@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Link } from '../src/net/link'
+import { Session, type Ending } from '../src/net/session'
 import { followGames } from '../src/net/lobby'
 import type { OpenGame } from '../src/net/room'
 import { database } from './convex'
@@ -7,19 +8,21 @@ import { database } from './convex'
 let db: ReturnType<typeof database>
 /** How often the database has been asked for something, or has told somebody something new. */
 let asked = 0
+/** News that never gets to a browser, by the token of the player there. */
+let withheld = (_: string, _news: any) => false
 /** Convex's client, on a database in memory. It hears of a change within a tenth of a second. */
 vi.mock('convex/browser', () => {
   type Call = Parameters<typeof db.query>
   class Client {
     mutation(...[what, args]: Parameters<typeof db.mutation>) {
       asked++
-      return db.mutation(what, args)
+      return db.withIdentity({ subject: String(args.name) }).mutation(what, args)
     }
     onUpdate(what: Call[0], args: Call[1], on: (news: unknown) => void) {
       let last = ''
       const look = async () => {
         const news = await db.query(what, args)
-        if (JSON.stringify(news) === last) return
+        if (JSON.stringify(news) === last || withheld(args.token as string, news)) return
         last = JSON.stringify(news)
         asked++
         on(news)
@@ -39,13 +42,15 @@ vi.mock('convex/browser', () => {
 
 /** Two browsers on one network. While `cut`, nothing gets from one to the other. */
 let cut = false
-let offered: FakeRtc
+let offered: FakeRtc | undefined
+/** What becomes of a packet on its way. */
+let mangle = (data: string, _byGuest: boolean) => data
 class FakeChannel {
   readyState = 'connecting'
   bufferedAmount = 0
   other!: FakeChannel
   onmessage = (_: { data: string }) => {}
-  send(data: string) { if (!cut) setTimeout(() => this.other.onmessage({ data }), 20) }
+  send(data: string) { if (!cut) setTimeout(() => this.other.onmessage({ data: mangle(data, this === offered?.channel) }), 20) }
 }
 class FakeRtc {
   iceGatheringState = 'complete'
@@ -75,6 +80,9 @@ let answering: FakeRtc
 beforeEach(() => {
   vi.useFakeTimers()
   cut = false
+  offered = undefined
+  mangle = (data) => data
+  withheld = () => false
   db = database()
   vi.stubGlobal('addEventListener', () => {})
   vi.stubGlobal('removeEventListener', () => {})
@@ -113,4 +121,61 @@ it('brings two players together, rarely asks the website during a match, and tri
   cut = true
   await wait(8000)
   expect(links.map((l) => l.path)).toEqual(['Via server', 'Via server'])
+})
+
+const wait = async (ms: number, beat: () => void) => {
+  for (let t = 0; t < ms; t += 20) {
+    beat()
+    await vi.advanceTimersByTimeAsync(20)
+    // Signatures and the database take real time.
+    await new Promise(yieldNow)
+  }
+}
+const yieldNow = setImmediate
+/** Two players look for a ranked match. */
+function search() {
+  const ends: Ending[][] = [[], []]
+  const sessions = ['Red Otter', 'Blue Hippopotamus'].map((name, i) => new Session(name, 'rank', { change() {}, begin() {}, end: (why) => ends[i].push(why) }))
+  const run = (ms: number) => wait(ms, () => {
+    for (const session of sessions) {
+      session.beat()
+      session.duel?.step({ to: 0, burst: false })
+    }
+  })
+  return { ends, sessions, run }
+}
+const players = () => db.run(async (ctx) => (await ctx.db.query('players').collect()).map(({ name, won, lost }) => ({ name, won, lost })))
+
+for (const [what, is] of [
+  ['that there is a match', (news: any) => !!news?.ranked?.match],
+  ['how the match begins', (news: any) => news?.seed !== undefined],
+] as const)
+  it(`counts a match for nobody if one browser never hears ${what}`, async () => {
+    const { ends, sessions, run } = search()
+    withheld = (token, news) => token === sessions[1].link.seat.pass && is(news)
+    await run(60_000)
+    expect(sessions.map((s) => !!s.duel)).toEqual([true, false])
+    expect(await players()).toEqual([])
+    expect(ends).toEqual([['unstarted'], ['unstarted']])
+  })
+
+it('starts a slow match late, and then counts it against whoever leaves', async () => {
+  const { ends, sessions, run } = search()
+  withheld = (token, news) => token === sessions[1].link.seat.pass && news?.seed !== undefined
+  await run(12_000)
+  withheld = () => false
+  await run(10_000)
+  expect(ends).toEqual([[], []])
+  sessions[1].leave()
+  await run(20_000)
+  expect(ends).toEqual([['left'], []])
+  expect(await players()).toEqual([{ name: 'Red Otter', won: 1, lost: 0 }, { name: 'Blue Hippopotamus', won: 0, lost: 1 }])
+})
+
+it('stops a match soon if the other player never signs it', async () => {
+  const { ends, sessions, run } = search()
+  mangle = (data, byGuest) => (byGuest ? JSON.stringify({ ...JSON.parse(data), seal: null }) : data)
+  await run(60_000)
+  expect(sessions[0].duel!.sure.tick).toBeLessThan(240)
+  expect(ends[0]).toEqual(['unstarted'])
 })

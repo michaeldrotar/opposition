@@ -364,6 +364,7 @@ function start() {
     failed: ['Couldn’t connect', 'The two of you couldn’t be connected. Try again, or try another network.'],
     idle: ['You’re no longer connected', 'Nobody asked for a rematch for a while.'],
     lapsed: ['The match has ended', 'It was paused for too long, so nobody wins.'],
+    unstarted: ['The match didn’t start', 'It counts for neither of you.'],
     split: ['Different versions', 'The two of you have different versions of the game. Reload the page on both sides.'],
   }
   /** What a ranked match did to this player's place. */
@@ -371,6 +372,8 @@ function start() {
     const ranked = rival?.session.ranked
     if (!ranked) return ''
     const { counts, verdict } = ranked
+    if (verdict?.void) return why === 'unstarted' ? '' : '<p class="verdict" role="status">The match never started for one of you, so it doesn’t count.</p>'
+    if (mode === 'lost' && why === 'unstarted' && !verdict) return ''
     const { rating, league, placing } = verdict?.you ?? {}
     const text = !counts ? `This match didn’t count. You two had already met ${MEETINGS} times today.`
       : !verdict ? 'Checking the result…'
@@ -380,11 +383,16 @@ function start() {
     return `<p class="verdict" role="status">${how}${text}</p>`
   }
   const more = () => (way === 'rank' ? '<button data-do="rank" data-first class="main">Find another match</button>' : '<button data-do="online" data-first class="main">Play somebody else</button>')
-  const lost = () => `
+  const lost = () => {
+    const known = rival?.session.ranked?.verdict
+    // The other player could show that it did start.
+    const end = ENDS[why === 'unstarted' && known && !known.void ? 'lost' : why]
+    return `
     <section class="card">${back}
-      <h2>${why === 'left' && rival ? `${rival.name} left` : ENDS[why][0]}</h2><p>${ENDS[why][1]}</p>${verdict()}
+      <h2>${why === 'left' && rival ? `${rival.name} left` : end[0]}</h2><p>${end[1]}</p>${verdict()}
       <div class="row">${more()}</div>
     </section>`
+  }
   const STILL = 'Are you still there?'
   const warning = () => (online?.ranked?.counts ? ' Leaving counts as a defeat.' : '')
   const stay = () => `<div class="row">${online?.duel?.canStay ? '<button data-do="stay" class="main">I need more time</button>' : '<button aria-disabled="true">No more time left</button>'}</div>`
@@ -507,7 +515,7 @@ function start() {
           shut = true
           return show('account')
         }
-        if (typeof way === 'string' && !duel) {
+        if (typeof way === 'string' && !duel && reason !== 'unstarted') {
           // That one came to nothing. There may be others.
           if (tries < 3) return goOnline(way, tries + 1)
           if (mode !== 'wait') return paint()
