@@ -28,7 +28,7 @@ export interface Rule {
   custom: string
 }
 /** `date`: the day, as month × 100 + day, whose whole week it takes. */
-export interface Holiday extends Rule { date: number; season: string; cosmetic: Cosmetic; more: string }
+export interface Holiday extends Rule { date: number; season: string; cosmetic: Cosmetic }
 
 /**
  * They take turns in this order, so each comes up twice a year. Nothing but its place in
@@ -47,12 +47,12 @@ export const TURNS: Rule[] = [
   { name: 'Great red spot', about: 'A storm wanders over the court and throws the ball off its path.', custom: 'twister:on' },
   { name: 'Moonfall', about: 'Small balls arc down on you.', custom: 'points:15, meteors:on, gravity:low' },
   { name: 'White dwarf', about: 'Tiny paddles, with three bursts in store.', custom: 'size:60, bursts:3' },
-  { name: 'Red giant', about: 'Huge paddles, and a ball that needs them.', custom: 'points:9, ball:165, size:160' },
+  { name: 'Red giant', about: 'Huge paddles, for a ball fast enough to need them.', custom: 'points:9, ball:165, size:160' },
   { name: 'Three bodies', about: 'Dark stars, low gravity and wild spin all pull at the ball.', custom: 'spin:wild, stars:twin, gravity:low' },
   { name: 'Deep space', about: 'No walls, and no light but the ball.', custom: 'light:ball, walls:off' },
   { name: 'Asteroid belt', about: 'Small balls rain in, and a shield stops one ball per point.', custom: 'points:15, meteors:on, shields:on' },
   { name: 'Escape velocity', about: 'The ball arcs, until it flies too fast to fall.', custom: 'rally:fast, gravity:low' },
-  { name: 'Big bang', about: 'Anything can happen: another mutator for every point.', custom: 'chaos:on' },
+  { name: 'Big bang', about: 'Anything can happen: another anomaly for every point.', custom: 'chaos:on' },
   { name: 'Rogue planet', about: 'The centre line won’t stay put, and the ball won’t slow down.', custom: 'rally:fast, net:drifts' },
   { name: 'Gas giant', about: 'Slow clouds, a storm, and a pull that tires you twice as fast.', custom: 'points:9, stamina:half, zones:slow, twister:on' },
   { name: 'Light speed', about: 'The fastest ball there is, and paddles to match.', custom: 'ball:200, paddle:300' },
