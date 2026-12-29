@@ -3,7 +3,7 @@ import { clamp, ease, light, mix, near, Particles, scale, SPACE, TAU, Trail } fr
 import type { Sound } from '../audio/sound'
 import { FACE, lightOn, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
 import { KINDS, POWERUPS, type MoteKind } from '../core/powerups'
-import type { Cosmetic } from '../core/weekly'
+import type { Cosmetic } from '../core/holidays'
 import { Fireworks } from './fireworks'
 import { Hazards } from './hazards'
 import { Skies } from './skies'
@@ -46,7 +46,7 @@ export class Court {
   foe: RGB = [1, 0.7, 0.32]
   /** A ranked match: show which paddle is the player's own without relying on colours. */
   private marked = false
-  /** What the player has earned in holiday weeks and turned on. */
+  /** What the player has earned on holidays and turned on. */
   wears: Partial<Record<Cosmetic, boolean>> = {}
   private fireworks = new Fireworks()
   private skies = new Skies()

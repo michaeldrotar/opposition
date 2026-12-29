@@ -1,6 +1,6 @@
 import { ARRIVAL, Duel, type DuelPacket } from './duel'
 import { Link, type End } from './link'
-import type { GameMode, Leagues, Verdict, Way } from './room'
+import type { Kind, Leagues, Verdict, Way } from './room'
 import { EVERY, Witness } from './witness'
 
 /** `split`: the two have different versions. `idle`: nobody wanted another match for a while. `lapsed`: nobody came back from a pause. `unstarted`: a ranked match never began for one of the two. */
@@ -36,8 +36,8 @@ export class Session {
   private reported = false
   private since = 0
 
-  constructor(name: string, way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }, custom?: string, mode?: GameMode) {
-    this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : this.told && !this.link.proof ? 'unstarted' : why), packet: (p) => this.receive(p) }, way, custom, mode)
+  constructor(name: string, way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }, kind?: Kind) {
+    this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : this.told && !this.link.proof ? 'unstarted' : why), packet: (p) => this.receive(p) }, way, kind)
   }
 
   get way() { return this.link.way }

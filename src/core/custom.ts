@@ -54,7 +54,7 @@ export const OPTIONS = {
   twister: anomaly('on', ANOMALIES.twister),
   shields: anomaly('on', ANOMALIES.shields),
   chaos: anomaly('on', ANOMALIES.chaos),
-  /** Only for the weekly challenge, in the week of the holiday. */
+  /** Only for a holiday. */
   event: { label: 'Event', draw: '', choices: [['normal', 'None'], ['eclipse', TWISTS.eclipse.name], ['snow', TWISTS.snow.name], ['perseids', TWISTS.perseids.name], ['midnight', TWISTS.midnight.name]] },
 } as const
 
@@ -92,7 +92,7 @@ export const customOf = (text?: string) => {
   const o = readOptions(text)
   return writeOptions({ ...o, ...Object.fromEntries(moot(o).map((key) => [key, 'normal'])) })
 }
-/** The same without what only the weekly challenge has, for a game that somebody makes. */
+/** The same without what only a holiday has. */
 export const madeOf = (text?: string) => customOf(writeOptions({ ...readOptions(text), event: 'normal' }))
 
 export interface Change { name: string; icon: Icon }

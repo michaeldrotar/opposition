@@ -4,13 +4,13 @@ import { madeOf } from '../src/core/custom'
 import { NEAR } from '../src/core/rank'
 import { RULES } from '../src/core/sim'
 import { isName } from '../src/net/names'
-import { CODE_LENGTH, CODE_LETTERS, leaseMs, signalLimit, toCode, type GameMode, type Invitation, type OpenGame, type Room, type RoomResponse } from '../src/net/room'
+import { CODE_LENGTH, CODE_LETTERS, leaseMs, signalLimit, toCode, type Invitation, type Kind, type OpenGame, type Room, type RoomResponse } from '../src/net/room'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { breakOff, placeOf, start, type Side } from './ranked'
 import { gameMode } from './schema'
-import { isOpen } from './weeks'
+import { rulesOf } from './weeks'
 
 const maxOpen = 100
 const isToken = (token: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(token)
@@ -21,6 +21,7 @@ const roleOf = (game: Game | null, token: string): Side | null =>
 
 const isRanked = ({ ranked, rules, guest }: Game) => !!ranked && rules === RULES && !!guest
 
+const kindIn = ({ custom, mode, week }: Kind): Kind => ({ ...(custom && { custom }), ...(mode && { mode }), ...(week !== undefined && { week }) })
 function view(game: Game, role: Side): Room {
   const self = game[role]!
   const foe = role === 'host' ? game.guest : game.host
@@ -29,8 +30,7 @@ function view(game: Game, role: Side): Room {
     self: self.id,
     hostId: game.host.id,
     ...(role === 'host' && game.code && { code: game.code }),
-    ...(game.custom && { custom: game.custom }),
-    ...(game.mode && { mode: game.mode }),
+    ...kindIn(game),
     ...(foe && { foe: { id: foe.id, name: foe.name, ...(foe.signal && { signal: foe.signal }) } }),
     ...(game.picky && !game.guest && { picky: true as const }),
     ...(isRanked(game) && { ranked: { foeKey: foe!.key!, ...(game.match && { match: game.match }) } }),
@@ -48,7 +48,7 @@ function newMember(token: string, name: string) {
 }
 const sit = (ctx: MutationCtx, game: Id<'games'>, token: string) =>
   ctx.db.insert('seats', { game, token, seen: Date.now() })
-async function open(ctx: MutationCtx, host: Game['host'], more: Pick<Game, 'code' | 'unlisted' | 'custom' | 'mode' | 'ranked' | 'rules' | 'rating' | 'picky'>) {
+async function open(ctx: MutationCtx, host: Game['host'], more: Kind & Pick<Game, 'code' | 'unlisted' | 'ranked' | 'rules' | 'rating' | 'picky'>) {
   const id = await ctx.db.insert('games', { host, open: true, ...more })
   await sit(ctx, id, host.token)
   await ctx.scheduler.runAfter(leaseMs, internal.games.sweep, { id })
@@ -60,26 +60,27 @@ async function enter(ctx: MutationCtx, id: Id<'games'>, guest: Game['host']) {
   return view((await ctx.db.get(id))!, 'guest')
 }
 
-/** The guest's place is free again, and whoever comes next starts over with the host. */
-async function dropGuest(ctx: MutationCtx, { _id, host: { signal, ready, ...host }, guest }: Game) {
+/** The guest's place is free again, and whoever comes next starts over with the host. A week may have other rules by now. */
+async function dropGuest(ctx: MutationCtx, game: Game) {
+  const { _id, host: { signal, ready, ...host }, guest } = game
   const seat = guest && (await seatOf(ctx, guest.token))
   if (seat) await ctx.db.delete(seat._id)
-  await ctx.db.patch(_id, { host, guest: undefined, open: true, match: undefined })
+  await ctx.db.patch(_id, { host, guest: undefined, open: true, match: undefined, ...(await kindOf(ctx, game)) })
 }
 export async function close(ctx: MutationCtx, id: Id<'games'>) {
   for (const seat of await ctx.db.query('seats').withIndex('by_game', (q) => q.eq('game', id)).collect()) await ctx.db.delete(seat._id)
   await ctx.db.delete(id)
 }
 
-const listing = ({ _id, host, custom, mode }: Game): OpenGame => ({ id: _id, name: host.name, ...(custom && { custom }), ...(mode && { mode }) })
+const listing = (game: Game): OpenGame => ({ id: game._id, name: game.host.name, ...kindIn(game) })
 export const list = query({
   args: {},
   handler: async (ctx): Promise<OpenGame[]> => (await openOnes(ctx)).filter((g) => !g.unlisted).map(listing),
 })
 
 /** Whoever has waited longest for anybody to play the same kind of game with. */
-const findSame = (games: Game[], { rules, custom, mode }: Pick<Game, 'rules' | 'custom' | 'mode'>) =>
-  games.find((g) => !g.unlisted && g.rules === rules && g.custom === custom && g.mode === mode)
+const findSame = (games: Game[], { rules, custom, mode, week }: Kind & Pick<Game, 'rules'>) =>
+  games.find((g) => !g.unlisted && g.rules === rules && g.custom === custom && g.mode === mode && g.week === week)
 
 const byCode = (ctx: QueryCtx, code: string) => ctx.db.query('games').withIndex('by_code', (q) => q.eq('code', code)).unique()
 /** Which game a code leads to, now and whenever that changes. */
@@ -91,21 +92,21 @@ export const invitation = query({
   },
 })
 
-/** What a game may say about itself. `null` for a weekly challenge that can’t be played now. Only those may have what a holiday brings. */
-async function kindOf(ctx: QueryCtx, asked?: string, mode?: GameMode) {
-  if (mode) return asked && (await isOpen(ctx, asked)) ? { custom: asked, mode } : null
-  const custom = madeOf(asked)
-  return custom ? { custom } : {}
+/** What a game may say about itself. `null` for a weekly challenge that can’t be played now. A week has its rules from the database, whatever a page believes. */
+async function kindOf(ctx: QueryCtx, { custom, mode, week }: Kind) {
+  if (!mode) return { custom: madeOf(custom) || undefined }
+  const rules = await rulesOf(ctx, week)
+  return rules === undefined ? null : { custom: rules || undefined, mode, week }
 }
 
 /** Open a lobby. If anybody can join, that means playing whoever already waits for the same kind of game. Both in one step, so that two who look at once find each other. */
 export const host = mutation({
   /** `unlisted`: only a friend with the code can join. `code`: the one this host had before, to keep links to it working. */
-  args: { token: v.string(), name: v.string(), rules: v.number(), unlisted: v.optional(v.literal(true)), code: v.optional(v.string()), custom: v.optional(v.string()), mode: v.optional(gameMode) },
-  handler: async (ctx, { token, name, rules, unlisted, code, custom, mode }): Promise<RoomResponse> => {
+  args: { token: v.string(), name: v.string(), rules: v.number(), unlisted: v.optional(v.literal(true)), code: v.optional(v.string()), custom: v.optional(v.string()), mode: v.optional(gameMode), week: v.optional(v.number()) },
+  handler: async (ctx, { token, name, rules, unlisted, code, ...asked }): Promise<RoomResponse> => {
     const member = newMember(token, name)
     if (await seatOf(ctx, token)) return { status: 'gone' }
-    const what = await kindOf(ctx, custom, mode)
+    const what = await kindOf(ctx, asked)
     if (!what) return { status: 'past' }
     const kind = { rules, ...what }
     const games = await openOnes(ctx)

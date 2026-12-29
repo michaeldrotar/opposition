@@ -525,20 +525,6 @@ figcaption {
 #weeks .tall {
   grid-row: span 2;
 }
-/* As long as there is only this week, it goes beside the text. */
-@media (min-width: 861px) {
-  #weekly:not(:has(li + li)) {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 48px;
-    align-items: center;
-    padding-inline: max(5vw, 16px, (100% - 1180px) / 2);
-  }
-  #weeks:not(:has(li + li)) {
-    margin: 0;
-    padding-inline: 10px;
-  }
-}
 .week {
   position: relative;
   isolation: isolate;
@@ -595,7 +581,7 @@ figcaption {
   font-size: 13px;
 }
 /* What everybody has read by then makes way for the match, but not what Chaos picks. */
-.week.on:not(.now, .holiday) .parts:not(:has([data-chaos])) {
+.week.on:not(.now) .parts:not(:has([data-chaos])) {
   visibility: hidden;
 }
 .week i {
@@ -643,8 +629,6 @@ figcaption {
 }
 .week.on :is(time, h4, p) {
   color: #fff;
-}
-.week:is(.on, .holiday) :is(time, h4, p) {
   text-shadow:
     0 0 2px #050816,
     0 0 5px #050816,
@@ -695,33 +679,31 @@ figcaption {
 #weeks a:hover {
   background: #fff;
 }
-#weeks .week:not(.on, .now, .holiday) a {
+#weeks .week:not(.on, .now) a {
   opacity: 0;
   pointer-events: none;
 }
-/* This week and the holidays are four times as large. */
-.week:is(.now, .holiday) {
+/* This week is four times as large. */
+.week.now {
   padding: 18px 22px 20px;
   font-size: 16px;
-}
-.week:is(.now, .holiday) time {
-  font-size: 15px;
-}
-.week:is(.now, .holiday) h4 {
-  margin-top: 5px;
-  font: 500 38px/1.15 var(--serif);
-}
-.week:is(.now, .holiday) .parts {
-  font-size: 15px;
-}
-.week:is(.now, .holiday) .about {
-  color: var(--ink);
-}
-.week.now {
   background:
     radial-gradient(circle at 78% 46%, rgba(255, 233, 190, 0.95) 0 5%, rgba(255, 190, 100, 0.55) 9%, rgba(255, 150, 60, 0.22) 24%, transparent 52%),
     #0d1024;
   box-shadow: 0 0 22px rgba(255, 200, 120, 0.4);
+}
+.week.now time {
+  font-size: 15px;
+}
+.week.now h4 {
+  margin-top: 5px;
+  font: 500 38px/1.15 var(--serif);
+}
+.week.now .parts {
+  font-size: 15px;
+}
+.week.now .about {
+  color: var(--ink);
 }
 .week.now::after {
   border: 3px solid var(--sun);
@@ -746,41 +728,6 @@ figcaption {
 }
 .week.now > .about {
   max-width: calc(100% - 160px);
-}
-/* A holiday has a picture and a colour of its own. */
-.week.holiday {
-  background: color-mix(in srgb, var(--c) 13%, #0a0d1f);
-}
-.week.holiday:not(.now)::after {
-  border: 2px solid color-mix(in srgb, var(--c) 70%, transparent);
-}
-.week.holiday.on:not(.now)::after {
-  border-color: var(--c);
-}
-.week .art {
-  position: absolute;
-  z-index: -2;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  /* Dark where the text is. */
-  mask:
-    radial-gradient(130% 85% at 0 0, rgba(0, 0, 0, 0.2) 45%, #000 75%) intersect,
-    linear-gradient(#000 60%, rgba(0, 0, 0, 0.2) 82%);
-}
-.week.holiday time,
-.week .gift {
-  color: color-mix(in srgb, var(--c) 60%, #fff);
-}
-.week .gift {
-  padding-top: 3px;
-}
-.week .gift b {
-  font-weight: 600;
-}
-/* It has no rules to play any more. */
-.week.gone:not(.now) {
-  opacity: 0.65;
 }
 .hidden {
   position: absolute;
@@ -842,17 +789,17 @@ figcaption {
     line-height: 1.2;
   }
   /* The name of an anomaly has no room beside a text of three lines. */
-  li:not(.tall) > .week:not(.now, .holiday) .parts {
+  li:not(.tall) > .week:not(.now) .parts {
     position: absolute;
     right: 9px;
     top: 24px;
     gap: 3px;
     padding: 0;
   }
-  li:not(.tall) > .week:not(.now, .holiday) .parts span {
+  li:not(.tall) > .week:not(.now) .parts span {
     display: none;
   }
-  li:not(.tall) > .week:not(.now, .holiday) i svg {
+  li:not(.tall) > .week:not(.now) i svg {
     margin: 0;
   }
   .tall .parts {
@@ -862,15 +809,15 @@ figcaption {
     width: 36px;
     height: 36px;
   }
-  .week:is(.now, .holiday) {
+  .week.now {
     padding: 12px 15px 14px;
     font-size: 14px;
   }
-  .week:is(.now, .holiday) time,
-  .week:is(.now, .holiday) .parts {
+  .week.now time,
+  .week.now .parts {
     font-size: 13px;
   }
-  .week:is(.now, .holiday) h4 {
+  .week.now h4 {
     font-size: 27px;
   }
   #weeks a {

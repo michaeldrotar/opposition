@@ -4,7 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { RULES } from '../core/sim'
 import type { Week } from '../core/weekly'
-import type { GameMode, Invitation, OpenGame, RoomResponse, Way } from './room'
+import type { Invitation, Kind, OpenGame, RoomResponse, Way } from './room'
 import { newKeys, publicKey, type Proof } from './witness'
 
 const { VITE_CONVEX_URL: url } = import.meta.env as { VITE_CONVEX_URL?: string }
@@ -50,8 +50,10 @@ function followList<T>(list: FunctionReference<'query', 'public', Record<string,
 export const followGames = (on: (games: OpenGame[] | null) => void) => followList(games.list, on)
 /** The weekly challenges so far, the newest first. */
 export const followWeeks = (on: (weeks: Week[] | null) => void) => followList(weeks.list, on)
-/** Have this week’s picked, unless it has been. Says when the week began. */
+/** Have a challenge picked for this week and for past ones without one. Says when this week began. */
 export const beginWeek = () => client().mutation(weeks.begin, {})
+/** Change what a week is. Only an admin can. */
+export const editWeek = (week: Week) => client().mutation(weeks.edit, week)
 
 /** Which game a code leads to. `null` if none does. */
 export const findGame = (code: string) => client().query(games.invitation, { code })
@@ -76,12 +78,11 @@ export class Seat {
   private id = ''
   /** What a ranked match is signed with. */
   keys: CryptoKeyPair | null = null
-  /** `custom`: what a game hosted from here changes about the rules, and `mode` whether that is a weekly challenge. */
-  constructor(private name: string, private custom?: string, private mode?: GameMode) {}
+  /** `kind`: what a game hosted from here is. */
+  constructor(private name: string, private kind: Kind = {}) {}
 
   async take(way: Way): Promise<RoomResponse> {
-    const { token, name, custom, mode } = this
-    const kind = { ...(custom && { custom }), ...(mode && { mode }) }
+    const { token, name, kind } = this
     if (typeof way === 'string') await left
     if (way === 'rank') this.keys = await newKeys()
     const room = await (typeof way === 'object' ? client().mutation(games.join, { id: idOf(way.join), token, name })
