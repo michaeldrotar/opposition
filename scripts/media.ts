@@ -17,37 +17,37 @@ interface Shot { seed: number; bots: [number, number]; from: number; secs: numbe
 /** `still` is the second of the film that its picture shows. */
 interface Film { size: { width: number; height: number }; fps: 30 | 60; crf: number; still: number; shots: Shot[] }
 const DEMO: Shot[] = [
-  // Two curving Comets.
-  { seed: 146, bots: [5, 6], from: 4444, secs: 2.5, color: '#ff6a4a' },
+  // Three curving Comets.
+  { seed: 174, bots: [5, 6], from: 2261, secs: 2.5, color: '#ff6a4a' },
   // A Stall brakes in front of the other paddle.
-  { seed: 1014, bots: [5, 6], from: 4690, secs: 2.6, color: '#ffd766' },
-  // A burst across the whole court to save the second ball.
-  { seed: 208, bots: [6, 6], from: 2798, secs: 2.1, color: '#ff8fce' },
-  // Comets off the walls, corner to corner.
-  { seed: 357, bots: [6, 5], from: 8952, secs: 2.5, color: '#5fe08a' },
+  { seed: 71, bots: [5, 6], from: 4075, secs: 2.6, color: '#ffd766' },
+  // A burst across the court to save the point.
+  { seed: 83, bots: [6, 5], from: 3310, secs: 2.1, color: '#ff8fce' },
+  // A Well bends two Comets.
+  { seed: 232, bots: [6, 5], from: 6145, secs: 2.5, color: '#5fe08a' },
   // Split.
-  { seed: 77, bots: [6, 5], from: 7885, secs: 2.3, color: '#ff9a4d' },
+  { seed: 153, bots: [6, 5], from: 877, secs: 2.3, color: '#ff9a4d' },
   // The last point, at 6:6.
-  { seed: 505, bots: [6, 5], from: 10965, secs: 2.1, color: '#b98aff' },
+  { seed: 109, bots: [6, 5], from: 10132, secs: 2.1, color: '#b98aff' },
 ]
 /** The best of the pros, for the front page. */
 const PROS: Shot[] = [
   // Comet answers Comet.
-  { seed: 175, bots: [6, 6], from: 8419, secs: 2.5, color: '#ffb65c' },
+  { seed: 186, bots: [6, 6], from: 1979, secs: 2.5, color: '#ffb65c' },
   // A Stall stops dead in front of the other paddle.
   { seed: 278, bots: [6, 6], from: 1046, secs: 2.4, color: '#ff8fce' },
-  // A burst across the court, straight into a Stall.
-  { seed: 82, bots: [6, 6], from: 1531, secs: 2.4, color: '#5fe08a' },
-  // A save, then a fight at close range.
-  { seed: 173, bots: [6, 6], from: 6738, secs: 2.5, color: '#ff6a4a' },
-  // Three Comets in a row.
-  { seed: 82, bots: [6, 6], from: 3577, secs: 2.5, color: '#ffd766' },
-  // Another save across the whole court.
-  { seed: 219, bots: [6, 6], from: 7452, secs: 2.4, color: '#b98aff' },
-  // Split, with a Comet and a Stall in the air.
-  { seed: 260, bots: [6, 6], from: 1171, secs: 2.5, color: '#ff9a4d' },
+  // A burst across the court, and a Stall in return.
+  { seed: 293, bots: [6, 6], from: 8167, secs: 2.8, color: '#5fe08a' },
+  // A Well bends two Comets.
+  { seed: 283, bots: [6, 6], from: 6810, secs: 2.5, color: '#ff6a4a' },
+  // A veiled ball goes dark past the net.
+  { seed: 288, bots: [6, 6], from: 3038, secs: 2.5, color: '#ffd766' },
+  // A save across the whole court.
+  { seed: 291, bots: [6, 6], from: 8055, secs: 2.4, color: '#b98aff' },
+  // Split, with a Comet in the air.
+  { seed: 259, bots: [6, 6], from: 3575, secs: 2.5, color: '#ff9a4d' },
   // The last point, at 6:6.
-  { seed: 183, bots: [6, 6], from: 7110, secs: 2.5, color: '#ff6a4a' },
+  { seed: 126, bots: [6, 6], from: 10934, secs: 2.5, color: '#ff6a4a' },
 ]
 
 const FILMS: Record<string, Film> = {
@@ -163,7 +163,7 @@ async function record(name: string, { size, fps, crf, still, shots }: Film) {
 
 /** The best moments of each kind in some matches between two bots. `from` is a second before the moment. */
 function find(bots: [number, number]) {
-  const found: Record<string, { score: number; text: string }[]> = { curve: [], stall: [], save: [], split: [], point: [] }
+  const found: Record<string, { score: number; text: string }[]> = { curve: [], stall: [], save: [], split: [], well: [], veil: [], lantern: [], point: [] }
   for (let seed = 0; seed < 300; seed++) {
     const m = new Match(seed)
     const think = players(seed, bots)
@@ -181,7 +181,7 @@ function find(bots: [number, number]) {
           const burst = log.slice(-30).find((l) => l.events.some((b) => b.type === 'burst' && b.who === e.who))
           if (burst) keep.push(['save', m.tick, Math.abs(burst.y[e.who] - m.p[e.who].y) * 3])
         }
-        if (e.type === 'mote' && e.kind === 'split') keep.push(['split', m.tick, m.balls.length])
+        if (e.type === 'mote' && e.kind in found) keep.push([e.kind, m.tick, m.balls.length])
         if (e.type === 'over') keep.push(['point', m.tick, Math.min(...m.score) / 2])
       }
     }

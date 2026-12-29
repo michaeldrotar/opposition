@@ -212,10 +212,6 @@ video {
   background: #0a0d1f;
   padding-bottom: 0;
 }
-.motes small {
-  display: block;
-  color: var(--sun);
-}
 footer {
   border-top: 1px solid var(--line);
   text-align: center;
