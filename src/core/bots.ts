@@ -1,4 +1,4 @@
-import { DASH, DIM, FACE, lightOn, randoms, TICK, W, type Ball, type Input, type Match, type ShotKind } from './sim'
+import { DASH, DIM, FACE, lightOn, randoms, W, type Ball, type Input, type Match, type ShotKind } from './sim'
 import { STARS, type Star } from './stars'
 
 /**
@@ -40,9 +40,6 @@ export const LEVELS: Level[] = [
 export const MANY = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][LEVELS.length]
 export const [FIRST, LAST] = [LEVELS[0], LEVELS.at(-1)!].map(({ label }) => label.toLowerCase())
 
-/** As fast as a bot's hand moves, which is slower than the fastest paddles. */
-const HAND = 1.4
-
 interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean }
 interface Landing { y: number; dy: number; t: number }
 /** What it saw of a ball, and when: where it was, where it seemed to go, and where it will land. */
@@ -69,18 +66,14 @@ export class Bot {
     const { half, lim, walk, open } = g.terms
     /** Without walls, the top is next to the bottom. */
     const round = (y: number) => (open && Math.abs(y) > W ? y - Math.sign(y) * 2 * W : y)
-    const pace = Math.min(walk, HAND)
-    const go = (y: number): Input => {
-      const to = walk > HAND && !this.pressed && me.dash <= 0 ? Math.max(me.y - HAND * TICK, Math.min(me.y + HAND * TICK, y)) : y
-      return { to: Math.round(Math.max(-lim, Math.min(lim, to)) * 1000), burst: this.pressed > 0 }
-    }
+    const go = (y: number): Input => ({ to: Math.round(Math.max(-lim, Math.min(lim, y)) * 1000), burst: this.pressed > 0 })
     let ball: Ball | null = null
     let land: Landing = { y: 0, dy: 0, t: 99 }
     const mine = [...this.sights].sort(([a], [b]) => Number(a.loose) - Number(b.loose))
     for (const [b, sight] of mine) {
       const t = { ...sight.land, t: Math.max(0, sight.land.t - (now - sight.seen)) }
       // A meteor costs nothing, so it comes first only if that leaves time to get to the ball that does.
-      const after = b.loose && ball && !ball.loose ? l.react * 1.3 + 0.1 + Math.abs(t.y - land.y) / pace : 0
+      const after = b.loose && ball && !ball.loose ? l.react * 1.3 + 0.1 + Math.abs(t.y - land.y) / walk : 0
       if (t.t + after < land.t) { land = t; ball = b }
     }
     if (this.pressed > 0) this.pressed--
@@ -103,14 +96,14 @@ export class Bot {
 
     const gap = Math.abs(spot - me.y) - (half + ball.r) * 0.8
     // The shield stops this one.
-    if (plan.save && !me.shield && me.charge >= 1 && land.t < 0.5 && gap > (me.tired ? 0 : pace * land.t)) {
+    if (plan.save && !me.shield && me.charge >= 1 && land.t < 0.5 && gap > (me.tired ? 0 : walk * land.t)) {
       this.pressed = 3
       return go(spot)
     }
     if (boosted && me.charge >= 1 && land.t < 0.14 && Math.abs(me.y - spot) < 0.4) this.pressed = 3
     if (me.dash > 0) return go(boosted ? spot + plan.m * 0.05 : spot)
     // To hit on the move, wait to one side and arrive with the ball.
-    const lead = boosted ? DASH * Math.min(land.t, 0.07) : pace * Math.min(land.t, 0.25)
+    const lead = boosted ? DASH * Math.min(land.t, 0.07) : walk * Math.min(land.t, 0.25)
     return go(spot - plan.m * lead + (land.t < 0.06 ? plan.m * 0.05 : 0))
   }
 

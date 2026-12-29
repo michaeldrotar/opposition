@@ -4,7 +4,7 @@ import '@fontsource-variable/fraunces'
 import { Sound } from '../audio/sound'
 import { Gfx, type RGB } from '../gfx/gfx'
 import { Bot, FIRST, LAST, LEVELS, MANY } from '../core/bots'
-import { customOf, describe } from '../core/custom'
+import { customOf, madeOf } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
@@ -25,6 +25,7 @@ import { opponents } from './opponents'
 import { paddles } from './paddles'
 import { pausing } from './pausing'
 import { press, rulesForm, sameCourt, slide } from './rules'
+import { nameIcons, tags } from './tags'
 import { about, earns, prize, rewards, teaser, thisWeek, turned, weeklyScreen } from './weekly'
 import './style.css'
 
@@ -74,7 +75,8 @@ $('ui').innerHTML = `
   <div id="count" role="status"></div>
   <button id="burst" aria-label="Burst"><i></i><span>Burst</span></button>
   <div id="film"><span>Replay</span><button data-do="speed" id="speed">1×</button><button data-do="skip">Next point</button><button data-do="leave">Done</button></div>
-  <main id="sheet" tabindex="-1"></main>`
+  <main id="sheet" tabindex="-1"></main>
+  <div id="tip" aria-hidden="true" hidden></div>`
 
 function start() {
   let gfx: Gfx
@@ -243,6 +245,7 @@ function start() {
     const typing = document.activeElement?.id === 'code'
     const typed = document.querySelector<HTMLInputElement>('#code')
     sheet.innerHTML = html
+    $('tip').hidden = true
     sheet.scrollTop = fresh ? 0 : top
     const input = document.querySelector<HTMLInputElement>('#code')
     if (typed && input && !fresh) {
@@ -365,8 +368,10 @@ function start() {
         return `<button data-level="${i}" ${i === saved.level ? 'data-first' : ''} style="--c:${l.color};--s:${12 + i * 3}px"><i></i><b>${l.name} <span>${l.label}</span></b><small>${l.about}</small><em>${won + lost && !custom ? `${won}–${lost}` : ''}</em></button>`
       }).join('')}</div>
     </section>`
-  /** What a game changes about the rules. */
-  const chips = (custom?: string, sort?: GameMode) => (custom ? `<span class="chips">${(sort ? ['Weekly challenge', ruleBy(custom)?.name ?? custom] : describe(custom)).map((text) => `<span>${text}</span>`).join('')}</span>` : '')
+  /** The games whose changes are spelled out. */
+  const spelled = new Set<string>()
+  /** What a game changes about the rules. `id` tells the games on a screen apart. */
+  const chips = (custom?: string, sort?: GameMode, id = 'game') => (!custom ? '' : sort ? `<span class="chips"><span>Weekly challenge</span><span>${ruleBy(custom)?.name ?? custom}</span></span>` : tags(custom, id, spelled.has(`tags-${id}`)))
   const rules = () => `
     <section class="card menu rules">${back}
       <h2>Create a game</h2>
@@ -461,7 +466,7 @@ function start() {
       <div class="ways"><button data-do="custom" data-first class="main">${ICON.add}<b>Create a game</b><small>Choose the rules, then open it to anybody or a friend</small></button></div>
       <h3 class="title games">Open games<span role="status">${list.length ? `${list.length} to join` : ''}</span></h3>
       <p role="status">${none}</p>
-      <div class="ranks">${list.map((g) => `<button data-join="${g.id}" style="--c:${colorOf(g.name)};--s:16px"><i></i><b>${g.name}</b><em>Join</em>${chips(g.custom)}</button>`).join('')}</div>
+      <div class="ranks">${list.map((g) => `<div class="game" style="--c:${colorOf(g.name)};--s:16px"><button data-join="${g.id}" aria-describedby="tags-${g.id}"><i></i><b>${g.name}</b><em>Join</em></button>${chips(g.custom, undefined, g.id)}</div>`).join('')}</div>
     </section>`
   }
   const entering = () => `
@@ -937,7 +942,7 @@ function start() {
     code: () => { wrong = ''; visit('code') },
     bots: () => { meanwhile = false; if (!waiting()) quit(); rival = null; backdrop(custom); show('bots') },
     practice: () => { sameAgain(); does.bots(); meanwhile = true },
-    custom: () => { form = saved.custom; visit('custom', customOf(form)) },
+    custom: () => { form = madeOf(saved.custom); visit('custom', form) },
     weekly: () => {
       if (!waiting()) quit()
       rival = null
@@ -1039,12 +1044,14 @@ function start() {
     if (!b) return
     if (b.dataset.level) begin(+b.dataset.level)
     else if (b.dataset.join) { const game = games?.find((g) => g.id === b.dataset.join); if (game) joinGame(game, 'online') }
+    else if (b.classList.contains('tags')) { if (!spelled.delete(b.id)) spelled.add(b.id); paint() }
     else if (b.dataset.do?.includes(':')) adopt(press(b.dataset.do, form))
     else if (b.dataset.do) {
       if (mode === 'custom' && b.classList.contains('main')) choose(form)
       does[b.dataset.do]()
     }
   })
+  nameIcons($('ui'), $('tip'))
   $('ui').addEventListener('input', ({ target }) => {
     if (!(target instanceof HTMLInputElement) || target.type !== 'range') return
     choose(slide(target, form))
@@ -1302,11 +1309,11 @@ function start() {
     history.replaceState(history.state, '', location.pathname)
     does.weekly()
   }
-  // From the calendar, to try the rules of a week. It is a custom game like any other.
+  // Rules to try, such as those of a week. It is a custom game like any other.
   const tried = new URLSearchParams(asked).get('custom')
   if (tried !== null) {
     history.replaceState(history.state, '', location.pathname)
-    form = customOf(tried)
+    form = madeOf(tried)
     visit('custom', form)
   }
   const code = canMeet && toCode(asked)

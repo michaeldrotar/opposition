@@ -136,6 +136,14 @@ it.each([...TURNS, ...HOLIDAYS])('tells everybody that a game of $name is a week
   expect(await hosting('44444444-4444-4444-8444-444444444444', 'walls:off, points:3')).not.toHaveProperty('mode')
 })
 
+it.each(HOLIDAYS)('opens no custom game with what $name brings', async ({ custom }) => {
+  const host = async (mode?: 'weekly') => ((await db.mutation(games.host, { token: third, name: 'Teal Falcon', rules: 1, custom: `${custom}, spin:wild`, ...(mode && { mode }) })) as Room).custom
+  for (const mode of [undefined, 'weekly'] as const) {
+    expect(await host(mode)).not.toContain('event')
+    await db.mutation(games.leave, { token: third })
+  }
+})
+
 it('keeps the code of a game that is put up again, unless somebody else has it', async () => {
   const again = async (code: string, token: string) => ((await db.mutation(games.host, { token, name: 'Teal Falcon', rules: 1, code })) as Room).code
   const { code } = (await see(host)) as Room

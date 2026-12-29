@@ -92,7 +92,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | Big bang | Anything can happen: another anomaly for every point. | `chaos:on` |
 | Rogue planet | The centre line won’t stay put, and the ball won’t slow down. | `rally:fast, net:drifts` |
 | Gas giant | Slow clouds, a storm, and a pull that tires you twice as fast. | `points:9, stamina:half, zones:slow, twister:on` |
-| Light speed | The fastest ball there is, and paddles to match. | `ball:200, paddle:300` |
+| Light speed | The fastest ball there is, and paddles to match. | `ball:200, paddle:200` |
 | Dark matter | Something in the dark slows the ball down. | `light:ball, zones:slow` |
 | Free fall | No floor. What drops out at the bottom comes in at the top. | `walls:off, gravity:low` |
 | Solar storm | Meteors, a whirl and wild spin, all at once. | `points:15, spin:wild, meteors:on, twister:on` |
@@ -124,13 +124,13 @@ With `npm run dev`, `now` tries another week on either page, such as [`/play?wee
 
 **Create a game** under **Custom** changes the rules for a lobby. The match in the background plays by them. The browser keeps the last ones.
 
-The basics are a slider for the points and a row of buttons for each of the others. The default is marked, and a changed setting has a bar beside its name:
+The basics are a slider for the points and a row of buttons for each of the others. The default is marked, and a changed setting has a bar beside its name. Anomalies and the kinds of power-ups have their default beside the heading, which is also the way back to it:
 
 | | In the text | Choices, the default in bold |
 | --- | --- | --- |
 | Points to win | `points` | `3` to `15`, **7** |
 | Ball speed | `ball` | `60`, `80`, **100**, `135`, `165` or `200`% |
-| Paddle speed | `paddle` | **100**, `200`, `300` or `800`%. The fastest is with the hand almost at once. |
+| Paddle speed | `paddle` | `70`, **100** or `200`%. At `200`, a rested paddle gets to every ball of the usual speed. |
 | Paddle size | `size` | `60`, `80`, **100**, `130` or `160`% |
 | Stamina | `stamina` | `half`, **normal**, `double`, or `off`: paddles never tire |
 | Bursts | `bursts` | `0`, **1**, `2` or `3` in store |
@@ -154,15 +154,15 @@ Anomalies can be switched on in any mix:
 
 Power-ups come `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. Each kind can be left out: `quicken:off`, `split:off`, `charge:off`, `lantern:off`, `well:off` and `veil:off`.
 
-`/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). The player's own last rules stay saved until they change something or create the lobby. The rules of a holiday work too: its `event` shows among the anomalies, to take off. A custom game never counts as the weekly challenge and never earns a reward, whatever its rules.
+`/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). The player's own last rules stay saved until they change something or create the lobby. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge and never earns a reward, whatever its rules.
 
 - Using a burst leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Burst button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger and keys. A faster one gets further before it tires. With keys, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
-- The list of games, the invitation and the countdown show what a hosted game changes. A rematch keeps it.
+- The list of games, the lobby, the invitation and the countdown show what a game changes as a row of icons. Pointing at one says its name, and a click, a tap or Enter spells all of them out. A rematch keeps the rules.
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
-- Bots play by the same rules. Their hands are slower than the fastest paddles.
+- Bots play by the same rules.
 
-[`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
+[`src/core/custom.ts`](src/core/custom.ts) lists the choices with their names and icons and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
 
 [`src/core/powerups.ts`](src/core/powerups.ts) lists the power-ups with their names, texts, colours and icons, for the screens, the court and the front page. [`src/core/anomalies.ts`](src/core/anomalies.ts) does the same for the anomalies. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
 

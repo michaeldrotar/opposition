@@ -40,7 +40,7 @@ for (const [name, net] of Object.entries({
   'in the same room': { lag: 1 },
   'across an ocean': { lag: 6, jitter: 3 },
   'on a bad connection': { lag: 9, jitter: 8, loss: 0.25, late: 15 },
-  'by custom rules': { lag: 6, jitter: 3, custom: 'points:3, ball:200, spin:wild, paddle:800, size:60, bursts:3, powerups:often' },
+  'by custom rules': { lag: 6, jitter: 3, custom: 'points:3, ball:200, spin:wild, paddle:200, size:60, bursts:3, powerups:often' },
   'under every sky': { lag: 6, jitter: 3, custom: 'stars:twin, walls:off, meteors:on, gravity:low, net:drifts, powerups:often' },
   'behind shields, among everything that drifts': { lag: 9, jitter: 6, loss: 0.1, custom: 'rally:fast, zones:slow, twister:on, shields:on' },
   'in Chaos': { lag: 9, jitter: 6, loss: 0.1, custom: 'points:5, chaos:on' },
