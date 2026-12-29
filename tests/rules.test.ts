@@ -33,7 +33,7 @@ describe('where a ball will land is known', () => {
     it(`under ${name}`, () => {
       const m = playing(custom)
       for (const off of [-0.9, -0.2, 0.6]) for (const kind of ['set', 'curl', 'stall'] as const) {
-        m.balls = [m.launch(FACE, 0.3, -1, off, kind, kind === 'set' ? 0 : 1, 1, name === 'Snowball' ? 0.08 : 0)]
+        m.balls = [m.launch(FACE, 0.3, -1, off, kind, kind === 'set' ? 0 : 1)]
         const [ball] = m.balls
         const { y } = m.trace(ball)
         // Only spin comes as a surprise.
@@ -94,7 +94,7 @@ describe('Meteor shower', () => {
   })
 })
 
-it('Heavy legs tire in half the distance and burst twice as often', () => {
+it('Heavy legs tire in half the distance and store a second burst', () => {
   const walked = (custom: string) => {
     const m = playing(custom)
     m.p[0].y = -0.48
@@ -102,27 +102,8 @@ it('Heavy legs tire in half the distance and burst twice as often', () => {
     return m.p[0].y + 0.48
   }
   expect(walked('stamina:half') / walked('')).toBeCloseTo(0.5, 1)
-  const ready = (custom: string) => {
-    const m = playing(custom)
-    m.p[0].charge = 0
-    while (m.p[0].charge < 1) m.step(rest, rest)
-    return m.tick
-  }
-  expect(ready('') / ready('burst:double')).toBeCloseTo(2, 1)
-})
-
-it('Snowball makes the ball bigger with every hit, so that a paddle reaches further, up to a limit', () => {
-  const sizes: number[] = []
-  const m = rally(playing('growth:grows', shoot(0, 0, 1, 0, 'set', 0)), 14, ({ balls }) => { if (balls[0].r !== sizes.at(-1)) sizes.push(balls[0].r) })
-  expect(sizes).toEqual([...sizes].sort((a, b) => a - b))
-  expect(sizes.length).toBeGreaterThan(8)
-  expect(m.balls[0].r).toBeLessThan(0.13)
-  const hit = (r: number) => {
-    const m = playing('growth:grows', { ...shoot(-0.7, 0.18, -1, 0, 'set', 0), r })
-    for (let i = 0; i < 30; i++) m.step(rest, rest)
-    return m.rally
-  }
-  expect([hit(0), hit(0.1)]).toEqual([0, 1])
+  const { custom } = TURNS.find(({ name }) => name === 'Heavy legs')!
+  expect([new Match(1).p[0].charge, new Match(1, { custom }).p[0].charge]).toEqual([1, 2])
 })
 
 it('Moving net takes the power-ups to both sides, and starts in the middle for every serve', () => {

@@ -4,10 +4,10 @@ import '@fontsource-variable/fraunces'
 import { Sound } from '../audio/sound'
 import { Gfx, type RGB } from '../gfx/gfx'
 import { Bot, LEVELS } from '../core/bots'
-import { customOf, describe, moot, OPTIONS, readOptions, writeOptions, type Option } from '../core/custom'
+import { customOf, describe } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
-import { Match, MOTES, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
+import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
 import { challengeOf, COSMETICS, pointsOf, RIVAL, ruleBy, ruleOf, type Cosmetic } from '../core/weekly'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
@@ -21,6 +21,7 @@ import { Court, YOU } from './court'
 import { Hands, type Means } from './hands'
 import { opponents } from './opponents'
 import { paddles } from './paddles'
+import { press, rulesForm, slide } from './rules'
 import { about, earns, keep, prize, rewards, shareBest, teaser, thisWeek, turned, weeklyResult, weeklyScreen, weekWith, type Challenge } from './weekly'
 import './style.css'
 
@@ -184,7 +185,7 @@ function start() {
     inSettings = false
     document.body.dataset.mode = to
     document.body.classList.toggle('lobby', inMenu())
-    document.body.classList.toggle('burstless', !match.terms.refill)
+    document.body.classList.toggle('burstless', !match.terms.bursts)
     acc = 0
     court.marker = !inMenu()
     if (to !== 'play') court.cursor = null
@@ -310,38 +311,22 @@ function start() {
     </section>`
   /** What a game changes about the rules. */
   const chips = (custom?: string, sort?: GameMode) => (custom ? `<span class="chips">${(sort ? ['Weekly challenge', ruleBy(custom)?.name ?? custom] : describe(custom)).map((text) => `<span>${text}</span>`).join('')}</span>` : '')
-  const GROUPS: [string, Option[]][] = [['Length', ['points', 'time', 'ball', 'rally']], ['Ball', ['balls', 'spin', 'growth', 'guide']], ['Paddles', ['paddle', 'size', 'stamina', 'burst']], ['Court', ['stars', 'gravity', 'meteors', 'walls', 'light', 'net']]]
-  const rules = () => {
-    const o = readOptions(saved.custom)
-    const idle = moot(o)
-    const row = (key: Option) => choice(`rule-${key}`, OPTIONS[key].label + (!idle.includes(key) ? '' : key === 'stamina' ? ': not used when paddles follow you' : key === 'guide' ? ': none when only the ball gives light' : ''), OPTIONS[key].choices.map(([value, text]) => [`${key}:${value}`, text, o[key] === value]), idle.includes(key))
-    const kinds = MOTES.map((key) => `<button data-do="${key}:" aria-pressed="${o[key] === 'normal' && !idle.includes(key)}"${idle.includes(key) ? ' aria-disabled="true"' : ''}>${OPTIONS[key].label}</button>`).join('')
-    return `
+  const rules = () => `
     <section class="card menu rules">${back}
       <h2>Create a game</h2>
-      <p>Change any rule. The match you see plays by them.</p>
-      ${GROUPS.map(([title, keys]) => `<h3>${title}</h3>${keys.map(row).join('')}`).join('')}
-      <h3>Power-ups</h3>
-      <div class="choice" role="group" aria-labelledby="kinds"><span id="kinds">Which ones</span><div>${kinds}</div></div>
-      ${row('often')}
+      <p>The match you see plays by these rules.</p>${rulesForm(saved.custom)}
       <div class="go">
-        <div role="status">${chips(custom) || '<span class="chips">Standard rules</span>'}${saved.custom ? '<button data-do="standard">Reset</button>' : ''}</div>
         <div class="row">${opponents(canMeet, ['Open to anybody', ''])}</div>
       </div>
     </section>`
-  }
-  /** Change one rule. Without a value, turn it on or off. */
-  function tweak(change: string) {
-    const o = readOptions(saved.custom)
-    const [key, value] = change.split(':') as [Option, string]
-    if (moot(o).includes(key)) return
-    saved.custom = writeOptions(readOptions(`${saved.custom}, ${key}:${value || (o[key] === 'normal' ? 'off' : 'normal')}`))
-    adopt()
-  }
-  function adopt() {
+  function choose(text: string) {
+    saved.custom = text
+    custom = customOf(text)
     save()
-    custom = customOf(saved.custom)
-    attract(custom)
+  }
+  function adopt(text: string) {
+    choose(text)
+    backdrop(custom)
     paint()
   }
   const meantime = () => `<div class="row"><button data-do="practice" data-first class="main">Play an AI while you wait</button><button data-do="stop">Stop ${way === 'private' ? 'waiting' : 'looking'}</button></div>`
@@ -867,7 +852,6 @@ function start() {
     },
     another: () => { sameAgain(); does[way === 'rank' ? 'rank' : way === 'private' ? 'friend' : 'anybody']() },
     research: () => { root = hostedRoot; goOnline(way, hosted, hostedSort) },
-    standard: () => { saved.custom = ''; adopt() },
     accept: () => { if (invitation) joinGame(invitation, 'home') },
     copy: () => {
       const code = online?.link.room?.code
@@ -918,8 +902,14 @@ function start() {
     if (!b) return
     if (b.dataset.level) begin(+b.dataset.level)
     else if (b.dataset.join) { const game = games?.find((g) => g.id === b.dataset.join); if (game) joinGame(game, 'online') }
-    else if (b.dataset.do?.includes(':')) tweak(b.dataset.do)
+    else if (b.dataset.do?.includes(':')) adopt(press(b.dataset.do, saved.custom))
     else if (b.dataset.do) does[b.dataset.do]()
+  })
+  $('ui').addEventListener('input', ({ target }) => {
+    if (!(target instanceof HTMLInputElement) || target.type !== 'range') return
+    choose(slide(target, saved.custom))
+    match.adjust(custom)
+    painted = rules()
   })
   $('ui').addEventListener('submit', (e) => {
     e.preventDefault()
@@ -965,7 +955,7 @@ function start() {
   const LESSONS: { id: string; when: () => boolean; done: () => boolean; say: Record<Means, string> }[] = [
     { id: 'move', when: () => true, done: () => total() >= 2, say: { mouse: 'Move the mouse to meet the ball.', touch: 'Drag anywhere to meet the ball.', keys: 'Hold an arrow key to meet the ball.' } },
     { id: 'mote', when: () => match.motes.some((m) => m.age > -1), done: () => seen, say: { mouse: 'Send the ball through the light for a power-up.', touch: 'Send the ball through the light for a power-up.', keys: 'Send the ball through the light for a power-up.' } },
-    { id: 'spin', when: () => !!match.terms.spin, done: () => total() - (shots.set ?? 0) >= 2, say: { mouse: 'Keep moving as you hit the ball and it bends.', touch: 'Keep moving as you hit the ball and it bends.', keys: 'Keep moving as you hit the ball and it bends.' } },
+    { id: 'spin', when: () => true, done: () => total() - (shots.set ?? 0) >= 2, say: { mouse: 'Keep moving as you hit the ball and it bends.', touch: 'Keep moving as you hit the ball and it bends.', keys: 'Keep moving as you hit the ball and it bends.' } },
     { id: 'burst', when: () => match.p[0].charge >= 1, done: () => bursts >= 2, say: { mouse: 'Move and click just as the ball arrives. A burst makes the shot stronger.', touch: 'Tap Burst just as the ball arrives. It makes the shot stronger.', keys: 'Move and press Space just as the ball arrives. A burst makes the shot stronger.' } },
     { id: 'rest', when: () => match.p[0].tired, done: () => false, say: { mouse: 'You’re out of breath. Stand still to recover.', touch: 'You’re out of breath. Stand still to recover.', keys: 'You’re out of breath. Stand still to recover.' } },
   ]
@@ -1120,7 +1110,12 @@ function start() {
     court.update(before ?? match, k, going() && !resting() ? dt : 0)
     court.draw(gfx, before ?? match, k, inMenu() ? 0.85 : ['over', 'pause', 'found'].includes(mode) ? 0.35 : 1)
     gfx.end()
-    if (document.body.classList.contains('touch')) $('burst').style.setProperty('--k', String(match.p[0].charge))
+    if (document.body.classList.contains('touch')) {
+      const [{ charge }, { bursts }] = [match.p[0], match.terms]
+      $('burst').style.setProperty('--k', String(charge / bursts))
+      $('burst').style.setProperty('--n', String(bursts))
+      $('burst').dataset.stored = bursts > 1 ? `${Math.floor(charge)}` : ''
+    }
   }
 
   set({})

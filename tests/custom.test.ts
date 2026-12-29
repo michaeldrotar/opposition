@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
-import { customOf, describe as told, moot, readOptions } from '../src/core/custom'
+import { customOf, describe as told } from '../src/core/custom'
+import { MUTATORS } from '../src/core/mutators'
 import { LIM, Match, shoot, trace, type Input, type MoteKind } from '../src/core/sim'
 
 const rest: Input = { to: 0, burst: false }
@@ -23,31 +24,39 @@ function lose(m: Match, who: 0 | 1) {
 describe('the text of a custom game', () => {
   it('is the same for the same game, and empty for the standard one', () => {
     expect(customOf('stamina:off, points:3')).toBe(customOf('points:3, stamina:off, ball:normal'))
-    expect([customOf(''), customOf('ball:normal'), customOf('ball:warp, toString:x, <b>')]).toEqual(['', '', ''])
+    expect([customOf(''), customOf('ball:normal'), customOf('points:7, ball:100, ball:fast, points:16, balls:2, toString:x, <b>')]).toEqual(['', '', ''])
   })
   it('leaves out what makes no difference', () => {
-    expect(customOf('paddle:free, stamina:off')).toBe('paddle:free')
-    expect(customOf('stamina:off, burst:off, charge:off')).toBe('stamina:off, burst:off')
-    expect(customOf('spin:off, well:off, veil:off, lantern:off')).toBe('spin:off, well:off, veil:off')
-    expect(moot(readOptions('spin:off, well:off, veil:off, guide:off'))).toEqual([])
-    expect(moot(readOptions('stamina:off, burst:off, spin:off, quicken:off, split:off, well:off, veil:off'))).toEqual(['charge', 'lantern', 'often', 'net'])
-    expect(customOf('light:ball, guide:off')).toBe('light:ball')
-    expect(customOf('light:ball, spin:off, well:off, veil:off, lantern:off')).toContain('lantern:off')
+    expect(customOf('stamina:off, bursts:0, charge:off')).toBe('stamina:off, bursts:0')
+    expect(customOf('powerups:off, net:drifts, veil:off')).toBe('powerups:off')
+    const none = 'quicken:off, split:off, lantern:off, well:off, veil:off'
+    expect(customOf(`${none}, charge:off, powerups:often`)).toBe('powerups:off')
+    expect(customOf(`${none}, stamina:off, bursts:0`)).toBe('stamina:off, bursts:0, powerups:off')
+    expect(customOf(none)).toBe(none)
   })
   it('has words for players', () => {
-    expect(told('points:3, stamina:off')).toEqual(['First to 3', 'No stamina'])
+    expect(told('points:9, bursts:2, stars:twin')).toEqual(['First to 9', 'Two bursts in store', 'Twin wells'])
     expect(told()).toEqual([])
+  })
+  it('switches on every mutator, each by itself and all at once', () => {
+    const all = Object.values(MUTATORS).map(({ custom }) => custom)
+    for (const custom of all) expect(customOf(custom)).toBe(custom)
+    expect(customOf(all.join(', ')).split(', ').sort()).toEqual([...all].sort())
   })
 })
 
 describe('paddles', () => {
-  it('go straight to the hand if they follow it, and never tire', () => {
-    const m = empty('paddle:free')
-    for (let i = 0; i < 100; i++) {
-      m.step(i % 2 ? far : rest, rest)
-      expect(m.p[0].y).toBeCloseTo(i % 2 ? LIM : 0, 2)
+  it('have the same top speed whatever moves them, and the fastest one is with the hand in a moment', () => {
+    const ticks = (custom: string) => {
+      const m = empty(custom)
+      while (m.p[0].y < LIM - 0.001) m.step(far, rest)
+      return m.tick
     }
-    expect(m.p[0].stamina).toBe(1)
+    const times = ['', 'paddle:150', 'paddle:200', 'paddle:300', 'paddle:500', 'paddle:800'].map(ticks)
+    expect(times).toEqual([...times].sort((a, b) => b - a))
+    expect(new Set(times).size).toBe(6)
+    expect(times[5]).toBeGreaterThan(1)
+    expect(times[5]).toBeLessThan(10)
   })
   it('keep going without stamina', () => {
     const m = empty('stamina:off')
@@ -61,32 +70,63 @@ describe('paddles', () => {
       run(m, 20)
       return m.rally
     }
-    expect([reach('size:small'), reach(''), reach('size:large')]).toEqual([0, 0, 1])
+    expect([reach('size:60'), reach(''), reach('size:160')]).toEqual([0, 0, 1])
   })
-  it('burst never, or more often', () => {
-    const bursts = (custom: string) => {
+})
+
+describe('bursts', () => {
+  /** Ask for one every half second. */
+  const bursts = (custom: string, seconds: number) => {
+    const m = empty(custom)
+    for (let i = 0; i < 60 * seconds; i++) m.step({ to: i % 60 < 30 ? 300 : -300, burst: i % 30 === 1 }, rest)
+    return m.events.filter((e) => e.type === 'burst').length
+  }
+  it('can be used one after the other for as long as there are any in store', () => {
+    expect(['bursts:0', '', 'bursts:2', 'bursts:3'].map((custom) => bursts(custom, 4))).toEqual([0, 1, 2, 3])
+  })
+  it('come back one after the other, each as fast as the only one', () => {
+    const back = (custom: string) => {
       const m = empty(custom)
-      for (let i = 0; i < 60 * 20; i++) m.step({ to: i % 60 < 30 ? 300 : -300, burst: i % 2 === 0 }, rest)
-      return m.events.filter((e) => e.type === 'burst').length
+      m.p[0].charge = 0
+      const at: number[] = []
+      for (let i = 0; i < 60 * 40; i++) {
+        const before = Math.floor(m.p[0].charge)
+        m.step(rest, rest)
+        if (Math.floor(m.p[0].charge) > before) at.push(Math.round(m.tick / 60))
+      }
+      return at
     }
-    expect(bursts('burst:off')).toBe(0)
-    expect(bursts('burst:fast')).toBeGreaterThan(bursts('') * 2)
+    expect(back('')).toEqual([11])
+    expect(back('bursts:3')).toEqual([11, 22, 33])
   })
 })
 
 describe('the ball', () => {
-  it('takes less time the faster it is', () => {
-    const time = (custom: string) => trace(new Match(1, { custom }).balls[0]).t
-    const times = ['ball:slow', '', 'ball:fast', 'ball:faster'].map(time)
+  const SPEEDS = ['ball:60', 'ball:80', '', 'ball:115', 'ball:135', 'ball:165', 'ball:200']
+  it('takes less time the faster it is, by far from end to end', () => {
+    const times = SPEEDS.map((custom) => trace(new Match(1, { custom }).balls[0]).t)
     expect(times).toEqual([...times].sort((a, b) => b - a))
-    expect(new Set(times).size).toBe(4)
+    expect(times[0] / times[6]).toBeGreaterThan(3)
   })
-  it('cannot skip past a paddle, however fast', () => {
-    for (let x = -0.9; x > -0.96; x -= 0.007) {
-      const m = empty('ball:faster')
-      m.balls = [{ ...shoot(x, 0, -1, 0, 'comet', 0), quick: 5 }]
-      run(m, 3)
+  it('cannot skip past a paddle, however fast and steep', () => {
+    for (const custom of ['ball:200', 'ball:200, rally:fast']) for (let x = -0.7; x > -0.96; x -= 0.007) {
+      const m = empty(custom)
+      // As fast as a long rally and two Quickens make it.
+      m.balls = [{ ...m.launch(x, 0, -1, 1, 'comet', 0, custom.includes('rally') ? 3 : 2.45) }]
+      const [{ dx, dy }] = m.balls
+      m.p[0].y = ((0.96 + x) * dy) / -dx
+      run(m, 20, { to: Math.round(m.p[0].y * 1000), burst: false })
       expect(m.rally).toBe(1)
+    }
+  })
+  it('lands where its marks say', () => {
+    for (const custom of ['ball:60', 'ball:200']) for (const off of [-0.9, 0.3, 0.8]) {
+      const m = empty(custom)
+      m.balls = [m.launch(0.96, 0.1, -1, off, 'set', 0)]
+      const { y } = m.trace(m.balls[0], true)
+      m.p[0].y = y
+      while (!m.rally) m.step({ to: Math.round(y * 1000), burst: false }, rest)
+      expect(m.events.find((e) => e.type === 'hit')).toMatchObject({ y: expect.closeTo(y, 9) })
     }
   })
   it('gets faster in a rally by as much as was chosen', () => {
@@ -97,16 +137,11 @@ describe('the ball', () => {
       run(m, 10)
       return m.balls[0].quick
     }
-    expect(quick('rally:off')).toBe(1)
     expect(quick('rally:fast')).toBeGreaterThan(quick(''))
   })
-  it('bends as much as was chosen', () => {
+  it('bends twice as much with Wild spin', () => {
     const bend = (custom: string) => empty(custom).launch(0, 0, 1, 0, 'curl', 1).bend
-    expect([bend('spin:off'), bend('spin:wild')]).toEqual([0, bend('') * 2])
-  })
-  it('is served as often as was chosen, to both sides', () => {
-    expect(new Match(1, { custom: 'balls:2' }).balls.map((b) => b.dir).sort()).toEqual([-1, 1])
-    expect(new Match(1, { custom: 'balls:3' }).balls).toHaveLength(3)
+    expect(bend('spin:wild')).toBe(bend('') * 2)
   })
 })
 
@@ -123,12 +158,12 @@ describe('power-ups', () => {
   }
   it('are only the chosen ones', () => {
     expect(new Set(seen('quicken:off'))).toEqual(new Set(['split', 'charge', 'lantern', 'well', 'veil']))
-    expect(new Set(seen('stamina:off, burst:off, well:off'))).toEqual(new Set(['quicken', 'split', 'lantern', 'veil']))
-    expect(seen('quicken:off, split:off, charge:off, lantern:off, well:off, veil:off')).toEqual([])
+    expect(new Set(seen('stamina:off, bursts:0, well:off'))).toEqual(new Set(['quicken', 'split', 'lantern', 'veil']))
+    expect(seen('powerups:off')).toEqual([])
   })
   it('come as often as was chosen', () => {
-    expect(seen('often:often').length).toBeGreaterThan(seen('').length)
-    expect(seen('').length).toBeGreaterThan(seen('often:rare').length)
+    expect(seen('powerups:often').length).toBeGreaterThan(seen('').length)
+    expect(seen('').length).toBeGreaterThan(seen('powerups:rare').length)
   })
 })
 
@@ -138,32 +173,33 @@ describe('the end', () => {
     for (let i = 0; i < 3; i++) lose(m, 1)
     expect([m.winner, m.score]).toEqual([0, [3, 0]])
   })
-  it('comes after the rally in which time runs out, for whoever is ahead', () => {
-    const m = new Match(1, { custom: 'time:1' })
-    lose(m, 1)
-    lose(m, 1)
-    expect(m.winner).toBeNull()
-    m.tick = 60 * 60
-    lose(m, 0)
-    expect([m.winner, m.score]).toEqual([0, [2, 1]])
-  })
-  it('waits for one more point if it is even then', () => {
-    const m = new Match(1, { custom: 'time:1' })
-    lose(m, 1)
-    m.tick = 60 * 60
-    lose(m, 0)
-    expect(m.winner).toBeNull()
-    lose(m, 0)
-    expect([m.winner, m.score]).toEqual([1, [1, 2]])
-  })
 })
 
-it('bots can be beaten when paddles follow the hand', () => {
-  const ended = LEVELS.map((level, i) => {
-    const m = new Match(i, { custom: 'paddle:free' })
-    const bots = [new Bot(level, 0, 1), new Bot(level, 1, 2)]
-    while (m.winner === null && m.tick < 60 * 1800) m.step(bots[0].think(m), bots[1].think(m))
-    return m.winner !== null
+it('the match behind the screen goes on by the rules that are being set', () => {
+  const m = new Match(1)
+  const [a, b] = [new Bot(LEVELS[5], 0, 1), new Bot(LEVELS[4], 1, 2)]
+  for (const custom of ['ball:200', 'ball:60, bursts:3', 'points:3, size:160', 'paddle:800, stamina:off', '']) {
+    const { tick } = m
+    const { t } = m.trace(m.balls[0])
+    m.adjust(custom)
+    expect([m.custom, m.tick, m.target]).toEqual([custom, tick, custom.startsWith('points') ? 3 : 7])
+    if (custom === 'ball:200') expect(m.trace(m.balls[0]).t).toBeLessThan(t * 0.6)
+    for (let i = 0; i < 300 && m.winner === null; i++) m.step(a.think(m), b.think(m))
+  }
+})
+
+describe('bots of every level can play', () => {
+  it.each(['ball:60', 'ball:200', 'paddle:800, ball:200', 'size:60, stamina:off, bursts:3'])('by %s', (custom) => {
+    const hits = LEVELS.map((level, i) => {
+      const m = new Match(i, { custom })
+      const bots = [new Bot(level, 0, 1), new Bot(level, 1, 2)]
+      let n = 0
+      while (m.winner === null && m.tick < 60 * 1200) {
+        m.step(bots[0].think(m), bots[1].think(m))
+        n += m.events.splice(0).filter((e) => e.type === 'hit').length
+      }
+      return m.winner === null ? 0 : n / (m.score[0] + m.score[1])
+    })
+    for (const n of hits) expect(n).toBeGreaterThan(1)
   })
-  expect(ended).toEqual(LEVELS.map(() => true))
 })

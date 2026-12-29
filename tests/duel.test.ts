@@ -34,8 +34,8 @@ for (const [name, net] of Object.entries({
   'in the same room': { lag: 1 },
   'across an ocean': { lag: 6, jitter: 3 },
   'on a bad connection': { lag: 9, jitter: 8, loss: 0.25, late: 15 },
-  'by custom rules': { lag: 6, jitter: 3, custom: 'time:1, ball:fast, balls:2, spin:wild, paddle:free, size:small, often:often' },
-  'under every sky': { lag: 6, jitter: 3, custom: 'stars:twin, walls:off, meteors:on, gravity:low, growth:grows, net:drifts, often:often' },
+  'by custom rules': { lag: 6, jitter: 3, custom: 'points:3, ball:200, spin:wild, paddle:800, size:60, bursts:3, powerups:often' },
+  'under every sky': { lag: 6, jitter: 3, custom: 'stars:twin, walls:off, meteors:on, gravity:low, net:drifts, powerups:often' },
   ...Object.fromEntries(Object.values(TWISTS).map(({ name, custom }) => [`in ${name}`, { lag: 9, jitter: 6, loss: 0.1, custom }])),
 }))
   it(`both players see the same match ${name}`, () => {
@@ -89,7 +89,7 @@ it('waits for a player who has gone quiet, and goes on when they are back', () =
   expect(a.live.tick).toBe(at + 1)
 })
 
-it.each([['seeds', new Duel(2, true)], ['rules', new Duel(1, true, 7, 0, 'guide:off')]])('notices when the two games have different %s', (_, b) => {
+it.each([['seeds', new Duel(2, true)], ['rules', new Duel(1, true, 7, 0, 'size:60')]])('notices when the two games have different %s', (_, b) => {
   const a = new Duel(1, false)
   for (let i = 0; i < 600; i++) {
     a.step({ to: 300, burst: false })

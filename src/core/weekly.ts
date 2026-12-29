@@ -1,4 +1,5 @@
 import { Bot, LEVELS } from './bots'
+import { MUTATORS } from './mutators'
 import { randoms, Tape } from './sim'
 import { TWISTS } from './twists'
 
@@ -28,16 +29,16 @@ export interface Rule {
 /** `date`: the day, as month × 100 + day, whose whole week it takes. */
 export interface Holiday extends Rule { date: number; season: string; cosmetic: Cosmetic }
 
+const { wells, night, open, meteors, gravity, net } = MUTATORS
 /** They take turns in this order. */
 export const TURNS: Rule[] = [
-  { name: 'Twin wells', about: 'Two dark stars bend every shot.', custom: 'stars:twin' },
-  { name: 'Long night', about: 'Only the ball gives light.', custom: 'light:ball' },
-  { name: 'Open sky', about: 'No walls. Out the top, in at the bottom.', tall: 'No walls. Out on the left, in on the right.', custom: 'walls:off' },
-  { name: 'Meteor shower', about: 'Small balls rain in. Return what you can.', custom: 'points:11, meteors:on' },
-  { name: 'Low gravity', about: 'Everything arcs.', custom: 'gravity:low' },
-  { name: 'Heavy legs', about: 'Half the stamina, twice the bursts.', custom: 'stamina:half, burst:double' },
-  { name: 'Snowball', about: 'The ball grows with every hit.', custom: 'growth:grows' },
-  { name: 'Moving net', about: 'The centre line drifts, and power-ups go with it.', custom: 'net:drifts' },
+  wells,
+  night,
+  open,
+  { ...meteors, custom: `points:11, ${meteors.custom}` },
+  gravity,
+  { name: 'Heavy legs', about: 'Half the stamina, two bursts in store.', custom: 'stamina:half, bursts:2' },
+  net,
 ]
 /** They come back every year. A turn that falls into one of their weeks waits for the next. */
 export const HOLIDAYS: Holiday[] = [
