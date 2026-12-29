@@ -3,6 +3,7 @@ import '../moved'
 import { Bot, LEVELS } from '../core/bots'
 import { FACE, HALF, Match, randoms, shoot, SHOTS, TICK, trace, W, type Ball, type MatchEvent, type ShotKind } from '../core/sim'
 import { GLYPH } from './pictures'
+import './year'
 
 type Point = [number, number]
 const $ = <T extends HTMLElement>(i: string) => document.getElementById(i) as T
