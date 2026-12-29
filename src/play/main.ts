@@ -22,7 +22,7 @@ import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
 import { opponents } from './opponents'
 import { paddles } from './paddles'
-import { press, rulesForm, slide } from './rules'
+import { alike, press, rulesForm, slide } from './rules'
 import { about, earns, keep, prize, rewards, shareBest, teaser, thisWeek, turned, weeklyResult, weeklyScreen, weekWith, type Challenge } from './weekly'
 import './style.css'
 
@@ -120,6 +120,8 @@ function start() {
   /** What the next match changes about the rules, and what the last online game does. Empty for the standard game. */
   let custom = ''
   let hosted = ''
+  /** The rules on the screen to make a game. Those from a link are saved only once the player uses or changes them. */
+  let form = ''
   /** The screens those were chosen on, for the way back. */
   let root: Root = 'versus'
   let hostedRoot: Root = 'versus'
@@ -333,19 +335,20 @@ function start() {
   const rules = () => `
     <section class="card menu rules">${back}
       <h2>Create a game</h2>
-      <p>The match you see plays by these rules.</p>${rulesForm(saved.custom)}
+      <p>The match you see plays by these rules.</p>${rulesForm(form)}
       <div class="go">
         <div class="row"><button data-do="${canMeet ? 'anybody' : 'bots'}" data-first class="main">${canMeet ? 'Create lobby' : 'Play against AI'}</button></div>
       </div>
     </section>`
   function choose(text: string) {
-    saved.custom = text
+    saved.custom = form = text
     custom = customOf(text)
     save()
   }
   function adopt(text: string) {
     choose(text)
-    backdrop(custom)
+    if (alike(match.custom, custom)) match.adjust(custom)
+    else backdrop(custom)
     paint()
   }
   const arrival = () => {
@@ -861,7 +864,7 @@ function start() {
     code: () => { wrong = ''; visit('code') },
     bots: () => { meanwhile = false; if (sort) return play(); if (!waiting()) quit(); rival = null; backdrop(custom); show('bots') },
     practice: () => { sameAgain(); does.bots(); meanwhile = true },
-    custom: () => visit('custom', customOf(saved.custom)),
+    custom: () => { form = saved.custom; visit('custom', customOf(form)) },
     weekly: () => {
       if (!waiting()) quit()
       rival = challenge = missed = null
@@ -936,12 +939,15 @@ function start() {
     if (!b) return
     if (b.dataset.level) begin(+b.dataset.level)
     else if (b.dataset.join) { const game = games?.find((g) => g.id === b.dataset.join); if (game) joinGame(game, 'online') }
-    else if (b.dataset.do?.includes(':')) adopt(press(b.dataset.do, saved.custom))
-    else if (b.dataset.do) does[b.dataset.do]()
+    else if (b.dataset.do?.includes(':')) adopt(press(b.dataset.do, form))
+    else if (b.dataset.do) {
+      if (mode === 'custom' && b.classList.contains('main')) choose(form)
+      does[b.dataset.do]()
+    }
   })
   $('ui').addEventListener('input', ({ target }) => {
     if (!(target instanceof HTMLInputElement) || target.type !== 'range') return
-    choose(slide(target, saved.custom))
+    choose(slide(target, form))
     match.adjust(custom)
     painted = rules()
   })
@@ -1191,6 +1197,13 @@ function start() {
   if (new URLSearchParams(asked).has('weekly')) {
     history.replaceState(history.state, '', location.pathname)
     does.weekly()
+  }
+  // From the calendar, to try the rules of a week. It is a custom game like any other.
+  const tried = new URLSearchParams(asked).get('custom')
+  if (tried !== null) {
+    history.replaceState(history.state, '', location.pathname)
+    form = customOf(tried)
+    visit('custom', form)
   }
   const code = canMeet && toCode(asked)
   if (code) {
