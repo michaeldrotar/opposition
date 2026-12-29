@@ -166,7 +166,7 @@ Power-ups are `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. *
 
 [`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does. The `event` of a holiday isn’t on the screen.
 
-[`src/core/mutators.ts`](src/core/mutators.ts) lists the mutators. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
+[`src/core/powerups.ts`](src/core/powerups.ts) lists the power-ups with their names, texts, colours and icons, for the screens, the court and the front page. [`src/core/mutators.ts`](src/core/mutators.ts) does the same for the mutators. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
 
 ## Ranked matches
 

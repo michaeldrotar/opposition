@@ -1,8 +1,9 @@
 import '../moved'
 
 import { Bot, LEVELS } from '../core/bots'
+import { POWERUPS } from '../core/powerups'
 import { FACE, HALF, Match, randoms, shoot, SHOTS, TICK, trace, W, type Ball, type MatchEvent, type ShotKind } from '../core/sim'
-import { GLYPH } from './pictures'
+import './pictures'
 import './year'
 
 type Point = [number, number]
@@ -11,7 +12,6 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const ease = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 const COLOR: Record<ShotKind, string> = { set: '#e6ecff', curl: '#5cf0c6', cut: '#b995ff', comet: '#ffb65c', stall: '#ff86c6' }
-const MOTE = { quicken: '#4dffc0', split: '#b373ff', charge: '#ff9e26', lantern: '#ffe699', well: '#7fb0ff', veil: '#ff86c6' }
 
 /** The nebula behind both courts, painted once. */
 const nebula = document.createElement('canvas')
@@ -174,7 +174,7 @@ function note(e: MatchEvent) {
   if (e.type === 'hit') {
     flash[e.who] = 1
     says.push({ text: SHOTS[e.kind].name, x: e.x * 0.84, y: e.y, c: COLOR[e.kind], t: 0 })
-  } else if (e.type === 'mote') says.push({ text: e.kind[0].toUpperCase() + e.kind.slice(1), x: 0, y: e.y, c: MOTE[e.kind], t: 0 })
+  } else if (e.type === 'mote') says.push({ text: POWERUPS[e.kind].name, x: 0, y: e.y, c: POWERUPS[e.kind].color, t: 0 })
   else if (e.type === 'point') says.push({ text: 'Point', x: Math.sign(e.x) * 0.7, y: e.y, c: '#ffffff', t: 0 })
   else if (e.type === 'over') over = 4
 }
@@ -203,7 +203,7 @@ function drawMatch() {
   if (game.well) {
     const { y, left } = game.well
     const a = Math.min(1, left / 60)
-    show.glow(0, y, 0.15, MOTE.well, a)
+    show.glow(0, y, 0.15, POWERUPS.well.color, a)
     g.globalCompositeOperation = 'source-over'
     g.globalAlpha = a
     g.fillStyle = '#000'
@@ -211,11 +211,11 @@ function drawMatch() {
     g.arc(show.X(0), show.Y(y), 0.038 * show.k, 0, 7)
     g.fill()
     g.globalCompositeOperation = 'lighter'
-    show.ring(0, y, MOTE.well, 0.04)
+    show.ring(0, y, POWERUPS.well.color, 0.04)
     g.globalAlpha = 1
   }
   for (const m of game.motes) {
-    const c = MOTE[m.kind]
+    const c = POWERUPS[m.kind].color
     if (m.age > 0) show.glow(m.x, m.y, 0.1, c, 0.5)
     g.globalAlpha = m.age < 0 ? 0.25 : 1
     show.ring(m.x, m.y, c, 0.042)
@@ -223,7 +223,7 @@ function drawMatch() {
     g.translate(show.X(m.x), show.Y(m.y))
     g.scale(0.0024 * show.k, 0.0024 * show.k)
     g.lineWidth = 1.8
-    g.stroke(new Path2D(GLYPH[m.kind]))
+    g.stroke(new Path2D(POWERUPS[m.kind].icon))
     g.restore()
     g.globalAlpha = 1
   }
@@ -235,7 +235,7 @@ function drawMatch() {
       const path: Point[] = []
       const l = trace(b, !lit, path, game.well)
       show.dots(path, lit ? 'rgba(255,230,153,.6)' : 'rgba(190,210,255,.35)')
-      show.ring(b.dir * FACE, l.y, lit ? MOTE.lantern : 'rgba(190,210,255,.7)', 0.024)
+      show.ring(b.dir * FACE, l.y, lit ? POWERUPS.lantern.color : 'rgba(190,210,255,.7)', 0.024)
     }
     const a = b.dark ? 1 - 0.75 * ease(0, 0.12, past) : 1
     show.trail(trails.get(b) ?? [], COLOR[b.kind], a)

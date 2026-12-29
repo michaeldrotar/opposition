@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
-import { FACE, LIM, Match, ONLINE, randoms, RULES, shoot, Tape, trace, WALK, type Input, type MatchEvent, type MoteKind } from '../src/core/sim'
+import type { MoteKind } from '../src/core/powerups'
+import { FACE, LIM, Match, ONLINE, randoms, RULES, shoot, Tape, trace, WALK, type Input, type MatchEvent } from '../src/core/sim'
 
 const rest: Input = { to: 0, burst: false }
 /** A match with one ball about to reach player 0 at `y`, drifting down. */

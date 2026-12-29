@@ -1,7 +1,8 @@
 import type { Gfx, RGB } from '../gfx/gfx'
-import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
+import { clamp, ease, light, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
-import { FACE, lightOn, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
+import { FACE, lightOn, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
+import { KINDS, POWERUPS, type MoteKind } from '../core/powerups'
 import type { Cosmetic } from '../core/weekly'
 import { Fireworks } from './fireworks'
 import { Hazards } from './hazards'
@@ -12,9 +13,8 @@ export const YOU: RGB = [0.42, 0.66, 1]
 const WHITE: RGB = [1, 1, 1]
 const WALL: RGB = [0.34, 0.55, 0.95]
 export const SHOT: Record<ShotKind, RGB> = { set: [0.8, 0.87, 1], curl: [0.12, 1, 0.6], cut: [0.5, 0.3, 1], comet: [1, 0.46, 0.08], stall: [1, 0.24, 0.55] }
-const MOTE: Record<MoteKind, RGB> = { quicken: [0.3, 1, 0.75], split: [0.7, 0.45, 1], charge: [1, 0.62, 0.15], lantern: [1, 0.8, 0.35], well: [0.25, 0.48, 1], veil: [1, 0.3, 0.6] }
+const MOTE = Object.fromEntries(KINDS.map((kind) => [kind, light(POWERUPS[kind].color)])) as Record<MoteKind, RGB>
 const METEOR: RGB = [1, 0.5, 0.14]
-const TOLD: Record<MoteKind, string> = { quicken: 'Quicken · faster shots', split: 'Split · extra ball', charge: 'Charge · burst ready', lantern: 'Lantern · true paths', well: 'Well · gravity at midcourt', veil: 'Veil · dark past the net' }
 
 /** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1]: portrait, how much only what is in uP[4] on gives light, no walls, and how many of those there are. uP[2], uP[3]: the ends. uP[4] on: balls and fireworks, with how brightly each shines and how fast that fades with distance. */
 const NEBULA = `void main(){
@@ -125,7 +125,8 @@ export class Court {
         if (!quiet) s.note(-3, { vol: 0.16, pan, dur: 0.7 })
       } else if (e.type === 'mote') {
         this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
-        this.say(e.kind === 'charge' && !m.terms.bursts ? 'Charge · stamina full' : TOLD[e.kind], e.x, e.y - 0.08, MOTE[e.kind])
+        const { name, told } = POWERUPS[e.kind]
+        this.say(`${name} · ${e.kind === 'charge' && !m.terms.bursts ? 'stamina full' : told}`, e.x, e.y - 0.08, MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
       } else if (e.type === 'burst') {
         this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)

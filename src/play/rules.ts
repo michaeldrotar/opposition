@@ -1,5 +1,6 @@
-import { choicesOf, KINDS, moot, OPTIONS, readOptions, writeOptions, type Option } from '../core/custom'
+import { choicesOf, moot, OPTIONS, readOptions, writeOptions, type Option } from '../core/custom'
 import { MUTATORS, type Mutator } from '../core/mutators'
+import { KINDS } from '../core/powerups'
 import { about } from './weekly'
 
 /** The screen that sets the rules of a custom game. It turns one text, such as `points:9, stars:twin`, into the next. */

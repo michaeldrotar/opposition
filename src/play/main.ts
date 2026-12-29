@@ -18,6 +18,7 @@ import { star } from '../star'
 import { toCode, type GameMode, type Invitation, type OpenGame, type Way } from '../net/room'
 import { Session, type Ending } from '../net/session'
 import { Court, YOU } from './court'
+import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
 import { opponents } from './opponents'
 import { paddles } from './paddles'
@@ -42,7 +43,6 @@ const saved: Saved = (() => {
 if (!isName(saved.name)) saved.name = randomName()
 const save = () => { try { localStorage.setItem('opposition', JSON.stringify(saved)) } catch { /* A private window forgets. */ } }
 /** The renderer works in linear light. */
-const light = (hex: string): RGB => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as unknown as RGB
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',

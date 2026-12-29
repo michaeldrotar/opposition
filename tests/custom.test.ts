@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
 import { customOf, describe as told } from '../src/core/custom'
 import { MUTATORS } from '../src/core/mutators'
-import { LIM, Match, shoot, trace, type Input, type MoteKind } from '../src/core/sim'
+import type { MoteKind } from '../src/core/powerups'
+import { LIM, Match, shoot, trace, type Input } from '../src/core/sim'
 
 const rest: Input = { to: 0, burst: false }
 const far: Input = { to: Math.round(LIM * 1000), burst: false }

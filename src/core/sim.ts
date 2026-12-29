@@ -1,5 +1,6 @@
 import { customOf, moot, readOptions } from './custom'
 import { MUTATORS, type Mutator } from './mutators'
+import { KINDS, type MoteKind } from './powerups'
 
 /**
  * One match. The same seed and the same inputs always play out the same way, in
@@ -65,8 +66,6 @@ const LAMPS = 8
 export const DIM = 0.1
 
 export type ShotKind = 'set' | 'curl' | 'cut' | 'comet' | 'stall'
-export type MoteKind = 'quicken' | 'split' | 'charge' | 'lantern' | 'well' | 'veil'
-export const MOTES: MoteKind[] = ['quicken', 'split', 'charge', 'lantern', 'well', 'veil']
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const smooth = (a: number, b: number, x: number) => {
@@ -295,7 +294,7 @@ function termsOf(custom: string) {
     reach: REACH * speed * { half: 0.5, normal: 1, double: 2, off: 1 }[o.stamina],
     /** How many bursts a player can store. */
     bursts: o.bursts === 'normal' ? 1 : Number(o.bursts),
-    motes: MOTES.filter((kind) => o[kind] === 'normal' && !idle.includes(kind)),
+    motes: KINDS.filter((kind) => o[kind] === 'normal' && !idle.includes(kind)),
     /** Seconds between two power-ups, and how many can wait on the court. */
     every: { off: 0, rare: 12, normal: 5, often: 1.5 }[o.powerups],
     most: { off: 0, rare: 1, normal: 2, often: 5 }[o.powerups],
