@@ -4,6 +4,7 @@ import type { Sound } from '../audio/sound'
 import { FACE, lightOn, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
 import type { Cosmetic } from '../core/weekly'
 import { Fireworks } from './fireworks'
+import { Hazards } from './hazards'
 import { Skies } from './skies'
 import { aurora, corona, sparks } from './wear'
 
@@ -15,7 +16,7 @@ const MOTE: Record<MoteKind, RGB> = { quicken: [0.3, 1, 0.75], split: [0.7, 0.45
 const METEOR: RGB = [1, 0.5, 0.14]
 const TOLD: Record<MoteKind, string> = { quicken: 'Quicken · faster shots', split: 'Split · extra ball', charge: 'Charge · burst ready', lantern: 'Lantern · true paths', well: 'Well · gravity at midcourt', veil: 'Veil · dark past the net' }
 
-/** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1]: portrait, only what is in uP[4] on gives light, no walls, and how many of those there are. uP[2], uP[3]: the ends. uP[4] on: balls and fireworks, with how brightly each shines and how fast that fades with distance. */
+/** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1]: portrait, how much only what is in uP[4] on gives light, no walls, and how many of those there are. uP[2], uP[3]: the ends. uP[4] on: balls and fireworks, with how brightly each shines and how fast that fades with distance. */
 const NEBULA = `void main(){
   vec2 w = world(); if (uP[1].x > .5) w = vec2(-w.y, w.x);
   float in_ = smoothstep(.6,.58,abs(w.y)) * smoothstep(1.01,.985,abs(w.x));
@@ -25,10 +26,10 @@ const NEBULA = `void main(){
   vec3 c = tint * (band + pow(abs(w.y)/.6, 6.) * .14 * (1. - uP[1].z)) * uP[0].a * in_;
   c += uP[2].rgb * uP[2].a * exp(-pow((w.x + 1.) * 2.4, 2.)) * in_ * .16;
   c += uP[3].rgb * uP[3].a * exp(-pow((w.x - 1.) * 2.4, 2.)) * in_ * .16;
-  if (uP[1].y > .5) {
+  if (uP[1].y > .01) {
     float light = 0.;
     for (int i = 4; i < 4 + int(uP[1].w); i++) { vec2 d = w - uP[i].xy; light += uP[i].z * exp(-dot(d, d) * uP[i].w); }
-    c *= min(light, 1.2) * 2.2;
+    c *= mix(1., min(light, 1.2) * 2.2, uP[1].y);
   }
   o = vec4(c, 0.);
 }`
@@ -49,6 +50,9 @@ export class Court {
   wears: Partial<Record<Cosmetic, boolean>> = {}
   private fireworks = new Fireworks()
   private skies = new Skies()
+  private hazards = new Hazards()
+  /** How dark it has become, from 0 to 1. Chaos can turn the light off and on between two points. */
+  private dusk: number | null = null
   private dust = new Particles(700)
   private trails = new Map<number, Trail>()
   /** What is left of trails that went out of the court. */
@@ -85,6 +89,8 @@ export class Court {
     this.dust.list = []
     this.fireworks.clear()
     this.skies.clear()
+    this.hazards.clear()
+    this.dusk = null
   }
 
   private say(text: string, x: number, y: number, c: RGB, size = 16) {
@@ -124,6 +130,15 @@ export class Court {
       } else if (e.type === 'burst') {
         this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
         if (!quiet) s.note(-5, { vol: 0.3, dur: 0.5, type: 'triangle' })
+      } else if (e.type === 'shield') {
+        const c = e.who ? this.foe : this.you
+        this.hazards.shatter(Math.sign(e.x), e.y, c)
+        this.dust.burst(wx, wy, 40, 0.8, 0.004, c, 0.9)
+        this.say('Shield', x * 0.8, e.y - 0.05, mix(c, WHITE, 0.3), 20)
+        if (!quiet) {
+          s.thud(0.25)
+          s.chime(3, 2, 0.3)
+        }
       } else {
         this.cheer[e.who] = 1
         this.dust.burst(this.X(Math.sign(e.x), e.y), this.Y(Math.sign(e.x), e.y), 60, 1.1, 0.005, e.who ? this.foe : this.you, 1.2)
@@ -141,6 +156,9 @@ export class Court {
     this.fireworks.update(dt)
     this.late = m.winner === null ? 0 : this.late + dt / TICK
     this.skies.update(m, dt)
+    this.hazards.update(dt)
+    const night = m.terms.night ? 1 : 0
+    this.dusk = near(this.dusk ?? night, night, 4, dt)
     for (const r of this.ripples) r.t += dt
     this.ripples = this.ripples.filter((r) => r.t < 1.2)
     for (const s of this.says) s.t += dt
@@ -194,15 +212,18 @@ export class Court {
     g.bloom = 0.6
     g.shade(SPACE, [[0.08, 0.144, 0.32, 0.5 * dim], [0.6]])
     g.alpha = dim
-    const { night, open } = m.terms
+    const { open } = m.terms
+    const dusk = this.dusk ?? (m.terms.night ? 1 : 0)
+    const night = dusk > 0.01
     const lit = m.p[0].lantern > 0
     /** Whoever watches a match without playing sees every ball. */
     const who = this.marker ? 0 : null
     const lamps = night ? m.lamps(who, k + this.late) : []
-    const light = (x: number, y: number) => (night ? lightOn(lamps, x, y) : 1)
-    g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0, night ? 1 : 0, open ? 1 : 0, lamps.length], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
+    const light = (x: number, y: number) => 1 - dusk + dusk * (night ? lightOn(lamps, x, y) : 0)
+    g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
     this.fireworks.draw(g, X, Y, m, k + this.late)
     this.skies.snow(g, X, Y)
+    this.hazards.draw(g, X, Y, m, k, light)
 
     const N = 56
     for (const s of [-1, 1])
@@ -300,6 +321,7 @@ export class Court {
         if (this.wears.aurora) aurora(g, trail.pts, this.tall, seen)
         if (this.wears.meteor) sparks(g, trail.pts, 0.0135 + b.r, seen, a)
       }
+      if (trail && m.terms.runaway && !b.loose) this.hazards.heat(g, trail.pts, 0.0135 + b.r, clamp((b.quick / m.terms.pace - 1) / m.terms.cap), a)
       trail?.draw(g, ((strong ? 0.015 : 0.011) + b.r * 0.8) * (m.terms.perseids && b.loose ? 1.5 : 1), c, (strong ? 0.9 : 0.6) * seen)
       // Out on one side, it is already coming in on the other.
       const ys = open && Math.abs(y) > W - 0.03 ? [y, y - Math.sign(y) * 2 * W] : [y]
@@ -308,6 +330,7 @@ export class Court {
     for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
     if (m.moon) this.skies.moon(g, X(m.moon.x, m.moon.y), Y(m.moon.x, m.moon.y), lit)
 
+    this.hazards.shields(g, X, Y, m, [this.you, this.foe], light)
     if (this.wears.corona) corona(g, X, Y, m.p[0].py + (m.p[0].y - m.p[0].py) * k, m.terms.half, this.you)
     m.p.forEach((p, i) => {
       // This player can always feel where their own paddle is.
@@ -321,8 +344,23 @@ export class Court {
       g.line(X(-FACE - 0.05, t - 0.012), Y(-FACE - 0.05, t - 0.012), X(-FACE - 0.05, t + 0.012), Y(-FACE - 0.05, t + 0.012), 0.002, this.you, 0.7)
     }
     this.dust.draw(g)
+    if (m.twist && m.wait > 0) this.announce(g, m)
     for (const s of this.says) g.text(s.text, X(s.x, s.y), Y(s.x, s.y) - s.t * 0.05, s.size, s.c, 1 - ease(clamp((s.t - 0.6) / 0.5)), 'center', 500)
     g.alpha = 1
+  }
+
+  /** What Chaos has picked for the next point. */
+  private announce(g: Gfx, { twist, wait }: Match) {
+    const a = ease(clamp(wait / 0.3))
+    const { name, about, tall } = twist!
+    const top = this.tall ? -0.6 : -0.29
+    // The small court above a menu only has room for the name.
+    const wide = 2 * g.cam.s
+    const small = !this.tall && wide < 560
+    g.text(name, 0, top, small ? 22 : 34, [1, 0.95, 0.8], a, 'center', 500)
+    if (small) return
+    const lines = ((this.tall && tall) || about).match(this.tall ? /.{1,34}(?= |$)/g : /.+/g) ?? []
+    lines.forEach((line, i) => g.text(line.trim(), 0, top + (32 + i * 22) / g.cam.s, 17, [0.62, 0.74, 1], a, 'center', 400))
   }
 
   /** A white line behind the player's own paddle, and before every serve the word. */

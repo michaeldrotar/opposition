@@ -99,7 +99,8 @@ export class Bot {
     const boosted = plan.kind === 'comet' || plan.kind === 'stall'
 
     const gap = Math.abs(spot - me.y) - (half + ball.r) * 0.8
-    if (plan.save && me.charge >= 1 && land.t < 0.5 && gap > (me.tired ? 0 : pace * land.t)) {
+    // The shield stops this one.
+    if (plan.save && !me.shield && me.charge >= 1 && land.t < 0.5 && gap > (me.tired ? 0 : pace * land.t)) {
       this.pressed = 3
       return go(spot)
     }

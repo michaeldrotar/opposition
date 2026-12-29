@@ -10,8 +10,8 @@ const points: Choice[] = Array.from({ length: 13 }, (_, i) => (i === 4 ? ['norma
 export const OPTIONS = {
   points: { label: 'Points to win', choices: points },
   ball: { label: 'Ball speed', choices: [['60', 'Very slow', 'Very slow ball'], ['80', 'Slow', 'Slow ball'], ['normal', 'Normal'], ['115', 'Brisk', 'Brisk ball'], ['135', 'Fast', 'Fast ball'], ['165', 'Very fast', 'Very fast ball'], ['200', 'Extreme', 'Extreme ball']] },
-  /** Not on the screen. */
-  rally: { label: 'Long rallies speed up', choices: [['normal', 'Normally'], ['fast', 'Quickly', 'Rallies speed up quickly']] },
+  /** On the screen, this is a mutator. */
+  rally: { label: 'Long rallies speed up', choices: [['normal', 'Normally'], ['fast', 'Quickly', 'Runaway']] },
   paddle: { label: 'Paddle speed', choices: [['normal', 'Normal'], ['150', 'Quick', 'Quick paddles'], ['200', 'Fast', 'Fast paddles'], ['300', 'Very fast', 'Very fast paddles'], ['500', 'Extreme', 'Extreme paddles'], ['800', 'Like your hand', 'Paddles as fast as your hand']] },
   size: { label: 'Paddle size', choices: [['60', 'Very small', 'Very small paddles'], ['80', 'Small', 'Small paddles'], ['normal', 'Normal'], ['130', 'Large', 'Large paddles'], ['160', 'Very large', 'Very large paddles']] },
   stamina: { label: 'Stamina', choices: [['half', 'Half', 'Half the stamina'], ['normal', 'Normal'], ['double', 'Double', 'Double stamina'], ['off', 'Never tires', 'Paddles never tire']] },
@@ -30,6 +30,10 @@ export const OPTIONS = {
   meteors: { label: 'Meteors', choices: [['normal', 'None'], ['on', 'Shower', 'Meteor shower']] },
   gravity: { label: 'Gravity', choices: [['normal', 'None'], ['low', 'Low', 'Low gravity']] },
   net: { label: 'Centre line', choices: [['normal', 'Still'], ['drifts', 'Drifts', 'Moving net']] },
+  zones: { label: 'Slow zones', choices: [['normal', 'None'], ['slow', 'Two', 'Slow zones']] },
+  twister: { label: 'Twister', choices: [['normal', 'None'], ['on', 'One', 'Twister']] },
+  shields: { label: 'Shields', choices: [['normal', 'None'], ['on', 'One each', 'Shields']] },
+  chaos: { label: 'Chaos', choices: [['normal', 'Off'], ['on', 'On', 'Chaos']] },
   /** Not on the screen, because these are played in the weekly challenge. */
   event: { label: 'Event', choices: [['normal', 'None'], ['eclipse', 'Eclipse', 'Eclipse'], ['snow', 'First snow', 'First snow'], ['perseids', 'Perseids', 'Perseids'], ['midnight', 'Midnight', 'Midnight']] },
 } as const

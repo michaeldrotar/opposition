@@ -28,6 +28,12 @@ function play({ lag = 0, jitter = 0, loss = 0, late = 0, seed = 5, custom = '' }
   }
   return sides
 }
+/** How often a player's shield stopped a ball. */
+function shields({ tape }: Duel, who: 0 | 1) {
+  const film = tape.start()
+  for (const i of tape.inputs) film.step(...i)
+  return count(film.events, 'shield', who)
+}
 const count = (events: MatchEvent[], type: string, who?: number) => events.filter((e) => e.type === type && (who === undefined || ('who' in e && e.who === who))).length
 
 for (const [name, net] of Object.entries({
@@ -36,6 +42,8 @@ for (const [name, net] of Object.entries({
   'on a bad connection': { lag: 9, jitter: 8, loss: 0.25, late: 15 },
   'by custom rules': { lag: 6, jitter: 3, custom: 'points:3, ball:200, spin:wild, paddle:800, size:60, bursts:3, powerups:often' },
   'under every sky': { lag: 6, jitter: 3, custom: 'stars:twin, walls:off, meteors:on, gravity:low, net:drifts, powerups:often' },
+  'behind shields, among everything that drifts': { lag: 9, jitter: 6, loss: 0.1, custom: 'rally:fast, zones:slow, twister:on, shields:on' },
+  'in Chaos': { lag: 9, jitter: 6, loss: 0.1, custom: 'points:5, chaos:on' },
   ...Object.fromEntries(Object.values(TWISTS).map(({ name, custom }) => [`in ${name}`, { lag: 9, jitter: 6, loss: 0.1, custom }])),
 }))
   it(`both players see the same match ${name}`, () => {
@@ -50,6 +58,8 @@ for (const [name, net] of Object.entries({
         // Every point is told exactly once, and never one that did not happen.
         expect([count(s.events, 'point', 0), count(s.events, 'point', 1)]).toEqual(s.duel.sure.score)
         expect(count(s.events, 'over')).toBe(1)
+        // The rival's shield is heard as often as the rival hears it.
+        expect(count(s.events, 'shield', 1)).toBe(shields(s.duel, 1))
         expect(s.stuck).toBeLessThan(5)
         const film = s.duel.tape.start()
         for (const i of s.duel.tape.inputs) film.step(...i)
