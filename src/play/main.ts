@@ -595,6 +595,7 @@ function start() {
     else if (mode === 'replay') leave()
     else if (!rival && (mode === 'pause' || mode === 'over')) does.bots()
     else if (mode === 'bots' && waiting()) show('wait')
+    else if (mode === 'wait') does.stop()
     else if (mode === 'pause') does.resume()
     else if (mode === 'online' && online) does.online()
     else if (mode !== 'home') does.home()
