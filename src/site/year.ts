@@ -1,7 +1,7 @@
 import { now } from '../core/now'
 import { randoms } from '../core/sim'
 import { COSMETICS, partsOf, ruleOf, startOf, weekOf, type Cosmetic } from '../core/weekly'
-import { spans } from './spans'
+import { calendarFrom, isBig, pack } from './pack'
 
 /** The weeks to come, as tiles. The one that somebody points at, focuses or taps shows a match by its rules behind its text. */
 const dice = randoms(9)
@@ -62,11 +62,8 @@ const dates = (week: number) => {
 }
 
 const FIRST = weekOf(now())
-const WEEKS = Array.from({ length: 52 }, (_, i) => FIRST + i)
-const isWide = (week: number) => week === FIRST || 'cosmetic' in ruleOf(week)
-const sizes = WEEKS.map((week) => (isWide(week) ? 2 : 1))
-/** Five to a line where there is room for that. Elsewhere four on top of each other, to swipe through. */
-const [across, down] = [5, 4].map((n) => spans(sizes, n))
+const WEEKS = calendarFrom(FIRST)
+const { spots } = pack(WEEKS.map((week) => isBig(week, FIRST)))
 
 const icon = (lines: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${lines}</svg>`
 function tile(week: number, i: number) {
@@ -74,13 +71,18 @@ function tile(week: number, i: number) {
   const holiday = 'cosmetic' in rule ? rule : undefined
   const parts = partsOf(rule).anomalies.map((m) => `<i${m.custom === 'chaos:on' ? ' data-chaos' : ''}>${icon(m.icon)}<span>${m.name}</span></i>`)
   const on = week === FIRST
-  return `<li style="--across:${across[i]};--down:${down[i]}"><div class="week${on ? ' now' : ''}${holiday ? ' holiday' : ''}" data-week="${week}"${holiday ? ` style="--c:${HUE[holiday.cosmetic]}"` : ''}>
+  const [size, { column, row }] = [isBig(week, FIRST) ? 2 : 1, spots[i]]
+  const wait = i === 1 ? 'next week' : `in ${i} weeks`
+  // Of all these only one is a stop for the Tab key. The arrow keys go from there to the others.
+  const stop = `data-stop tabindex="${on ? 0 : -1}"`
+  return `<li style="--column:${column + 1};--row:${row + 1};--size:${size}"><div class="week${on ? ' now' : ''}${holiday ? ' holiday' : ''}" data-week="${week}"${holiday ? ` style="--c:${HUE[holiday.cosmetic]}"` : ''}${holiday && !on ? ` ${stop} role="group" aria-label="${rule.name}"` : ''}>
     ${holiday ? `<svg class="art" viewBox="0 0 240 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[holiday.cosmetic]}</svg>` : ''}
     <time datetime="${new Date(startOf(week)).toISOString().slice(0, 10)}">${on ? '<em>This week</em> ' : ''}${dates(week)}${holiday ? ` · ${holiday.season}` : ''}</time>
     <h4>${rule.name}</h4>
-    <p>${rule.about}</p>
-    <p class="parts">${holiday ? `<span class="gift">Earns the <b>${COSMETICS[holiday.cosmetic].name.toLowerCase()}</b></span>` : ''}${parts.join('')}</p>
-    ${on ? '<a href="/play?weekly">Play it now</a>' : `<a href="/play?custom=${encodeURIComponent(rule.custom)}">Try it<span class="hidden">: ${rule.name}</span></a>`}
+    ${holiday ? `<p class="gift">Earns the <b>${COSMETICS[holiday.cosmetic].name.toLowerCase()}</b></p>` : ''}
+    ${parts.length ? `<p class="parts">${parts.join('')}</p>` : ''}
+    <p class="about">${rule.about}</p>
+    ${on ? `<a href="/play?weekly" ${stop}>Play it now</a>` : holiday ? `<p class="soon"><span>Opens </span>${wait}</p>` : `<a href="/play?custom=${encodeURIComponent(rule.custom)}" ${stop}>Try it<span class="hidden">: ${rule.name}</span></a>`}
   </div></li>`
 }
 
@@ -129,21 +131,41 @@ const weekAt = (target: EventTarget | null) => (target instanceof Element ? targ
 for (const week of list.querySelectorAll<HTMLElement>('.week')) {
   // A finger also enters what it only scrolls.
   week.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') pick(week) })
-  week.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && !week.contains(document.activeElement)) drop(week) })
+  week.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && !week.parentElement!.querySelector(':focus-visible')) drop(week) })
   week.addEventListener('click', () => pick(week))
 }
 list.addEventListener('focusin', (e) => { const week = weekAt(e.target); if (week) pick(week) })
 list.addEventListener('focusout', (e) => { if (weekAt(e.target) !== weekAt(e.relatedTarget)) drop(weekAt(e.target)) })
 document.addEventListener('pointerdown', (e) => { if (!weekAt(e.target)) drop() })
 
-/** Where the weeks are swiped through, the holidays are easy to miss. */
-const jumps = document.getElementById('holidays')!
-jumps.innerHTML = WEEKS.map((week) => ({ week, rule: ruleOf(week) })).map(({ week, rule }) => ('cosmetic' in rule && week !== FIRST ? `<button data-to="${week}" style="--c:${HUE[rule.cosmetic]}">${rule.name}</button>` : '')).join('')
-jumps.addEventListener('click', (e) => {
-  const to = (e.target as Element).closest('button')?.dataset.to
-  const week = to && list.querySelector<HTMLElement>(`[data-week="${to}"]`)
-  if (!week) return
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  list.scrollTo({ left: list.scrollLeft + week.getBoundingClientRect().left - (innerWidth - week.clientWidth) / 2, behavior: calm ? 'instant' : 'smooth' })
-  pick(week)
+/** The arrow keys go to the nearest tile on that side. */
+const WAYS: Record<string, [x: number, y: number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+const stops = [...list.querySelectorAll<HTMLElement>('[data-stop]')]
+const middle = (stop: HTMLElement) => { const box = weekAt(stop)!.getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2] }
+list.addEventListener('keydown', (e) => {
+  const from = stops.indexOf(e.target as HTMLElement)
+  const way = WAYS[e.key]
+  if (from < 0 || (!way && e.key !== 'Home' && e.key !== 'End')) return
+  e.preventDefault()
+  let to = e.key === 'Home' ? stops[0] : stops.at(-1)!
+  if (way) {
+    const [x, y] = middle(stops[from])
+    const far = (stop: HTMLElement) => {
+      const [dx, dy] = middle(stop).map((at, i) => at - [x, y][i])
+      const ahead = dx * way[0] + dy * way[1]
+      return ahead < 9 ? Infinity : ahead + 3 * Math.abs(dx * way[1] + dy * way[0])
+    }
+    to = stops.reduce((best, stop) => (far(stop) < far(best) ? stop : best))
+    if (far(to) === Infinity) return
+  }
+  to.focus()
 })
+list.addEventListener('focusin', (e) => { if (stops.includes(e.target as HTMLElement)) for (const stop of stops) stop.tabIndex = stop === e.target ? 0 : -1 })
+
+/** For a mouse whose wheel only goes up and down. */
+const turns = [...document.querySelectorAll<HTMLElement>('#turns button')]
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+for (const [i, button] of turns.entries()) button.addEventListener('click', () => list.scrollBy({ left: (i ? 0.8 : -0.8) * list.clientWidth, behavior: calm.matches ? 'instant' : 'smooth' }))
+const ends = () => [list.scrollLeft < 2, list.scrollLeft > list.scrollWidth - list.clientWidth - 2].forEach((end, i) => turns[i].setAttribute('aria-disabled', String(end)))
+list.addEventListener('scroll', ends, { passive: true })
+new ResizeObserver(ends).observe(list)

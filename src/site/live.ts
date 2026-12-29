@@ -51,11 +51,11 @@ function step() {
   match.step(bots[0].think(match), bots[1].think(match))
   court.hear(match, match.events.splice(0), true)
 }
-/** As large as shows most of the court's height, and to the right, where there is less text. */
+/** The whole court from edge to edge. A tile has its shape, give or take a pixel. */
 function frameIt() {
   gfx.resize()
-  const s = Math.min(gfx.w / 2.24, gfx.h / 0.98)
-  const [x, y] = [gfx.w - 1.14 * s, gfx.h / 2]
+  const s = Math.max(gfx.w / 2, gfx.h / 1.2)
+  const [x, y] = [gfx.w / 2, gfx.h / 2]
   gfx.free = { left: x - 1.14 * s - 12, right: x + 1.14 * s + 12, top: y - 0.66 * s - 12, bottom: y + 0.66 * s + 12 }
 }
 function draw(now: number, dt: number) {

@@ -71,7 +71,7 @@ export const weekOf = (time: number) => Math.floor((time / DAY + 3) / 7)
 /** When a week begins, for everybody at once. */
 export const startOf = (week: number) => (week * 7 - 3) * DAY
 
-const holidayIn = (week: number) => {
+export const holidayIn = (week: number) => {
   const dates = Array.from({ length: 7 }, (_, i) => { const day = new Date(startOf(week) + i * DAY); return (day.getUTCMonth() + 1) * 100 + day.getUTCDate() })
   return HOLIDAYS.find(({ date }) => dates.includes(date))
 }
