@@ -113,6 +113,8 @@ function start() {
   let from: 'online' | 'code' | 'home' = 'home'
   /** The AI to play while waiting is being picked, from the lobby. */
   let meanwhile = false
+  /** The lobby is open on top of a paused match against an AI. */
+  let held = false
   /** The search for an opponent has ended for this reason, unnoticed so far. */
   let missed: Ending | null = null
   /** What the next match changes about the rules, and what the last online game does. Empty for the standard game. */
@@ -168,7 +170,7 @@ function start() {
 
   const inMenu = () => MENUS.includes(mode)
   /** Have two bots play by these rules, unless they already do. */
-  const backdrop = (custom = '') => { if (!inMenu() || match.custom !== custom) attract(custom) }
+  const backdrop = (custom = '') => { if (!inMenu() || held || match.custom !== custom) attract(custom) }
   /** An online match goes on in all of these. */
   const inMatch = () => mode === 'found' || mode === 'play' || mode === 'pause'
   /** The settings are open, on top of the start screen or the pause screen. */
@@ -185,6 +187,7 @@ function start() {
     if (to !== 'online' && to !== 'invite' && to !== 'weekly') unfollow()
     if (mode === 'invite') history.replaceState(history.state, '', location.pathname)
     mode = to
+    held &&= to === 'wait'
     inSettings = false
     document.body.dataset.mode = to
     document.body.classList.toggle('lobby', inMenu())
@@ -195,7 +198,7 @@ function start() {
     $('stop').removeAttribute('aria-disabled')
     document.body.classList.toggle('burstless', !match.terms.bursts)
     acc = 0
-    court.marker = !inMenu()
+    court.marker = !inMenu() || held
     if (to !== 'play') court.cursor = null
     if (to !== 'home') step()
     clearTimeout(settling)
@@ -392,7 +395,7 @@ function start() {
       ${hosted && !hostedSort ? chips(hosted) : `<p>${hostedSort ? about(ruleBy(hosted)) : 'First to 7, by the standard rules.'}</p>`}
       <div class="seats"><p>${dot(saved.name)}<b>${saved.name}</b><small>You</small></p><p role="status"${foe ? '' : ' class="empty"'}>${awaited}</p></div>
       ${foe ? '' : ranked ? `<p class="note">${widened ? 'Nobody at your level is looking right now, so you’ll play whoever turns up. Losing to somebody much better costs very little.' : SEEN}</p>` : invite}
-      <div class="row">${foe ? '' : '<button data-do="practice" class="main">Play an AI while you wait</button>'}<button data-do="stop">Leave</button></div>
+      <div class="row">${held ? '<button data-do="resume" data-first class="main">Back to the match</button>' : foe ? '' : '<button data-do="practice" class="main">Play an AI while you wait</button>'}<button data-do="stop">Leave${held ? ' lobby' : ''}</button></div>
     </section>`
   }
   /** Taking the place in a game that was picked. */
@@ -636,6 +639,7 @@ function start() {
           // That one came to nothing. There may be others.
           if (tries < 3) return goOnline(way, rules, sort, tries + 1)
           missed = reason
+          if (held) return show('pause')
           if (mode !== 'wait') return paint()
         }
         why = reason
@@ -816,12 +820,18 @@ function start() {
     else if (mode === 'play') hold()
     else if (mode === 'replay') leave()
     else if (!rival && (mode === 'pause' || mode === 'over')) {
-      if (waiting()) does.lobby()
-      else does[challenge ? 'weekly' : 'bots']()
+      if (waiting() && mode === 'over') does.lobby()
+      else if (challenge) does.weekly()
+      else {
+        const was = meanwhile
+        does.bots()
+        meanwhile = was
+      }
     } else if (mode === 'bots') {
       if (meanwhile && waiting()) does.lobby()
       else hub()
     }
+    else if (held) show('pause')
     else if (mode === 'wait') does.stop()
     else if (mode === 'pause') does.resume()
     else if (mode === 'lost' || mode === 'over' || joins()) whence()
@@ -882,8 +892,13 @@ function start() {
       const code = online?.link.room?.code
       if (code) void navigator.share({ title: 'Opposition', text: 'Play me at Opposition!', url: linkTo(code) }).catch(() => {})
     },
-    lobby: () => { if (mode === 'play') return hold(); backdrop(hosted); show('wait') },
-    stop: () => { quit(); if (mode === 'wait') whence(); else paint() },
+    lobby: () => {
+      if (!waiting()) return hold()
+      held = mode === 'play' || mode === 'pause'
+      if (!held) backdrop(hosted)
+      show('wait')
+    },
+    stop: () => { quit(); if (held) show('pause'); else if (mode === 'wait') whence(); else paint() },
     online: () => { if (!canMeet) return does.custom(); games = null; visit('online'); look() },
     rank: () => {
       shut = false
@@ -1110,7 +1125,7 @@ function start() {
     if (mode === 'replay' && at >= tape.inputs.length && (ending = ending > 0 ? ending : 1.2) - dt <= 0) show('over')
     return dt
   }
-  const going = () => mode !== 'over' && (mode !== 'pause' || !!online?.duel)
+  const going = () => mode !== 'over' && !held && (mode !== 'pause' || !!online?.duel)
   function frame(now: number) {
     requestAnimationFrame(frame)
     const dt = advance(now)
@@ -1127,7 +1142,7 @@ function start() {
     const k = match.winner !== null || resting() ? 1 : Math.min(1, acc / TICK)
     gfx.begin(now / 1000)
     court.update(before ?? match, k, going() && !resting() ? dt : 0)
-    court.draw(gfx, before ?? match, k, inMenu() ? 0.85 : ['over', 'pause', 'found'].includes(mode) ? 0.35 : 1)
+    court.draw(gfx, before ?? match, k, held || ['over', 'pause', 'found'].includes(mode) ? 0.35 : inMenu() ? 0.85 : 1)
     gfx.end()
     if (document.body.classList.contains('touch')) {
       const [{ charge }, { bursts }] = [match.p[0], match.terms]
