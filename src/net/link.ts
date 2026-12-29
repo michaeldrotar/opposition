@@ -1,7 +1,7 @@
 import { connectRelay } from './relay'
 import { Seat } from './lobby'
 import { isName } from './names'
-import { beatMs, pickyMs, type Room, type RoomResponse, type Way } from './room'
+import { beatMs, pickyMs, type GameMode, type Room, type RoomResponse, type Way } from './room'
 
 export type Path = 'Direct' | 'Relayed' | 'Via server'
 /** `gone`: that game is no longer there. `full`: somebody else joined first. `busy`: too many open games. `account`: only for those who are signed in. `left`: the other player left. `lost`: the connection broke. `failed`: none could be made. */
@@ -77,7 +77,7 @@ export class Link {
   private relayTold = false
   private ice = iceServers()
 
-  constructor(private name: string, private on: Listener, private way: Way, private custom?: string) {
+  constructor(private name: string, private on: Listener, private way: Way, private custom?: string, private mode?: GameMode) {
     addEventListener('pagehide', this.leave)
     void this.enter()
   }
@@ -152,7 +152,7 @@ export class Link {
 
   /** Take a place in the game, and hear from the website whenever something changes there. */
   private async enter() {
-    const seat = (this.seat = new Seat(this.name, this.custom))
+    const seat = (this.seat = new Seat(this.name, this.custom, this.mode))
     const room = await seat.take(this.way).catch(() => null)
     if (this.ended) {
       // It was given up while the request was on its way.

@@ -127,6 +127,8 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .ways small { color: var(--dim); font-size: 14px; }
 .ways button:hover, .ways button:focus-visible { border-color: var(--tint); }
 .pair { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+.plain button { display: block; padding-inline: 16px; }
+.plain :is(b, small) { display: block; }
 .pair button { display: block; padding: 10px 14px 12px; }
 .pair :is(b, small) { display: block; }
 #enter { display: flex; gap: 8px; margin-top: 8px; }

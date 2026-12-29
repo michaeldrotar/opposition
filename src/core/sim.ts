@@ -18,7 +18,7 @@ export const HALF = 0.1
 export const LIM = W - 0.02 - HALF
 export const WALK = 0.46
 export const DASH = 2.3
-/** How far a rested paddle can walk before it tires. */
+/** How far a rested paddle can walk before it tires, by the standard rules. */
 const REACH = 0.6
 /** Seconds after a burst in which a hit still counts as boosted. */
 const HOT = 0.15
@@ -27,6 +27,13 @@ const WALL = W - 0.02
 /** How strongly a well pulls, and for how many ticks. */
 const PULL = 0.22
 const WELL = 600
+/** The most a ball grows. */
+const BIGGEST = 0.12
+/** How much smaller a meteor is than a ball, how fast it falls and how fast it goes back. */
+const METEOR = { r: -0.005, fall: 0.7, back: 0.75 }
+/** How far the centre line drifts, and the seconds it takes to go to both sides and back. */
+const DRIFT = 0.42
+const TIDE = 14
 
 export type ShotKind = 'set' | 'curl' | 'cut' | 'comet' | 'stall'
 export type MoteKind = 'quicken' | 'split' | 'charge' | 'lantern' | 'well' | 'veil'
@@ -57,12 +64,20 @@ export interface Ball {
   quick: number
   /** Veiled: whoever it flies to can't see it once it is past the net. */
   dark: boolean
+  /** How much bigger than usual it is. */
+  r: number
+  /** A meteor that nobody has hit yet. Missing it costs nothing. */
+  loose: boolean
   /** Where it was a tick ago, for drawing between ticks. */
   px: number; py: number
 }
 export interface Mote { kind: MoteKind; x: number; y: number; age: number }
-/** Gravity on the centre line, for `left` more ticks. */
-export interface Well { y: number; left: number }
+export interface Star { x: number; y: number }
+/** Gravity where the centre line was when somebody took it, for `left` more ticks. */
+export interface Well extends Star { left: number }
+/** What the rules of a match do to every flight: stars that bend it, no walls, and gravity to one side. A new one replaces it, it never changes. */
+export interface Sky { stars: Star[]; open: boolean; fall: number }
+const CLEAR: Sky = { stars: [], open: false, fall: 0 }
 export interface Player {
   y: number; py: number; vel: number
   stamina: number; tired: boolean
@@ -111,35 +126,47 @@ const cos = (a: number) => { const s = a * a; return 1 - (s / 2) * (1 - (s / 12)
  */
 export function shoot(x: number, y: number, dir: 1 | -1, off: number, kind: ShotKind, m: number, quick = 1): Ball {
   const a = clamp(off, -1, 1) * 0.82
-  return { id: 0, x, y, px: x, py: y, dx: cos(a) * dir, dy: sin(a), dir, kind, bend: SHOTS[kind].bend * m, quick, dark: false }
+  return { id: 0, x, y, px: x, py: y, dx: cos(a) * dir, dy: sin(a), dir, kind, bend: SHOTS[kind].bend * m, quick, dark: false, r: 0, loose: false }
 }
 
+/** Only ever across the court, so that no ball turns back. */
+const pull = (b: Ball, { x, y }: Star) => { b.dy += (PULL * TICK * (y - b.y)) / ((b.x - x) * (b.x - x) + (y - b.y) * (y - b.y) + 0.03) }
+
 /** Move a ball by one tick. True if it touched a wall. */
-export function fly(b: Ball, well: Well | null = null) {
+export function fly(b: Ball, well: Well | null = null, sky = CLEAR) {
   b.px = b.x
   b.py = b.y
   const v = BASE * b.quick * SHOTS[b.kind].pace((b.x * b.dir + 1) / 2)
   b.dy += b.bend * TICK * Math.min(1.4, v)
-  // Only ever across the court, so that no ball turns back.
-  if (well) b.dy += (PULL * TICK * (well.y - b.y)) / (b.x * b.x + (well.y - b.y) * (well.y - b.y) + 0.03)
+  if (well) pull(b, well)
+  for (const star of sky.stars) pull(b, star)
+  if (sky.fall) b.dy += sky.fall * TICK
   b.x += b.dx * v * TICK
   b.y += b.dy * v * TICK
-  if (Math.abs(b.y) <= WALL) return false
-  b.y = Math.sign(b.y) * (2 * WALL - Math.abs(b.y))
+  if (sky.open) {
+    // Out on one side, in on the other.
+    const out = Math.abs(b.y) > W ? Math.sign(b.y) * 2 * W : 0
+    b.y -= out
+    b.py -= out
+    return false
+  }
+  const wall = WALL - b.r
+  if (Math.abs(b.y) <= wall) return false
+  b.y = Math.sign(b.y) * (2 * wall - Math.abs(b.y))
   b.dy = -b.dy
   b.bend *= -0.5
   return true
 }
 
-/** Where a ball will arrive and when. Without `well`, or with `straight`, where it only looks as if it will. */
-export function trace(ball: Ball, straight = false, path?: [number, number][], well: Well | null = null) {
+/** Where a ball will arrive and when. Without `well`, or with `straight`, where it only looks as if it will. What the sky does to every ball is never a surprise. */
+export function trace(ball: Ball, straight = false, path?: [number, number][], well: Well | null = null, sky = CLEAR) {
   const b = { ...ball }
   if (straight) b.bend = 0
   let n = 0
-  while (b.x * b.dir < FACE && n < 600) {
+  while (b.x * b.dir < FACE - b.r && n < 600) {
     path?.push([b.x, b.y])
     n++
-    fly(b, !straight && well && n < well.left ? well : null)
+    fly(b, !straight && well && n < well.left ? well : null, sky)
   }
   path?.push([b.x, b.y])
   return { y: b.y, dy: b.dy, t: n * TICK }
@@ -160,9 +187,11 @@ function termsOf(custom: string) {
     lim: o.size === 'normal' ? LIM : W - 0.02 - half,
     /** How fast a paddle goes without a burst. `Infinity` takes it to the player's hand at once. */
     walk: { normal: WALK, fast: WALK * 2, free: Infinity }[o.paddle],
-    tires: o.stamina === 'normal' && o.paddle !== 'free',
+    tires: o.stamina !== 'off' && o.paddle !== 'free',
+    /** How far a rested paddle can walk before it tires. */
+    reach: o.stamina === 'half' ? REACH / 2 : REACH,
     /** Seconds until a burst is back. 0: there are none. */
-    refill: { off: 0, normal: 11, fast: 3 }[o.burst],
+    refill: { off: 0, normal: 11, double: 5.5, fast: 3 }[o.burst],
     motes: MOTES.filter((kind) => o[kind] === 'normal' && !idle.includes(kind)),
     /** Seconds between two power-ups, and how many can wait on the court. */
     every: { rare: 12, normal: 5, often: 1.5 }[o.often],
@@ -173,7 +202,16 @@ function termsOf(custom: string) {
     cap: o.rally === 'fast' ? 0.8 : 0.45,
     balls: { normal: 1, 2: 2, 3: 3 }[o.balls],
     spin: { off: 0, normal: 1, wild: 2 }[o.spin],
-    guide: o.guide === 'normal',
+    /** Only the ball gives light, so nothing marks where it lands. */
+    night: o.light === 'ball',
+    guide: o.guide === 'normal' && o.light !== 'ball',
+    stars: o.stars === 'twin',
+    fall: o.gravity === 'low' ? 0.3 : 0,
+    open: o.walls === 'off',
+    meteors: o.meteors === 'on',
+    /** How much every hit adds to the ball. */
+    grow: o.growth === 'grows' ? 0.012 : 0,
+    drifts: o.net === 'drifts' && !idle.includes('net'),
     points: o.points === 'normal' ? 0 : Number(o.points),
     /** Ticks until time is up. */
     time: o.time === 'normal' ? Infinity : Number(o.time) * 60 * 60,
@@ -196,6 +234,13 @@ export class Match {
   balls: Ball[] = []
   motes: Mote[] = []
   well: Well | null = null
+  sky: Sky
+  /** Where the centre line is, and which way it drifts first after this serve. */
+  net = 0
+  private tide: 1 | -1 = 1
+  /** Ticks since this serve, and seconds until more meteors. */
+  private since = 0
+  private rainIn = 0
   events: MatchEvent[] = []
   score: [number, number] = [0, 0]
   /** Seconds until the ball in the middle is served. */
@@ -225,6 +270,7 @@ export class Match {
     this.dice = seed | 0
     this.lots = even ? ~seed : null
     this.toward = this.rnd() < 0.5 !== flip ? 1 : -1
+    this.sky = { stars: [], open: this.terms.open, fall: this.terms.fall }
     this.serve()
     if (wait) this.wait = wait
   }
@@ -236,7 +282,7 @@ export class Match {
     return roll((this.dice = advance(this.dice)))
   }
 
-  /** For the power-ups. */
+  /** For the power-ups and meteors, whose number depends on how long the rallies are. */
   private lot() {
     return this.lots === null ? this.rnd() : roll((this.lots = advance(this.lots)))
   }
@@ -248,6 +294,7 @@ export class Match {
     m.balls = this.balls.map((b) => ({ ...b }))
     m.motes = this.motes.map((o) => ({ ...o }))
     m.well = this.well && { ...this.well }
+    m.sky = { ...this.sky }
     m.score = [...this.score]
     m.events = []
     m.guess = true
@@ -258,6 +305,15 @@ export class Match {
   private serve() {
     const back = this.toward === 1 ? -1 : 1
     this.balls = Array.from({ length: this.terms.balls }, (_, i) => ({ ...this.launch(0, 0, i % 2 ? back : this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }))
+    if (this.terms.stars) {
+      // As far from one player as from the other, and elsewhere for every serve.
+      const x = 0.32 * this.toward
+      const y = (0.12 + 0.12 * this.rnd()) * (this.rnd() < 0.5 ? 1 : -1)
+      this.sky = { ...this.sky, stars: [{ x, y }, { x: -x, y: -y }] }
+    }
+    this.tide = this.toward
+    this.net = this.since = 0
+    this.rainIn = 2.5
     this.toward = back
     this.well = null
     this.wait = 1.1
@@ -265,10 +321,24 @@ export class Match {
   }
 
   /** A shot by the rules of this match. */
-  launch(x: number, y: number, dir: 1 | -1, off: number, kind: ShotKind, m: number, quick = 1): Ball {
-    const b = shoot(x, y, dir, off, kind, m, quick * this.terms.pace)
+  launch(x: number, y: number, dir: 1 | -1, off: number, kind: ShotKind, m: number, quick = 1, r = 0): Ball {
+    // A big ball touches the paddle and the walls earlier.
+    const wall = WALL - r
+    const b = r ? shoot(x - Math.sign(x) * r, clamp(y, -wall, wall), dir, off, kind, m, quick * this.terms.pace) : shoot(x, y, dir, off, kind, m, quick * this.terms.pace)
     b.bend *= this.terms.spin
+    b.r = r
     return b
+  }
+  /** How big a ball is once it has been hit again. */
+  grown(b: Ball) { return Math.min(BIGGEST, b.r + this.terms.grow) }
+  /** Where a ball will arrive and when, by the rules of this match. With `straight`, where it looks as if it will. */
+  trace(b: Ball, straight = false, path?: [number, number][]) { return trace(b, straight, path, this.well, this.sky) }
+
+  /** One meteor for each player, as like each other as a mirror makes them. */
+  private rain() {
+    const x = 0.05 + this.lot() * 0.3
+    const off = 0.3 + this.lot() * 0.6
+    for (const dir of [this.toward, -this.toward] as (1 | -1)[]) this.balls.push({ ...this.launch(x * dir, -WALL, dir, off, 'set', 0, METEOR.fall, METEOR.r), id: ++this.ids, loose: true })
   }
 
   step(a: Input, b: Input) {
@@ -281,8 +351,18 @@ export class Match {
       if (this.wait <= 0) this.events.push({ type: 'serve' })
       return
     }
+    const { motes, every, most, meteors, drifts } = this.terms
+    if (drifts) {
+      const q = (++this.since * TICK * 4) / TIDE % 4
+      const at = q < 1 ? q : q < 3 ? 2 - q : q - 4
+      this.net = this.tide * DRIFT * at * (1.5 - 0.5 * at * at)
+      for (const m of this.motes) m.x = this.net
+    }
+    if (meteors && (this.rainIn -= TICK) <= 0 && this.balls.length < this.terms.balls + 3) {
+      this.rainIn = 7
+      this.rain()
+    }
     this.moteIn -= TICK
-    const { motes, every, most } = this.terms
     if (this.moteIn <= 0 && motes.length && this.motes.length < most) {
       this.moteIn = every
       const kind = motes[Math.floor(this.lot() * motes.length)]
@@ -290,7 +370,7 @@ export class Match {
       let y = (this.lot() - 0.5) * 0.9
       // Where there are many, keep them apart.
       for (let i = 0; i < 9 && most > 2 && this.motes.some((m) => Math.abs(m.y - y) < 0.1); i++) y = (this.lot() - 0.5) * 0.9
-      this.motes.push({ kind, x: 0, y, age: -1.5 })
+      this.motes.push({ kind, x: this.net, y, age: -1.5 })
     }
     for (const m of this.motes) m.age += TICK
     this.motes = this.motes.filter((m) => m.age < 14)
@@ -300,7 +380,7 @@ export class Match {
 
   private move(i: 0 | 1, input: Input) {
     const p = this.p[i]
-    const { lim, walk, tires, refill } = this.terms
+    const { lim, walk, tires, reach, refill } = this.terms
     const to = clamp(input.to / 1000, -lim, lim)
     const d = to - p.y
     p.py = p.y
@@ -331,7 +411,7 @@ export class Match {
       if (p.dash <= 0 || Math.abs(to - p.y) < 0.002) p.dash = 0
     } else if (tires) {
       const rest = this.wait > 0 ? 3 : Math.abs(dy) > 0.0004 ? 0.25 : 1
-      p.stamina = Math.min(1, p.stamina - Math.abs(dy) / REACH + TICK * 0.2 * rest)
+      p.stamina = Math.min(1, p.stamina - Math.abs(dy) / reach + TICK * 0.2 * rest)
       if (p.stamina <= 0) {
         p.stamina = 0
         p.tired = true
@@ -351,29 +431,30 @@ export class Match {
 
   /** True once nothing is left in play. */
   private ball(b: Ball) {
-    if (fly(b, this.well)) this.events.push({ type: 'wall', x: b.x, y: b.y })
+    if (fly(b, this.well, this.sky)) this.events.push({ type: 'wall', x: b.x, y: b.y })
     const by = b.dir > 0 ? 0 : 1
-    for (const m of this.motes) {
+    const near = b.r > 0 ? (0.085 + b.r) * (0.085 + b.r) : 0.0072
+    for (const m of b.loose ? [] : this.motes) {
       const dx = m.x - b.x
       const dy = m.y - b.y
-      if (m.age > 0 && dx * dx + dy * dy < 0.0072) this.take(m, b, by)
+      if (m.age > 0 && dx * dx + dy * dy < near) this.take(m, b, by)
     }
-    if (b.x * b.dir < FACE) return false
+    if (b.x * b.dir < FACE - b.r) return false
     const i = by ? 0 : 1
     const p = this.p[i]
     const { half, deep, refill, gain, cap } = this.terms
-    const reached = half + 0.022
-    if (b.x * b.dir < deep && Math.abs(b.y - p.y) <= reached) {
+    const reached = half + 0.022 + b.r
+    if (b.x * b.dir < deep - b.r && Math.abs(b.y - p.y) <= reached) {
       const m = this.swing(p)
       const kind = shotFor(m, b.dy, p.hot > 0)
       this.rally++
       this.best = Math.max(this.best, this.rally)
-      const quick = (1 + Math.min(cap, this.rally * gain)) * (p.quick > 0 ? 1.3 : 1)
+      const quick = (1 + Math.min(cap, this.rally * gain)) * (p.quick > 0 ? 1.3 : 1) * (b.r < 0 ? METEOR.back : 1)
       if (p.quick > 0) p.quick--
       const dark = p.veil > 0
       if (dark) p.veil--
       if (p.lantern > 0) p.lantern--
-      this.balls[this.balls.indexOf(b)] = { ...this.launch(b.dir * FACE, b.y, b.dir > 0 ? -1 : 1, (b.y - p.y) / reached, kind, m, quick), id: ++this.ids, dark }
+      this.balls[this.balls.indexOf(b)] = { ...this.launch(b.dir * FACE, b.y, b.dir > 0 ? -1 : 1, (b.y - p.y) / reached, kind, m, quick, this.grown(b)), id: ++this.ids, dark }
       p.dash = 0
       p.hot = 0
       // The plain shot pays for the others.
@@ -383,6 +464,10 @@ export class Match {
       }
       this.events.push({ type: 'hit', who: i, kind, x: b.dir * FACE, y: b.y, rally: this.rally })
     } else if (b.x * b.dir > 1.06 && !this.guess) {
+      if (b.loose) {
+        this.balls = this.balls.filter((x) => x !== b)
+        return false
+      }
       this.score[by]++
       this.events.push({ type: 'point', who: by, x: b.x, y: b.y })
       this.balls = this.balls.filter((x) => x !== b)
@@ -391,7 +476,7 @@ export class Match {
         this.balls = []
         this.winner = a > z ? 0 : 1
         this.events.push({ type: 'over', who: this.winner })
-      } else if (this.balls.length) return false
+      } else if (this.balls.some((x) => !x.loose)) return false
       else this.serve()
       this.motes = []
       return true
@@ -410,7 +495,7 @@ export class Match {
       b.quick *= 1.3
       p.quick = 3
     } else if (m.kind === 'lantern') p.lantern = 3
-    else if (m.kind === 'well') this.well = { y: m.y, left: WELL }
+    else if (m.kind === 'well') this.well = { x: m.x, y: m.y, left: WELL }
     else if (m.kind === 'veil') {
       b.dark = true
       p.veil = 2

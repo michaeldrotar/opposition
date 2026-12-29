@@ -1,6 +1,8 @@
 import { dayName, eventOn, EVENTS } from '../core/calendar'
+import { DAILY } from '../core/daily'
 import { change, LEAGUES, START } from '../core/rank'
 import { randoms } from '../core/sim'
+import { todaysRule } from '../play/daily'
 import { drawSky, followWidth } from './sky'
 
 /** The drawings and small tables of the page, which stand still. */
@@ -74,57 +76,40 @@ const mini = (s: string) =>
 const pad = (y: number, z: number) => `<path d="M8 ${y}v26" stroke="#b9d2ff" stroke-width="5"/><path d="M192 ${z}v26" stroke="#ffe2b4" stroke-width="5"/>`,
   bl = (x: number, y: number, c = '#fff') => `<circle cx="${x}" cy="${y}" r="9" fill="${c}" opacity=".3"/><circle cx="${x}" cy="${y}" r="4.5" fill="#fff"/>`,
   pt = (d: string, c = '#5cf0c6') => `<path d="${d}" stroke="${c}" stroke-width="2.5"/>`
+const rule = todaysRule()
+$('today').innerHTML = `Today it’s ${rule.name}. <a href="/play?daily">Play it now</a>`
+/** In the order of the rules. */
 $('days').innerHTML = [
-  [
-    'Twin wells',
-    'Two dark stars bend every shot.',
-    pad(20, 70) + `<g fill="#000" stroke="#ffb65c" stroke-width="1.5"><circle cx="70" cy="78" r="11"/><circle cx="132" cy="42" r="11"/></g>` + pt('M12 32C50 40 40 100 80 98S110 20 138 22S160 70 176 78') + bl(176, 78),
-  ],
-  [
-    'Long night',
-    'Only the ball gives light.',
-    `<rect width="200" height="124" fill="#010205"/><circle cx="118" cy="62" r="42" fill="#1b4b52" opacity=".45"/><circle cx="118" cy="62" r="24" fill="#4aa39c" opacity=".35"/>` + bl(118, 62),
-  ],
-  ['Open sky', 'No walls. Out the top, in at the bottom.', `<path d="M0 4H200M0 120H200" stroke="#07131c" stroke-width="4"/>` + pad(60, 56) + pt('M12 72L78 0M78 124L132 64') + bl(132, 64)],
-  [
-    'Meteor shower',
-    'Small balls rain in. Return what you can.',
-    pad(48, 40) +
-      [
-        [60, 30],
-        [90, 84],
-        [128, 26],
-        [150, 96],
-        [116, 58],
-      ]
-        .map(([x, y]) => pt(`M${x - 24} ${y - 12}L${x} ${y}`, '#ffb65c') + bl(x, y))
-        .join(''),
-  ],
-  ['Low gravity', 'Everything arcs.', pad(76, 66) + pt('M12 88Q92 -44 182 78') + bl(98, 20)],
-  ['Heavy legs', 'Half the stamina, twice the bursts.', pad(80, 20) + `<path d="M8 74V22" stroke="#ffb65c" stroke-width="5" opacity=".45" stroke-dasharray="1 9"/>` + pt('M186 32L24 88', '#ffb65c') + bl(60, 75)],
-  [
-    'Snowball',
-    'The ball grows with every hit.',
-    pad(40, 60) +
-      [
-        [40, 58, 4],
-        [76, 40, 7],
-        [116, 66, 11],
-        [156, 78, 16],
-      ]
-        .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#e6f2ff" opacity="${0.35 + r / 28}"/>`)
-        .join(''),
-  ],
-  [
-    'Moving net',
-    'The centre line drifts, and power-ups go with it.',
-    `<path d="M100 8V118" stroke="#07131c" stroke-width="4"/><path d="M58 8V118" stroke="#6fa4ea" stroke-dasharray="7 7"/><path d="M96 62H68m6-6l-6 6l6 6" stroke="#6fa4ea" stroke-width="2"/>` +
-      pad(30, 60) +
-      `<circle cx="58" cy="90" r="9" stroke="#b373ff" stroke-width="2"/>` +
-      bl(140, 48),
-  ],
+  pad(20, 70) + `<g fill="#000" stroke="#ffb65c" stroke-width="1.5"><circle cx="70" cy="78" r="11"/><circle cx="132" cy="42" r="11"/></g>` + pt('M12 32C50 40 40 100 80 98S110 20 138 22S160 70 176 78') + bl(176, 78),
+  `<rect width="200" height="124" fill="#010205"/><circle cx="118" cy="62" r="42" fill="#1b4b52" opacity=".45"/><circle cx="118" cy="62" r="24" fill="#4aa39c" opacity=".35"/>` + bl(118, 62),
+  `<path d="M0 4H200M0 120H200" stroke="#07131c" stroke-width="4"/>` + pad(60, 56) + pt('M12 72L78 0M78 124L132 64') + bl(132, 64),
+  pad(48, 40) +
+    [
+      [60, 30],
+      [90, 84],
+      [128, 26],
+      [150, 96],
+      [116, 58],
+    ]
+      .map(([x, y]) => pt(`M${x - 24} ${y - 12}L${x} ${y}`, '#ffb65c') + bl(x, y))
+      .join(''),
+  pad(76, 66) + pt('M12 88Q92 -44 182 78') + bl(98, 20),
+  pad(80, 20) + `<path d="M8 74V22" stroke="#ffb65c" stroke-width="5" opacity=".45" stroke-dasharray="1 9"/>` + pt('M186 32L24 88', '#ffb65c') + bl(60, 75),
+  pad(40, 60) +
+    [
+      [40, 58, 4],
+      [76, 40, 7],
+      [116, 66, 11],
+      [156, 78, 16],
+    ]
+      .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#e6f2ff" opacity="${0.35 + r / 28}"/>`)
+      .join(''),
+  `<path d="M100 8V118" stroke="#07131c" stroke-width="4"/><path d="M58 8V118" stroke="#6fa4ea" stroke-dasharray="7 7"/><path d="M96 62H68m6-6l-6 6l6 6" stroke="#6fa4ea" stroke-width="2"/>` +
+    pad(30, 60) +
+    `<circle cx="58" cy="90" r="9" stroke="#b373ff" stroke-width="2"/>` +
+    bl(140, 48),
 ]
-  .map(([n, d, s]) => `<div>${mini(s)}<h3>${n}</h3><p>${d}</p></div>`)
+  .map((s, i) => `<div${DAILY[i] === rule ? ' class="now"' : ''}>${mini(s)}<h3>${DAILY[i].name}${DAILY[i] === rule ? ' <small>Today</small>' : ''}</h3><p>${DAILY[i].about}</p></div>`)
   .join('')
 
 const R = randoms(9),
