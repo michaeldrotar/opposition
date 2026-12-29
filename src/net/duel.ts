@@ -218,7 +218,7 @@ export class Duel {
     const v = m.copy()
     v.events = m.events
     const foe = v.p[1]
-    const { lim } = v.terms
+    const { lim } = v
     foe.y = Math.max(-lim, Math.min(lim, foe.y + this.off.foe))
     foe.py = Math.max(-lim, Math.min(lim, foe.py + this.off.foe))
     for (const b of v.balls) {

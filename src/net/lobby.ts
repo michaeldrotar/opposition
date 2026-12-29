@@ -69,7 +69,7 @@ export class Seat {
   private id = ''
   /** What a ranked match is signed with. */
   keys: CryptoKeyPair | null = null
-  /** `custom`: what a game hosted from here changes about the rules, and `mode` whether that is the daily rule. */
+  /** `custom`: what a game hosted from here changes about the rules, and `mode` what kind of game that is. */
   constructor(private name: string, private custom?: string, private mode?: GameMode) {}
 
   async take(way: Way): Promise<RoomResponse> {

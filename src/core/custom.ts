@@ -29,7 +29,11 @@ export const OPTIONS = {
   gravity: { label: 'Gravity', choices: [['normal', 'None'], ['low', 'Low', 'Low gravity']] },
   growth: { label: 'Ball size', choices: [['normal', 'Normal'], ['grows', 'Grows with every hit', 'Snowball']] },
   net: { label: 'Centre line', choices: [['normal', 'Still'], ['drifts', 'Drifts', 'Moving net']] },
+  /** Not on the Custom game screen: Together is a game of its own. */
+  mode: { label: 'Kind of game', choices: [['normal', 'Against each other'], ['together', 'Together', 'Together']] },
 } as const
+/** The text of a game of Together. It has no other choices, so that every rally can be compared. */
+export const TOGETHER = 'mode:together'
 
 export type Option = keyof typeof OPTIONS
 export type Options = { [K in Option]: (typeof OPTIONS)[K]['choices'][number][0] }
@@ -63,6 +67,7 @@ export const writeOptions = (o: Options) => KEYS.filter((key) => o[key] !== 'nor
 /** Only the choices that make a difference. The same game always has the same text, and the standard game has none. */
 export const customOf = (text?: string) => {
   const o = readOptions(text)
+  if (o.mode === 'together') return TOGETHER
   return writeOptions({ ...o, ...Object.fromEntries(moot(o).map((key) => [key, 'normal'])) })
 }
 /** Each change, for people to read. None for the standard game. */

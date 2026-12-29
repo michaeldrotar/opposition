@@ -9,6 +9,7 @@
     "start": "vite preview --port 5292 --strictPort",
     "test": "vitest run",
     "ladder": "tsx scripts/ladder.ts",
+    "together": "tsx scripts/together.ts",
     "media": "tsx scripts/media.ts"
   },
   "dependencies": {

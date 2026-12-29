@@ -180,8 +180,14 @@ export const shotFor = (m: number, dy: number, boosted: boolean): ShotKind =>
 function termsOf(custom: string) {
   const o = readOptions(custom)
   const idle: string[] = moot(o)
+  const together = o.mode === 'together'
   const half = HALF * { small: 0.6, normal: 1, large: 1.6 }[o.size]
   return {
+    /** The two players share one rally, and a ball that gets past either of them ends it. `rally` is what they have reached. */
+    together,
+    /** Together starts gently: paddles are this much longer, and shrink to the normal size over so many hits. */
+    long: together ? 1.25 : 0,
+    shrink: 50,
     /** Half of a paddle, and how far its middle can go. */
     half,
     lim: o.size === 'normal' ? LIM : W - 0.02 - half,
@@ -192,14 +198,15 @@ function termsOf(custom: string) {
     reach: o.stamina === 'half' ? REACH / 2 : REACH,
     /** Seconds until a burst is back. 0: there are none. */
     refill: { off: 0, normal: 11, double: 5.5, fast: 3 }[o.burst],
-    motes: MOTES.filter((kind) => o[kind] === 'normal' && !idle.includes(kind)),
+    /** Together has only those that help, and each helps both players. */
+    motes: together ? (['charge', 'lantern'] as MoteKind[]) : MOTES.filter((kind) => o[kind] === 'normal' && !idle.includes(kind)),
     /** Seconds between two power-ups, and how many can wait on the court. */
     every: { rare: 12, normal: 5, often: 1.5 }[o.often],
     most: { rare: 1, normal: 2, often: 5 }[o.often],
-    pace: { slow: 0.7, normal: 1, fast: 1.35, faster: 1.7 }[o.ball],
+    pace: together ? 0.6 : { slow: 0.7, normal: 1, fast: 1.35, faster: 1.7 }[o.ball],
     /** How much faster every hit of a rally makes the ball, and the most that adds up to. */
-    gain: { off: 0, normal: 0.015, fast: 0.04 }[o.rally],
-    cap: o.rally === 'fast' ? 0.8 : 0.45,
+    gain: together ? 0.045 : { off: 0, normal: 0.015, fast: 0.04 }[o.rally],
+    cap: together ? 5.6 : o.rally === 'fast' ? 0.8 : 0.45,
     balls: { normal: 1, 2: 2, 3: 3 }[o.balls],
     spin: { off: 0, normal: 1, wild: 2 }[o.spin],
     /** Only the ball gives light, so nothing marks where it lands. */
@@ -212,7 +219,7 @@ function termsOf(custom: string) {
     /** How much every hit adds to the ball. */
     grow: o.growth === 'grows' ? 0.012 : 0,
     drifts: o.net === 'drifts' && !idle.includes('net'),
-    points: o.points === 'normal' ? 0 : Number(o.points),
+    points: together ? 1 : o.points === 'normal' ? 0 : Number(o.points),
     /** Ticks until time is up. */
     time: o.time === 'normal' ? Infinity : Number(o.time) * 60 * 60,
     /** How far behind the paddle's face a ball can still be hit. A custom ball can be fast enough to skip the usual stretch in one tick. */
@@ -248,6 +255,7 @@ export class Match {
   rally = 0
   best = 0
   tick = 0
+  /** Set once the match is over. In Together it only says that, because nobody wins. */
   winner: 0 | 1 | null = null
   private dice: number
   /** Dice for the power-ups alone. `null`: they share the ones for the serves, so that taking longer over a point changes what comes next. */
@@ -277,6 +285,13 @@ export class Match {
 
   /** Seconds left of a time limit. The rally that is still going then is played out, and if that makes it even, the next point wins. */
   get left() { return Math.max(0, this.terms.time - this.tick) * TICK }
+
+  /** Half of a paddle right now, and how far its middle can go. */
+  get half() {
+    const { half, long, shrink } = this.terms
+    return long ? half * (1 + long * Math.max(0, 1 - this.rally / shrink)) : half
+  }
+  get lim() { return this.terms.long ? W - 0.02 - this.half : this.terms.lim }
 
   private rnd() {
     return roll((this.dice = advance(this.dice)))
@@ -380,7 +395,8 @@ export class Match {
 
   private move(i: 0 | 1, input: Input) {
     const p = this.p[i]
-    const { lim, walk, tires, reach, refill } = this.terms
+    const { walk, tires, reach, refill } = this.terms
+    const { lim } = this
     const to = clamp(input.to / 1000, -lim, lim)
     const d = to - p.y
     p.py = p.y
@@ -442,8 +458,8 @@ export class Match {
     if (b.x * b.dir < FACE - b.r) return false
     const i = by ? 0 : 1
     const p = this.p[i]
-    const { half, deep, refill, gain, cap } = this.terms
-    const reached = half + 0.022 + b.r
+    const { deep, refill, gain, cap } = this.terms
+    const reached = this.half + 0.022 + b.r
     if (b.x * b.dir < deep - b.r && Math.abs(b.y - p.y) <= reached) {
       const m = this.swing(p)
       const kind = shotFor(m, b.dy, p.hot > 0)
@@ -486,15 +502,16 @@ export class Match {
 
   private take(m: Mote, b: Ball, who: 0 | 1) {
     const p = this.p[who]
+    const helped = this.terms.together ? this.p : [p]
     m.age = 99
-    if (m.kind === 'charge') {
+    if (m.kind === 'charge') for (const p of helped) {
       p.charge = this.terms.refill && 1
       p.stamina = 1
       p.tired = false
     } else if (m.kind === 'quicken') {
       b.quick *= 1.3
       p.quick = 3
-    } else if (m.kind === 'lantern') p.lantern = 3
+    } else if (m.kind === 'lantern') for (const p of helped) p.lantern = 3
     else if (m.kind === 'well') this.well = { x: m.x, y: m.y, left: WELL }
     else if (m.kind === 'veil') {
       b.dark = true

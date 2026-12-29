@@ -81,7 +81,7 @@ export class Hands {
   }
 
   /** Once per tick. */
-  read({ p: [me], terms: { lim, walk } }: Match): Input {
+  read({ p: [me], lim, terms: { walk } }: Match): Input {
     const dir = Number(this.down) - Number(this.up)
     const y = this.target ?? (walk === Infinity ? me.y + dir * KEYS * TICK : dir ? dir * lim : me.y)
     const burst = this.pressed

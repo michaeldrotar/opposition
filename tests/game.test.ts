@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { leaseMs, toCode, type Room } from '../src/net/room'
+import { TOGETHER } from '../src/core/custom'
+import { leaseMs, toCode, type GameMode, type Room } from '../src/net/room'
 import { database } from './convex'
 
 const { games } = api
@@ -58,10 +59,10 @@ it('tells everybody what a custom game changes before they join', async () => {
   expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom })
 })
 
-it('tells everybody that a game is of the daily rule, if it is', async () => {
-  const hosting = async (token: string, custom: string) => (await db.mutation(games.host, { token, name: 'Teal Falcon', custom, mode: 'daily' })) as Room
-  const { id, code, custom, mode } = await hosting(third, 'walls:off')
-  expect([custom, mode]).toEqual(['walls:off', 'daily'])
+it.each([['daily', 'walls:off'], ['together', TOGETHER]] as [GameMode, string][])('tells everybody that a game is %s, if it is', async (kind, rules) => {
+  const hosting = async (token: string, custom: string) => (await db.mutation(games.host, { token, name: 'Teal Falcon', custom, mode: kind })) as Room
+  const { id, code, custom, mode } = await hosting(third, rules)
+  expect([custom, mode]).toEqual([rules, kind])
   expect(await list()).toContainEqual({ id, name: 'Teal Falcon', custom, mode })
   expect(await db.query(games.invitation, { code: code! })).toMatchObject({ custom, mode })
   expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom, mode })

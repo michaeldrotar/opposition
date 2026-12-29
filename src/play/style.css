@@ -169,7 +169,6 @@ body[data-mode='play']:not(.touch) #view { cursor: none; }
 .chips span { padding: 1px 10px 2px; border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); border-radius: 12px; color: var(--ink); background: rgba(12, 22, 48, 0.8); }
 .ranks .chips { grid-column: 2 / -1; margin: 4px 0 3px; }
 .found .chips { margin-bottom: 18px; }
-.pair [data-do='custom'] { grid-column: 1 / -1; }
 .rules .choice { margin-top: 12px; }
 .rules .choice div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
 .rules .choice button { padding: 6px 4px; line-height: 1.15; }
@@ -182,6 +181,12 @@ body[data-mode='play']:not(.touch) #view { cursor: none; }
 .go .row { flex-wrap: nowrap; gap: 8px; margin-top: 10px; }
 .go .row button { flex: 1; padding-inline: 4px; font-size: 15px; }
 .burstless :is(#burst, #legend div:nth-child(2)) { display: none !important; }
+
+/* One rally has no next point. */
+.together [data-do='skip'] { display: none; }
+.with { margin-top: 6px; }
+.bests { margin-top: 10px; }
+.bests b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* An event, on the start screen and on the screen about them, and what a match earned. */
 .event { display: block; width: 100%; margin-top: 8px; padding: 8px 14px 10px; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 12px; background: rgba(255, 190, 110, 0.09); text-align: left; line-height: 1.3; }

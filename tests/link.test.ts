@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { ARRIVAL, Duel } from '../src/net/duel'
 import { Link } from '../src/net/link'
 import { followGames } from '../src/net/lobby'
 import type { OpenGame } from '../src/net/room'
+import { Session, type Ending } from '../src/net/session'
 import { database } from './convex'
 
 let db: ReturnType<typeof database>
@@ -39,7 +41,7 @@ vi.mock('convex/browser', () => {
 
 /** Two browsers on one network. While `cut`, nothing gets from one to the other. */
 let cut = false
-let offered: FakeRtc
+let offered: FakeRtc | undefined
 class FakeChannel {
   readyState = 'connecting'
   bufferedAmount = 0
@@ -75,6 +77,7 @@ let answering: FakeRtc
 beforeEach(() => {
   vi.useFakeTimers()
   cut = false
+  offered = undefined
   db = database()
   vi.stubGlobal('addEventListener', () => {})
   vi.stubGlobal('removeEventListener', () => {})
@@ -113,4 +116,30 @@ it('brings two players together, rarely asks the website during a match, and tri
   cut = true
   await wait(8000)
   expect(links.map((l) => l.path)).toEqual(['Via server', 'Via server'])
+})
+
+it('tells both players that their versions differ, whoever notices first', async () => {
+  const ends: Ending[] = []
+  const sessions: Session[] = []
+  const play = (name: string, way: ConstructorParameters<typeof Session>[1], begin = () => {}) => {
+    const session = new Session(name, way, { change() {}, begin, end: (why) => { ends.push(why); sessions.splice(sessions.indexOf(session), 1) } })
+    sessions.push(session)
+  }
+  const wait = async (ms: number) => {
+    for (let t = 0; t < ms; t += 20) {
+      for (const s of [...sessions]) {
+        s.beat()
+        s.duel?.step({ to: 0, burst: false })
+      }
+      await vi.advanceTimersByTimeAsync(20)
+    }
+  }
+  play('Blue Hippopotamus', 'host')
+  let games: OpenGame[] | null = null
+  followGames((found) => { games = found })
+  await vi.waitUntil(async () => { await wait(20); return games?.length }, 10_000)
+  // The guest's page plays by other rules.
+  play('Red Otter', { join: games![0].id }, () => { sessions[1].duel = new Duel(1, true, 7, ARRIVAL, 'guide:off') })
+  await wait(20_000)
+  expect(ends).toEqual(['split', 'split'])
 })
