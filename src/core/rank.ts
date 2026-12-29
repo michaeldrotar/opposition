@@ -1,3 +1,5 @@
+import { STARS } from './stars'
+
 /** Ratings. A win and a defeat against the same player cancel out, so trading wins gets nobody anywhere. */
 export const START = 1000
 /** Matches before a player gets a league and a place on the leaderboard. */
@@ -29,15 +31,7 @@ export const seasonKey = (season: number) => `${Math.floor(season / 4)}-${(seaso
 /** Every season so far, the latest first. */
 export const seasonsUntil = (now: number) => Array.from({ length: seasonOf(now) - FIRST + 1 }, (_, i) => seasonOf(now) - i)
 
-/** Real stars, from the hottest to the coolest. The bots have the same names, so always say that this is a rank. */
-export const LEAGUES: { name: string; kind: string; color: string; from: number }[] = [
-  { name: 'Alnitak', kind: 'Blue giant', color: '#6f9bff', from: 1400 },
-  { name: 'Rigel', kind: 'Blue-white', color: '#a6c4ff', from: 1250 },
-  { name: 'Vega', kind: 'White', color: '#dfe8ff', from: 1150 },
-  { name: 'Procyon', kind: 'Pale yellow', color: '#fff3d0', from: 1050 },
-  { name: 'Sol', kind: 'Yellow', color: '#ffd766', from: 950 },
-  { name: 'Arcturus', kind: 'Orange', color: '#ff9a4d', from: 850 },
-  { name: 'Proxima', kind: 'Red dwarf', color: '#ff5a3c', from: -Infinity },
-]
+/** From the hottest star to the coolest, with the rating that each begins at. The bots have the same names, so always say that this is a rank. */
+export const LEAGUES = [1400, 1250, 1150, 1050, 950, 850, -Infinity].map((from, i) => ({ ...STARS.at(-1 - i)!, from }))
 export const leagueOf = (rating: number) => LEAGUES.find((l) => rating >= l.from)!.name
 export const starColor = (league?: string) => LEAGUES.find((l) => l.name === league)?.color
