@@ -4,7 +4,7 @@ import '@fontsource-variable/fraunces'
 import { Sound } from '../audio/sound'
 import { Gfx, type RGB } from '../gfx/gfx'
 import { Bot, FIRST, LAST, LEVELS, MANY } from '../core/bots'
-import { customOf, madeOf } from '../core/custom'
+import { changesOf, customOf, madeOf, type Option } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
@@ -20,13 +20,15 @@ import { Session, type Ending } from '../net/session'
 import { Court, YOU } from './court'
 import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
+import { filterForm, fits, sift, siftedBy } from './filter'
 import { alike, leaves, named, opens, stands, waits, type Lobby, type Stage } from './lobbies'
 import { opponents } from './opponents'
 import { Pad } from './pad'
 import { paddles } from './paddles'
 import { pausing } from './pausing'
 import { press, rulesForm, sameCourt, slide } from './rules'
-import { nameIcons, tags } from './tags'
+import { picks, shelfOf, starred, used, type Shelf } from './shelf'
+import { fit, nameIcons, tags } from './tags'
 import { about, earns, prize, rewards, teaser, thisWeek, turned, weeklyScreen } from './weekly'
 import './style.css'
 
@@ -36,13 +38,16 @@ type Mode = 'home' | 'versus' | 'code' | 'bots' | 'custom' | 'weekly' | 'online'
 type Root = 'versus' | 'custom' | GameMode
 const MENUS: Mode[] = ['home', 'versus', 'code', 'bots', 'custom', 'weekly', 'online', 'invite', 'account', 'wait', 'lost']
 /** `cosmetics` holds the ones that were earned, and whether each is turned on. */
-interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; rumble: boolean; taught: string[]; custom: string; cosmetics: Partial<Record<Cosmetic, boolean>> }
+interface Saved extends Shelf { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; rumble: boolean; taught: string[]; cosmetics: Partial<Record<Cosmetic, boolean>> }
 
 const TITLE = 'Opposition · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], custom: '', cosmetics: {} })
+const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], favorites: [], recent: [], cosmetics: {} })
 const saved: Saved = (() => {
-  try { return { ...blank(), ...JSON.parse(localStorage.getItem('opposition') ?? '{}') } } catch { return blank() }
+  try {
+    const { custom, ...kept } = JSON.parse(localStorage.getItem('opposition') ?? '{}')
+    return { ...blank(), ...kept, ...shelfOf({ ...kept, custom }) }
+  } catch { return blank() }
 })()
 if (!isName(saved.name)) saved.name = randomName()
 const save = () => { try { localStorage.setItem('opposition', JSON.stringify(saved)) } catch { /* A private window forgets. */ } }
@@ -54,6 +59,7 @@ const ICON = {
   custom: '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg>',
   week: '<svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500V6M15.500 3.500V6"/><circle cx="12" cy="15.200" r="1.600"/></svg>',
   add: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  filter: '<svg viewBox="0 0 24 24"><path d="M4 6.500h16M7 12h10M10 17.500h4"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5l11 7l-11 7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
   here: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4.500 4-6 7.500-6s6.500 1.500 7.500 6"/></svg>',
@@ -132,8 +138,13 @@ function start() {
   /** What the next match changes about the rules, and what the last online game does. Empty for the standard game. */
   let custom = ''
   let hosted = ''
-  /** The rules on the screen to make a game. Those from a link are saved only once the player uses or changes them. */
+  /** The rules on the screen to make a game. */
   let form = ''
+  /** The saved settings as they were when that screen opened. They keep their places until it closes, whatever happens to their stars. */
+  let shelf: Shelf = saved
+  /** What the open games on the list have to have, and whether that is being chosen. */
+  let filter = ''
+  let filtering = false
   /** The screens those were chosen on, for the way back. */
   let root: Root = 'versus'
   let hostedRoot: Root = 'versus'
@@ -265,6 +276,7 @@ function start() {
     const typing = document.activeElement?.id === 'code'
     const typed = document.querySelector<HTMLInputElement>('#code')
     sheet.innerHTML = html
+    fit(sheet)
     $('tip').hidden = true
     sheet.scrollTop = fresh ? 0 : top
     const input = document.querySelector<HTMLInputElement>('#code')
@@ -392,22 +404,26 @@ function start() {
         return `<button data-level="${i}" ${i === saved.level ? 'data-first' : ''} style="--c:${l.color};--s:${12 + i * 3}px"><i></i><b>${l.name} <span>${l.label}</span></b><small>${l.about}</small><em>${won + lost && !custom ? `${won}–${lost}` : ''}</em></button>`
       }).join('')}</div>
     </section>`
-  /** The games whose changes are spelled out. */
+  /** The games whose changes are spelled out, and the lists that are shown in full. */
   const spelled = new Set<string>()
   /** What a game changes about the rules. `id` tells the games on a screen apart. */
-  const chips = (custom?: string, sort?: GameMode, id = 'game') => (!custom ? '' : sort ? `<span class="chips"><span>Weekly challenge</span><span>${ruleBy(custom)?.name ?? custom}</span></span>` : tags(custom, id, spelled.has(`tags-${id}`)))
+  const chips = (custom?: string, sort?: GameMode, id = 'game') => (!custom ? '' : sort ? `<span class="chips"><span>Weekly challenge</span><span>${ruleBy(custom)?.name ?? custom}</span></span>` : tags(changesOf(custom), id, spelled.has(`tags-${id}`), id !== 'game'))
   const rules = () => `
     <section class="card menu rules">${back}
       <h2>Create a game</h2>
-      <p>The match you see plays by these rules.</p>${rulesForm(form)}
+      <p>The match you see plays by these rules.</p>
+      ${kept('Favorites', shelf.favorites, 'fill', form, !!shelf.recent.length, true)}${kept('Recent', shelf.recent, 'fill', form, !!shelf.favorites.length, true)}${rulesForm(form)}
       <div class="go">
         <div class="row"><button data-do="${canMeet ? 'anybody' : 'bots'}" data-first class="main">${canMeet ? 'Create lobby' : 'Play against AI'}</button></div>
       </div>
     </section>`
+  /** One line of saved settings, or two if there is no `other` list. */
+  const kept = (title: string, texts: string[], does: string, on: string, other: boolean, stars = false) =>
+    picks(title, texts, does, customOf(on), other ? 2 : 4, spelled.has(`more:${title.toLowerCase()}`), stars ? saved.favorites : undefined)
+  const keep = (next: Shelf) => { Object.assign(saved, next); save() }
   function choose(text: string) {
-    saved.custom = form = text
+    form = text
     custom = customOf(text)
-    save()
   }
   function adopt(text: string) {
     choose(text)
@@ -482,14 +498,23 @@ function start() {
       <p>Connecting. This takes a few seconds.</p>
       <div class="pulse"></div>
     </section>`
-    const list = (games ?? []).filter((g) => g.custom && !g.mode && g.id !== online?.link.room?.id)
-    const none = !reached ? 'The open games can’t be reached. Trying again…' : !games ? 'Looking for open games…' : list.length ? '' : 'Nobody has a custom game open right now. Yours would be the first.'
+    const open = (games ?? []).filter((g) => g.custom && !g.mode && g.id !== online?.link.room?.id)
+    const list = open.filter((g) => fits(g.custom, filter))
+    if (filtering) return `
+    <section class="card menu rules">${back}
+      <h2>Filter games</h2>
+      <p>See only the open games that have all of this.</p>
+      ${kept('Favorites', saved.favorites, 'like', filter, false)}${filterForm(filter)}
+      <div class="go"><div class="row">${filter && games && !list.length ? '<button data-do="make" class="main">Create this game</button>' : ''}<button data-do="sifted" data-first${filter && games && !list.length ? '' : ' class="main"'}>${!games ? 'Show games' : list.length ? `Show ${list.length} game${list.length > 1 ? 's' : ''}` : 'No such game yet'}</button></div></div>
+    </section>`
+    const none = !reached ? 'The open games can’t be reached. Trying again…' : !games ? 'Looking for open games…' : list.length ? '' : filter ? 'No open game has all of this. Create it, and whoever wants to play it can join you.' : 'Nobody has a custom game open right now. Yours would be the first.'
     return `
     <section class="card menu">${back}
       <h2>Custom</h2>
-      <div class="ways"><button data-do="custom" data-first class="main">${ICON.add}<b>Create a game</b><small>Choose the rules, then open it to anybody or a friend</small></button></div>
-      <h3 class="title games">Open games<span role="status">${list.length ? `${list.length} to join` : ''}</span></h3>
-      <p role="status">${none}</p>
+      <div class="ways"><button data-do="create" data-first class="main">${ICON.add}<b>Create a game</b><small>Choose the rules, then open it to anybody or a friend</small></button></div>
+      <h3 class="title games">Open games<span role="status">${filter && open.length ? `${list.length} of ${open.length}` : list.length ? `${list.length} to join` : ''}</span></h3>
+      <div class="sift"><button data-do="filter"${filter ? ' class="main"' : ''}>${ICON.filter}Filter</button>${filter ? `${tags(siftedBy(filter), 'filter', spelled.has('tags-filter'), true, 'Only games with')}<button data-do="clear" class="link">Clear</button>` : ''}</div>
+      <p role="status">${none}</p>${none && filter && games ? '<div class="row"><button data-do="make" class="main">Create this game</button></div>' : ''}
       <div class="ranks">${list.map((g) => `<div class="game" style="--c:${colorOf(g.name)};--s:16px"><button data-join="${g.id}" aria-describedby="tags-${g.id}"><i></i><b>${g.name}</b><em>Join</em></button>${chips(g.custom, undefined, g.id)}</div>`).join('')}</div>
     </section>`
   }
@@ -570,7 +595,7 @@ function start() {
   const warning = () => (online?.ranked?.counts ? ' Leaving counts as a defeat.' : '')
   const stay = () => `<div class="row">${online?.duel?.canStay ? '<button data-do="stay" class="main">I need more time</button>' : '<button aria-disabled="true">No more time left</button>'}</div>`
   /** What to change about a match against a bot. One step up from there is the other. */
-  const change = () => (match.custom && !sort ? '<button data-do="custom">Change rules</button>' : '<button data-do="bots">Change rival</button>')
+  const change = () => (match.custom && !sort ? '<button data-do="change">Change rules</button>' : '<button data-do="bots">Change rival</button>')
   const pause = () => {
     const duel = online?.duel
     const foe = rival?.name
@@ -706,6 +731,7 @@ function start() {
     const what = { ...(rules && { rules }), ...(sort && { mode: sort }) }
     save()
     if (!tries) since = performance.now()
+    if (!tries && typeof to === 'string' && !sort) keep(used(saved, rules))
     if (!tries) report('player_searched', { way: typeof to === 'string' ? to : 'join', ...what })
     let found = false
     const session: Session = new Session(saved.name, way, {
@@ -816,6 +842,7 @@ function start() {
     ask = holder = null
     asking = staying = aside = ended = late = false
     searching = !rival && waiting()
+    if (!playing()) keep(used(saved, tape.setup.custom ?? ''))
     report('match_started', { ...kind(), rematch })
     show(to)
   }
@@ -922,7 +949,8 @@ function start() {
       if (holder === 1) ask = null
       if (mode !== 'home') step()
       paint(true)
-    } else if (mode === 'found') step()
+    } else if (filtering && mode === 'online' && !joins()) does.sifted()
+    else if (mode === 'found') step()
     else if (mode === 'play') hold()
     else if (mode === 'replay') leave()
     else if (!rival && (mode === 'pause' || mode === 'over')) {
@@ -966,7 +994,14 @@ function start() {
     code: () => { wrong = ''; visit('code') },
     bots: () => { meanwhile = false; if (!waiting()) quit(); rival = null; backdrop(custom); show('bots') },
     practice: () => { sameAgain(); does.bots(); meanwhile = true },
-    custom: () => { form = madeOf(saved.custom); visit('custom', form) },
+    custom: () => { shelf = { favorites: saved.favorites, recent: saved.recent }; visit('custom', customOf(form)) },
+    /** By the standard rules at first, by those of the last match, or by what no open game has. */
+    create: () => { form = ''; does.custom() },
+    change: () => { form = match.custom; does.custom() },
+    make: () => { form = madeOf(filter); does.custom() },
+    filter: () => { filtering = true; step(); paint(true) },
+    sifted: () => { filtering = false; step(); paint(true); focusOn('filter') },
+    clear: () => { filter = ''; paint(); if (!filtering) focusOn('filter') },
     weekly: () => {
       if (!waiting()) quit()
       rival = null
@@ -1013,7 +1048,7 @@ function start() {
       then()
     },
     stop: () => { quit(); if (held) show('pause'); else if (mode === 'wait') whence(); else paint() },
-    online: () => { if (!canMeet) return does.custom(); games = null; visit('online'); look() },
+    online: () => { if (!canMeet) return does.create(); games = null; filtering = false; visit('online'); look() },
     rank: () => {
       shut = false
       visit(account === 'in' ? 'versus' : 'account')
@@ -1059,6 +1094,19 @@ function start() {
       court.clear()
     },
   }
+  const focusOn = (act: string) => $('sheet').querySelector<HTMLElement>(`[data-do="${act}"]`)?.focus({ focusVisible: hands.means === 'keys' } as FocusOptions)
+  /** A button about one choice or one setting, which its name has after a colon. */
+  function turn(act: string) {
+    const what = act.slice(0, act.indexOf(':'))
+    const which = act.slice(what.length + 1)
+    if (what === 'fill') return adopt(which)
+    if (what === 'star') keep(starred(shelf, saved, which))
+    else if (what === 'more') { if (!spelled.delete(act)) spelled.add(act) }
+    else if (what === 'like') filter = customOf(filter) === which ? '' : which
+    else if (what === 'want') filter = sift(filter, ...(which.split(':') as [Option, string]))
+    else return adopt(press(act, form))
+    paint()
+  }
   $('ui').addEventListener('click', (e) => {
     const link = (e.target as Element).closest('a')
     const b = (e.target as Element).closest('button')
@@ -1071,17 +1119,16 @@ function start() {
     if (b.dataset.level) begin(+b.dataset.level)
     else if (b.dataset.join) { const game = games?.find((g) => g.id === b.dataset.join); if (game) joinGame(game, 'online') }
     else if (b.classList.contains('tags')) { if (!spelled.delete(b.id)) spelled.add(b.id); paint() }
-    else if (b.dataset.do?.includes(':')) adopt(press(b.dataset.do, form))
-    else if (b.dataset.do) {
-      if (mode === 'custom' && b.classList.contains('main')) choose(form)
-      does[b.dataset.do]()
-    }
+    else if (b.dataset.do?.includes(':')) turn(b.dataset.do)
+    else if (b.dataset.do) does[b.dataset.do]()
   })
   nameIcons($('ui'), $('tip'))
+  new ResizeObserver(() => fit($('sheet'))).observe($('sheet'))
   $('ui').addEventListener('input', ({ target }) => {
     if (!(target instanceof HTMLInputElement) || target.type !== 'range') return
     choose(slide(target, form))
     match.adjust(custom)
+    for (const b of $('sheet').querySelectorAll<HTMLElement>('[data-do^="fill:"]')) b.setAttribute('aria-pressed', String(b.dataset.do === `fill:${custom}`))
     painted = rules()
   })
   $('ui').addEventListener('submit', (e) => {
@@ -1345,7 +1392,7 @@ function start() {
   if (tried !== null) {
     history.replaceState(history.state, '', location.pathname)
     form = madeOf(tried)
-    visit('custom', form)
+    does.custom()
   }
   const code = canMeet && toCode(asked)
   if (code) {

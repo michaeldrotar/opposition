@@ -10,26 +10,18 @@ describe('the buttons that set the rules', () => {
     expect(after('ball:165, size:60', 'set:ball:normal')).toBe('size:60')
     expect(after('points:9, ball:165, stars:twin', 'reset:')).toBe('')
   })
-  it('switch an anomaly or a power-up on and off', () => {
+  it('switch an anomaly on and off', () => {
     expect(after('', 'anomaly:wells', 'anomaly:night', 'anomaly:wells')).toBe('light:ball')
-    expect(after('', 'kind:veil', 'kind:split', 'kind:veil')).toBe('split:off')
   })
-  it('do nothing for what needs power-ups while there are none, and remember what was left out', () => {
-    expect(after('powerups:off, veil:off', 'kind:veil', 'kind:split', 'anomaly:net')).toBe('powerups:off, veil:off')
-    expect(after('powerups:off, veil:off', 'set:powerups:often')).toBe('powerups:often, veil:off')
+  it('do nothing for what needs power-ups while there are none', () => {
+    expect(after('powerups:off', 'anomaly:net')).toBe('powerups:off')
   })
-  it('bring all power-ups back once every one was left out', () => {
-    const none = after('', 'kind:quicken', 'kind:split', 'kind:charge', 'kind:lantern', 'kind:well', 'kind:veil')
-    expect(after(none, 'set:powerups:rare')).toBe('powerups:rare')
-  })
-  it('bring one group back to its default and leave the rest', () => {
-    const rules = 'ball:165, spin:wild, powerups:often, veil:off, stars:twin'
-    expect(after(rules, 'reset:anomalies')).toBe('ball:165, powerups:often, veil:off')
-    expect(after(rules, 'reset:kinds')).toBe('ball:165, spin:wild, powerups:often, stars:twin')
+  it('bring the anomalies back to their default and leave the rest', () => {
+    expect(after('ball:165, spin:wild, powerups:half, stars:twin', 'reset:anomalies')).toBe('ball:165, powerups:half')
   })
 })
 
 it('the match behind the screen can go on unless something came to the court or left it', () => {
   expect(sameCourt('stars:twin', 'points:9, ball:60, paddle:200, size:60, stamina:off, boosts:3, stars:twin')).toBe(true)
-  for (const other of ['', 'stars:twin, spin:wild', 'powerups:often, stars:twin']) expect(sameCourt('stars:twin', other)).toBe(false)
+  for (const other of ['', 'stars:twin, spin:wild', 'powerups:double, stars:twin']) expect(sameCourt('stars:twin', other)).toBe(false)
 })

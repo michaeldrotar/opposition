@@ -25,5 +25,3 @@ export const POWERUPS = {
 
 export type MoteKind = keyof typeof POWERUPS
 export const KINDS = Object.keys(POWERUPS) as MoteKind[]
-/** As it waits on the court, in a drawing of 24 × 24. */
-export const ringed = (kind: MoteKind) => `<g transform="translate(12 12) scale(.6)" stroke-width="2.400"><circle r="18"/><path d="${POWERUPS[kind].icon}"/></g>`
