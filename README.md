@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the grandmasters’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
+A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the grandmasters’ best moments, how the shots work, a live match between any two bots and the weekly challenges of the year. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
 
 ## Run
 
@@ -66,17 +66,34 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 ## Weekly challenge
 
-**Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody from Monday to Sunday, UTC. These take turns, starting with Twin wells on January 4, 2027:
+**Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody from Monday to Sunday, UTC. There are 24, mostly of one or two [mutators](#custom-games), and no two in a row have a mutator in common. They take turns in this order, so each comes up twice a year. The first is Binary stars, on January 4, 2027:
 
-| | |
-| --- | --- |
-| Twin wells | Two dark stars bend every shot. They are as far from one player as from the other, and elsewhere for every serve. |
-| Long night | Only the ball gives light. There are no landing marks, and you always see a little of your own paddle. |
-| Open sky | No walls. A ball that goes out at the top comes in at the bottom. |
-| Meteor shower | Every seven seconds a small ball falls towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other. First to 11. |
-| Low gravity | Every ball falls towards the bottom, or to the right of a tall screen. |
-| Heavy legs | Half the stamina, and two bursts in store. |
-| Moving net | The centre line drifts to one side and then the other, and power-ups go with it. A Well stays where it was taken. |
+| | | What it changes |
+| --- | --- | --- |
+| Binary stars | Every shot has to find its way past two dark stars. | `stars:twin` |
+| Moonwalk | Everything arcs, and two bursts let you leap after it. | `bursts:2, gravity:low` |
+| Supernova | Every hit makes the ball faster. Two bursts help you keep up. | `rally:fast, bursts:2` |
+| Shooting stars | Small balls rain through the dark. | `points:11, light:ball, meteors:on` |
+| Force field | A shield behind you stops one ball per point. | `shields:on` |
+| Wormhole | Wild curls leave on one side and come back on the other. | `spin:wild, walls:off` |
+| Tidal drift | Power-ups everywhere, and the centre line carries them away. | `points:9, powerups:often, net:drifts` |
+| Nebula | Drifting clouds slow down any ball inside them. | `zones:slow` |
+| Black hole | Two dark stars, and no light but the ball. | `stars:twin, light:ball` |
+| Great red spot | A storm wanders over the court and throws the ball off its path. | `twister:on` |
+| Moonfall | Small balls arc down on you. | `points:11, meteors:on, gravity:low` |
+| White dwarf | Tiny paddles, with three bursts in store. | `size:60, bursts:3` |
+| Red giant | Huge paddles, and a ball that needs them. | `points:9, ball:165, size:160` |
+| Three bodies | Dark stars, low gravity and wild spin all pull at the ball. | `spin:wild, stars:twin, gravity:low` |
+| Deep space | No walls, and no light but the ball. | `light:ball, walls:off` |
+| Asteroid belt | Small balls rain in, and a shield stops one ball per point. | `points:11, meteors:on, shields:on` |
+| Escape velocity | The ball arcs, until it flies too fast to fall. | `rally:fast, gravity:low` |
+| Big bang | Anything can happen: another mutator for every point. | `chaos:on` |
+| Rogue planet | The centre line won’t stay put, and the ball won’t slow down. | `rally:fast, net:drifts` |
+| Gas giant | Slow clouds, a storm, and a pull that tires you twice as fast. | `points:9, stamina:half, zones:slow, twister:on` |
+| Light speed | The fastest ball there is, and paddles to match. | `ball:200, paddle:300` |
+| Dark matter | Something in the dark slows the ball down. | `light:ball, zones:slow` |
+| Free fall | No floor. What drops out at the bottom comes in at the top. | `walls:off, gravity:low` |
+| Solar storm | Meteors, a whirl and wild spin, all at once. | `points:11, spin:wild, meteors:on, twister:on` |
 
 Four holidays take the whole week that has their day, every year. The turn that would have come waits until after it. Finishing one match of a holiday week, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
 
@@ -101,7 +118,9 @@ Four holidays take the whole week that has their day, every year. The turn that 
 
 [`src/core/weekly.ts`](src/core/weekly.ts) has the calendar, the rules that take turns, the match against the AI and its score. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the holidays, and [`src/play/weekly.ts`](src/play/weekly.ts) keeps the best score and draws the screens. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
 
-Every rule is a custom game. To add one, give it a choice in [`src/core/custom.ts`](src/core/custom.ts), numbers in `termsOf`, and a line in `TURNS`. Most turns are [mutators](#custom-games). Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. The game server reads the rules too, and it can’t load `now.ts`.
+Every rule is a custom game. To add one, give it a line in `TURNS`, with the text that a custom game by the same rules has. Something new first needs a choice in [`src/core/custom.ts`](src/core/custom.ts) and numbers in `termsOf`. Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. The game server reads the rules too, and it can’t load `now.ts`.
+
+The front page lists the next 52 weeks at [`/#year`](http://localhost:5292/#year), which the weekly screen links to. A week opens to show two bots playing by its rules, and what each part of them does. [`src/site/year.ts`](src/site/year.ts) makes the list from `ruleOf` and `partsOf` in `src/core/weekly.ts`. [`src/site/live.ts`](src/site/live.ts) draws the match with the game’s own [`src/play/court.ts`](src/play/court.ts). It loads when the first week is opened, and plays only while it can be seen. With reduced motion it waits for its button, and without WebGL 2 there is only the text.
 
 With `npm run dev`, `now` tries another week on either page, such as [`/play?weekly&now=2027-01-04`](http://localhost:5292/play?weekly&now=2027-01-04). Builds, such as the live site, ignore it.
 

@@ -39,8 +39,14 @@ describe('where a ball will land is known', () => {
         // Only spin comes as a surprise.
         if (kind === 'set') expect(m.trace(ball, true).y).toBe(y)
         const away = at(y > 0 ? -0.48 : 0.48)
-        while (ball.x > -FACE + ball.r) m.step(away, away)
-        expect(ball.y).toBe(y)
+        while (ball.x > -FACE + ball.r) {
+          // Nobody can know about a Well that comes on the way.
+          m.motes = []
+          m.step(away, away)
+        }
+        if (!m.sky.swift) expect(ball.y).toBe(y)
+        // The fastest ones land between two ticks.
+        else expect(Math.abs(y - ball.y) + Math.abs(y - ball.py)).toBeCloseTo(Math.abs(ball.y - ball.py), 9)
       }
     })
 })
@@ -94,7 +100,7 @@ describe('Meteor shower', () => {
   })
 })
 
-it('Heavy legs tire in half the distance and store a second burst', () => {
+it('half the stamina tires in half the distance, and a second burst can be stored', () => {
   const walked = (custom: string) => {
     const m = playing(custom)
     m.p[0].y = -0.48
@@ -102,8 +108,7 @@ it('Heavy legs tire in half the distance and store a second burst', () => {
     return m.p[0].y + 0.48
   }
   expect(walked('stamina:half') / walked('')).toBeCloseTo(0.5, 1)
-  const { custom } = TURNS.find(({ name }) => name === 'Heavy legs')!
-  expect([new Match(1).p[0].charge, new Match(1, { custom }).p[0].charge]).toEqual([1, 2])
+  expect([new Match(1).p[0].charge, new Match(1, { custom: 'bursts:2' }).p[0].charge]).toEqual([1, 2])
 })
 
 it('Moving net takes the power-ups to both sides, and starts in the middle for every serve', () => {
