@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
-import { customOf, describe as told } from '../src/core/custom'
+import { changesOf, choicesOf, customOf, describe as told, madeOf, OPTIONS, type Option } from '../src/core/custom'
 import { ANOMALIES } from '../src/core/anomalies'
 import type { MoteKind } from '../src/core/powerups'
 import { LIM, Match, shoot, trace, type Input } from '../src/core/sim'
+import { HOLIDAYS } from '../src/core/weekly'
 
 const rest: Input = { to: 0, burst: false }
 const far: Input = { to: Math.round(LIM * 1000), burst: false }
@@ -35,6 +36,15 @@ describe('the text of a custom game', () => {
     expect(customOf(`${none}, stamina:off, bursts:0`)).toBe('stamina:off, bursts:0, powerups:off')
     expect(customOf(none)).toBe(none)
   })
+  it('never has a holiday in it when somebody makes one', () => {
+    for (const { custom } of HOLIDAYS) expect(madeOf(custom)).toBe(custom.replace(/(, )?event:\w+/, ''))
+  })
+  it('has a name and a drawing of its own for every change', () => {
+    const all = (Object.keys(OPTIONS) as Option[]).filter((key) => key !== 'event').flatMap((key) => choicesOf(key).filter(([value]) => value !== 'normal').map(([value]) => changesOf(`${key}:${value}`)))
+    for (const changes of all) expect(changes).toHaveLength(1)
+    expect(new Set(all.map(([{ name }]) => name)).size).toBe(all.length)
+    expect(new Set(all.map(([{ icon }]) => icon.draw)).size).toBe(all.length)
+  })
   it('has words for players', () => {
     expect(told('points:9, bursts:2, stars:twin')).toEqual(['First to 9', 'Two bursts in store', 'Twin wells'])
     expect(told()).toEqual([])
@@ -47,17 +57,15 @@ describe('the text of a custom game', () => {
 })
 
 describe('paddles', () => {
-  it('have the same top speed whatever moves them, and the fastest one is with the hand in a moment', () => {
+  it('go as fast as was chosen', () => {
     const ticks = (custom: string) => {
       const m = empty(custom)
       while (m.p[0].y < LIM - 0.001) m.step(far, rest)
       return m.tick
     }
-    const times = ['', 'paddle:200', 'paddle:300', 'paddle:800'].map(ticks)
+    const times = ['paddle:70', '', 'paddle:200'].map(ticks)
     expect(times).toEqual([...times].sort((a, b) => b - a))
-    expect(new Set(times).size).toBe(4)
-    expect(times[3]).toBeGreaterThan(1)
-    expect(times[3]).toBeLessThan(10)
+    expect(new Set(times).size).toBe(3)
   })
   it('keep going without stamina', () => {
     const m = empty('stamina:off')
@@ -179,7 +187,7 @@ describe('the end', () => {
 it('the match behind the screen goes on by the rules that are being set', () => {
   const m = new Match(1)
   const [a, b] = [new Bot(LEVELS[5], 0, 1), new Bot(LEVELS[4], 1, 2)]
-  for (const custom of ['ball:200', 'ball:60, bursts:3', 'points:3, size:160', 'paddle:800, stamina:off', '']) {
+  for (const custom of ['ball:200', 'ball:60, bursts:3', 'points:3, size:160', 'paddle:200, stamina:off', '']) {
     const { tick } = m
     const { t } = m.trace(m.balls[0])
     m.adjust(custom)
@@ -190,7 +198,7 @@ it('the match behind the screen goes on by the rules that are being set', () => 
 })
 
 describe('bots of every level can play', () => {
-  it.each(['ball:60', 'ball:200', 'paddle:800, ball:200', 'size:60, stamina:off, bursts:3'])('by %s', (custom) => {
+  it.each(['ball:60', 'ball:200', 'paddle:70, ball:200', 'size:60, stamina:off, bursts:3'])('by %s', (custom) => {
     const hits = LEVELS.map((level, i) => {
       const m = new Match(i, { custom })
       const bots = [new Bot(level, 0, 1), new Bot(level, 1, 2)]

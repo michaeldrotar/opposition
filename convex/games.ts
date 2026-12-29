@@ -1,6 +1,6 @@
 /** Open games: brings two players together and passes on what their browsers need to connect. */
 import { v } from 'convex/values'
-import { customOf } from '../src/core/custom'
+import { customOf, madeOf } from '../src/core/custom'
 import { NEAR } from '../src/core/rank'
 import { RULES } from '../src/core/sim'
 import { ruleBy } from '../src/core/weekly'
@@ -91,10 +91,12 @@ export const invitation = query({
   },
 })
 
-/** What a game may say about itself. A `mode` only counts with rules that belong to it. */
+/** What a game may say about itself. A `mode` only counts with rules that belong to it, and only then may they have what a holiday brings. */
 function kindOf(asked?: string, mode?: GameMode) {
-  const custom = customOf(asked)
-  return { ...(custom && { custom }), ...(mode && ruleBy(custom) && { mode }) }
+  const rules = customOf(asked)
+  const weekly = mode && ruleBy(rules) && { mode }
+  const custom = weekly ? rules : madeOf(rules)
+  return { ...(custom && { custom }), ...weekly }
 }
 
 /** Open a lobby. If anybody can join, that means playing whoever already waits for the same kind of game. Both in one step, so that two who look at once find each other. */

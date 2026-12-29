@@ -1,18 +1,11 @@
-import { choicesOf, customOf, moot, OPTIONS, readOptions, writeOptions, type Option } from '../core/custom'
+import { BASICS, choicesOf, customOf, moot, OPTIONS, readOptions, writeOptions, type Option } from '../core/custom'
 import { ANOMALIES, type Anomaly } from '../core/anomalies'
-import { KINDS, POWERUPS } from '../core/powerups'
-import { TWISTS } from '../core/twists'
+import { KINDS, POWERUPS, ringed } from '../core/powerups'
 import { about } from './weekly'
 
 /** The screen that sets the rules of a custom game. It turns one text, such as `points:9, stars:twin`, into the next. */
 
-const ROWS: Option[] = ['ball', 'paddle', 'size', 'stamina', 'bursts']
-const EVENTS: Record<keyof typeof TWISTS, string> = {
-  eclipse: '<circle cx="12" cy="12" r="5.500"/><path d="M12 2.500v1M12 20.500v1M2.500 12h1M20.500 12h1M5.300 5.300l.7.700M18 18l.7.700M5.300 18.700l.7-.7M18 6l.7-.7M14.500 7.500a5.500 5.500 0 0 0 0 9"/>',
-  snow: '<path d="M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500"/>',
-  perseids: '<path d="M3.500 20.500l7-7M3.500 14.500l3.500-3.500M9.500 20.500L13 17M15.500 3.500l1.300 3.700l3.700 1.300l-3.700 1.300l-1.300 3.700l-1.300-3.700l-3.700-1.300l3.700-1.300z"/>',
-  midnight: '<path d="M12 8.500V3M12 15.500V21M8.500 12H3M15.500 12H21M9.500 9.500L5.600 5.600M14.500 14.500l3.900 3.900M9.500 14.500l-3.900 3.900M14.500 9.500l3.900-3.900"/>',
-}
+const ROWS = BASICS.filter((key) => key !== 'points')
 
 const icon = (inside: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${inside}</svg>`
 const off = (is: boolean) => (is ? ' aria-disabled="true"' : '')
@@ -35,7 +28,7 @@ function slider(key: Option, value: string) {
 /** Every choice side by side. The default says so, chosen or not. */
 const row = (key: Option, value: string, label: string = OPTIONS[key].label) => `
       <div class="option" role="group" aria-labelledby="of-${key}"${changed(value !== 'normal')}><span id="of-${key}">${label}</span>
-        <div>${choicesOf(key).map(([v, word]) => `<button data-do="set:${key}:${v}" aria-pressed="${v === value}">${word}${v === 'normal' ? '<small>Default</small>' : ''}</button>`).join('')}</div>
+        <div class="pick">${choicesOf(key).map(([v, word]) => `<button data-do="set:${key}:${v}" aria-pressed="${v === value}">${word}${v === 'normal' ? '<small>Default</small>' : ''}</button>`).join('')}</div>
       </div>`
 const tile = (does: string, on: boolean, idle: boolean, drawing: string, name: string, text: string, more = '') =>
   `<button data-do="${does}" aria-pressed="${on}"${off(idle)}${more}>${icon(drawing)}<b>${name}</b><small>${text}</small></button>`
@@ -44,6 +37,9 @@ const tile = (does: string, on: boolean, idle: boolean, drawing: string, name: s
 const partsOf = ({ custom }: Anomaly) => custom.split(', ').map((part) => part.split(':') as [Option, string])
 const isOn = (text: string, anomaly: Anomaly) => { const o = readOptions(text); return partsOf(anomaly).every(([key, value]) => o[key] === value) }
 
+/** Every option that an anomaly sets. */
+const OPTIONAL = Object.values<Anomaly>(ANOMALIES).flatMap(partsOf).map(([key]) => key)
+
 /** Everything between the title of that screen and what to do with the rules. */
 export function rulesForm(text: string) {
   const o = readOptions(text)
@@ -51,28 +47,25 @@ export function rulesForm(text: string) {
   const none = idle.includes('net')
   const anomalies = Object.entries<Anomaly>(ANOMALIES).map(([id, anomaly]) => {
     const lost = partsOf(anomaly).every(([key]) => idle.includes(key))
-    const on = !lost && isOn(text, anomaly)
-    return { on, html: tile(`anomaly:${id}`, on, lost, anomaly.icon, anomaly.name, lost ? 'Needs power-ups.' : about(anomaly)) }
+    return tile(`anomaly:${id}`, !lost && isOn(text, anomaly), lost, anomaly.icon, anomaly.name, lost ? 'Needs power-ups.' : about(anomaly))
   })
   return `
       <div class="title"><h3>Basics</h3><button data-do="reset:" class="link"${off(!writeOptions(o))}>Reset all</button></div>
       ${slider('points', o.points)}${ROWS.map((key) => row(key, o[key])).join('')}
-      <h3 id="anomalies">Anomalies</h3>
-      <div class="option" role="group" aria-labelledby="anomalies"${changed(o.event !== 'normal' || anomalies.some(({ on }) => on))}><span><small>Default: none</small></span>
-        <div class="tiles">${o.event === 'normal' ? '' : event(o.event, o.light === 'normal')}${anomalies.map(({ html }) => html).join('')}</div>
-      </div>
+      ${group('anomalies', '<h3 id="of-anomalies">Anomalies</h3>', 'none', OPTIONAL.every((key) => o[key] === 'normal'), anomalies.join(''))}
       <h3>Power-ups</h3>${row('powerups', none ? 'off' : o.powerups, 'How often')}
-      <div class="option" role="group" aria-labelledby="kinds"${changed(!none && KINDS.some((kind) => o[kind] === 'off'))}><span id="kinds">Which ones &nbsp;<small>Default: all</small></span>
-        <div class="tiles">${KINDS.map((kind) => {
-          const { name, about, color, icon } = POWERUPS[kind]
-          const lost = idle.includes(kind)
-          return tile(`kind:${kind}`, !lost && o[kind] === 'normal', lost, `<g transform="translate(12 12) scale(.6)"><circle r="18"/><path d="${icon}"/></g>`, name, lost && !none ? 'Nothing to refill.' : about, ` style="--c:${color}"`)
-        }).join('')}</div>
-      </div>`
+      ${group('kinds', '<span id="of-kinds">Which ones</span>', 'all', KINDS.every((kind) => o[kind] === 'normal'), KINDS.map((kind) => {
+        const { name, about, color } = POWERUPS[kind]
+        const lost = idle.includes(kind)
+        return tile(`kind:${kind}`, !lost && o[kind] === 'normal', lost, ringed(kind), name, lost && !none ? 'Nothing to refill.' : about, ` style="--c:${color}"`)
+      }).join(''))}`
 }
-/** What a holiday adds, for as long as it is on. */
-const event = (id: keyof typeof TWISTS, lit: boolean) =>
-  tile('set:event:normal', true, false, EVENTS[id], TWISTS[id].name, `${id === 'midnight' && lit ? 'Every hit sets off a firework.' : about(TWISTS[id])} <u>Take off</u>`, ' class="event"')
+/** Tiles to switch on and off. Beside their heading is the default, which says whether they are at it and is the way back. */
+const group = (id: 'anomalies' | 'kinds', heading: string, usual: string, is: boolean, tiles: string) => `
+      <div class="option" role="group" aria-labelledby="of-${id}"${changed(!is)}>
+        <div class="title">${heading}<button data-do="reset:${id}" class="usual"${off(is)} aria-label="${is ? 'At' : 'Back to'} the default: ${usual}">${icon(is ? '<path d="M5 12.500l4.500 4.500L19 7.500"/>' : '<path d="M4.500 5v5h5M5 10a8 8 0 1 1-1 5"/>')}Default: ${usual}</button></div>
+        <div class="tiles">${tiles}</div>
+      </div>`
 
 /** The rules after a button on this screen was pressed. */
 export function press(does: string, text: string) {
@@ -80,7 +73,7 @@ export function press(does: string, text: string) {
   const o = readOptions(text)
   const idle = moot(o)
   const change = (changes: Partial<Record<Option, string>>) => writeOptions(readOptions(writeOptions({ ...o, ...changes } as typeof o)))
-  if (what === 'reset') return ''
+  if (what === 'reset') return which ? change(Object.fromEntries((which === 'kinds' ? KINDS : OPTIONAL).map((key) => [key, 'normal']))) : ''
   // With every kind left out there are no power-ups. Asking for some brings all of them back.
   if (what === 'set') return change({ [which]: value, ...(which === 'powerups' && moot({ ...o, powerups: 'normal' }).includes('net') && Object.fromEntries(KINDS.map((kind) => [kind, 'normal']))) })
   if (what === 'kind' && !idle.includes(which as Option)) return change({ [which]: o[which as Option] === 'off' ? 'normal' : 'off' })
@@ -107,6 +100,6 @@ export function slide(input: HTMLInputElement, text: string) {
 
 /** Whether two games differ in nothing but the basics, so that a match by one can go on by the other. */
 export function sameCourt(a: string, b: string) {
-  const rest = (text: string) => customOf(writeOptions({ ...readOptions(text), ...Object.fromEntries([...ROWS, 'points'].map((key) => [key, 'normal'])) }))
+  const rest = (text: string) => customOf(writeOptions({ ...readOptions(text), ...Object.fromEntries(BASICS.map((key) => [key, 'normal'])) }))
   return rest(a) === rest(b)
 }
