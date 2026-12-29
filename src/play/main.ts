@@ -3,7 +3,7 @@ import '@fontsource-variable/outfit'
 import '@fontsource-variable/fraunces'
 import { Sound } from '../audio/sound'
 import { Gfx, type RGB } from '../gfx/gfx'
-import { Bot, LEVELS } from '../core/bots'
+import { Bot, FIRST, LAST, LEVELS, MANY } from '../core/bots'
 import { customOf, describe } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
@@ -299,7 +299,7 @@ function start() {
       <h1>Opposition</h1>
       <p>One ball, two paddles, first to 7.</p>
       <div class="ways">
-        <button data-do="versus" data-first>${ICON.versus}<b>Versus</b><small>${canMeet ? 'Ranked, unranked, a friend or an AI' : 'Seven AI rivals, from newcomer to grandmaster'}</small></button>
+        <button data-do="versus" data-first>${ICON.versus}<b>Versus</b><small>${canMeet ? 'Ranked, unranked, a friend or an AI' : `${MANY[0].toUpperCase()}${MANY.slice(1)} AI rivals, from ${FIRST} to ${LAST}`}</small></button>
         <button data-do="weekly">${ICON.week}<b>Weekly challenge</b><small>${teaser()}</small></button>
         <button data-do="online">${ICON.custom}<b>Custom</b><small>${canMeet ? 'Join an open game or make your own rules' : 'Make your own rules'}</small></button>
       </div>
@@ -529,7 +529,7 @@ function start() {
     const next = LEVELS[saved.level + 1]
     const foe = rival?.name
     const mine = (Object.keys(SHOTS) as ShotKind[]).filter((k) => shots[k]).map((k) => `<li class="${k}">${SHOTS[k].name} <b>${shots[k]}</b></li>`).join('')
-    const title = foe ? (won ? `You beat ${foe}` : `${foe} wins`) : won ? (next ? `You beat ${l.name}` : 'You beat the grandmaster') : `${l.name} wins`
+    const title = foe ? (won ? `You beat ${foe}` : `${foe} wins`) : won ? (next ? `You beat ${l.name}` : `You beat the ${LAST}`) : `${l.name} wins`
     const buttons = rival && !online
       ? `${more()}<button data-do="replay">Watch replay</button>${menu()}`
       : rival && online

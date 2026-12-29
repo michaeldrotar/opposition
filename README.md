@@ -228,6 +228,8 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 [`src/core/bots.ts`](src/core/bots.ts) holds the bots. They play through the same inputs as a person, with the same speed, stamina and burst, and see only what a person on their side could: `shown` in the rules says how much of a ball a player sees, and `lamps` and `lightOn` how much light falls on a spot in the dark. The game draws by the same numbers. Whatever is out of sight, a bot remembers as it last saw it. A level sets how fast a bot reacts, how much spin it reads, how well it guesses and aims, and how it spends its burst. `npm run ladder` plays them against each other: each should win most games against the one before it. Run it after changing the rules or a level.
 
+[`src/core/stars.ts`](src/core/stars.ts) lists the stars that bots and ranks are named after, with their colours. The levels, such as newcomer, are only in `bots.ts`. Pages say `{{many}}`, `{{first}}` and `{{last}}` for how many there are and for the first and last of them, and [`src/site/fill.ts`](src/site/fill.ts) puts the words in while the site is built.
+
 ### Online
 
 [`src/net/duel.ts`](src/net/duel.ts) holds the netcode. Both browsers play the same match from the same seed and send each other only inputs. Each goes on with a guess at the other's, and when the real ones arrive it goes back and plays from there again. Neither side has an advantage: whoever runs ahead slows down slightly. Points count once both players' inputs are known. A pause travels with the inputs, so both stop and go on at the same moment of the match, and a replay leaves it out. Each player is on the left, or at the bottom of a tall screen, in their own view.

@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite'
+import { fill } from './src/site/fill'
 
 /** Serve /play, /leaderboard and /privacy without a trailing slash, as the website does. */
 const cleanUrls: Plugin = {
@@ -12,7 +13,7 @@ function rewrite(req: { url?: string }, _res: unknown, next: () => void) {
 }
 
 export default defineConfig({
-  plugins: [cleanUrls],
+  plugins: [cleanUrls, { name: 'fill', transformIndexHtml: fill }],
   build: {
     target: 'es2022',
     rollupOptions: { input: ['index.html', 'play/index.html', 'leaderboard/index.html', 'privacy/index.html'] },
