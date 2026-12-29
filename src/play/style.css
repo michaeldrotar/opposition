@@ -20,24 +20,43 @@ button:hover { background: rgba(140, 160, 230, 0.2); }
 #who span { color: var(--dim); font-variant-numeric: tabular-nums; }
 #who .so { color: #ffc861; }
 #who .bad { color: #ff8a73; }
-/* A place in line, on every screen but the one for waiting. */
-#search { min-width: 0; margin-left: auto; padding-left: 10px; }
-#search button { display: block; max-width: 100%; min-height: 36px; padding: 5px 58px 6px 34px; border-radius: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 500; border-color: var(--tint); background: #1c3566; }
-#search button::before { --reach: 9px; content: ''; position: absolute; width: 8px; height: 8px; margin: 7px 0 0 -18px; border-radius: 50%; background: var(--tint); animation: pulse 1.6s ease-out infinite; }
+/* How the lobby stands, in the same place on every screen. It is a button wherever it leads to the lobby. */
+#search { --c: var(--tint); position: relative; flex: none; display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 10px; width: 244px; height: 44px; margin: 0 8px 0 auto; padding: 0 16px 0 9px; border: 1px solid transparent; border-radius: 22px; }
+#search:has(button:not([hidden])) { border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, #0b1226); }
+#search:has(button:hover) { background: color-mix(in srgb, var(--c) 34%, #0b1226); }
+#search button { position: absolute; inset: -1px; min-height: 0; border: 0; border-radius: 22px; background: none; }
+#search i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #0b1226; }
+#search svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#search[data-stage='waiting'] i { --reach: 7px; scale: 0.42; animation: pulse 1.6s ease-out infinite; }
+#search:is([data-stage='here'], [data-stage='connecting']) { --c: #7fe3a8; }
+#search[data-stage='connecting'] i { background: none; color: var(--c); animation: spin 1s linear infinite; }
+#search[data-stage='connecting'] svg { width: 24px; }
+#search[data-stage='starting'] { --c: #fff; }
+#search[data-stage='starting'] svg { fill: currentColor; stroke-width: 1; }
+#search[data-stage='ended'] { --c: #ffc08a; }
+#search:is(:not([data-stage]), [data-stage='']) { width: 0; margin: 0; padding: 0; overflow: hidden; }
+@keyframes spin { to { rotate: 1turn; } }
+/* What doesn’t fit wraps out of sight. */
+#stands :is(b, span) { display: block; height: 18px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
+#stands b { font-size: 15px; font-weight: 500; }
+#stands span { margin-right: 38px; font-size: 14px; color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
 time { font-variant-numeric: tabular-nums; }
-#since { flex: none; width: 48px; margin: 0 14px 0 -48px; font-size: 15px; color: var(--tint); pointer-events: none; }
-body:not(.waiting) #since { display: none; }
-#search :is(.short, .what) { display: none; }
-.lobby #search .what { display: inline; }
-@media (max-width: 520px) { #search .long { display: none; } #search .short { display: inline; } }
-@media (max-width: 520px) { #who:has(~ #search:not(:empty)) span { display: none; } }
+#since { position: absolute; right: 16px; bottom: 3px; font-size: 14px; line-height: 18px; }
+@media (max-width: 520px) {
+  #search { width: 172px; margin-right: 4px; padding-right: 12px; gap: 8px; }
+  #since { right: 12px; }
+  #stands b { font-size: 14px; }
+  #stands span { margin-right: 32px; font-size: 13px; }
+  .waiting #who span, body[data-mode='found'] #who > * { display: none; }
+}
 .tools { display: flex; gap: 4px; }
 .icon { padding: 0; width: 44px; border-color: transparent; background: none; display: grid; place-items: center; }
 .icon svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* The gear is always last. The pause button is next to it in matches, and says how many pauses are left or why there is none. */
 body:not([data-mode='found'], [data-mode='play'], [data-mode='pause']) #stop { display: none; }
-#stop { display: flex; justify-content: center; align-items: center; gap: 6px; width: auto; min-width: 44px; padding: 0 11px; white-space: nowrap; font-size: 15px; font-variant-numeric: tabular-nums; }
-.tools { flex: none; }
+#stop { display: flex; justify-content: center; align-items: center; gap: 6px; width: auto; min-width: 44px; padding: 0 10px; white-space: nowrap; font-size: 15px; font-variant-numeric: tabular-nums; }
+.tools { flex: none; justify-content: flex-end; }
+@media (min-width: 521px) { .tools { min-width: 140px; } }
 #who { min-width: 0; }
 #who b { overflow: hidden; text-overflow: ellipsis; }
 #who :is(b, #ping) { white-space: nowrap; }
@@ -45,6 +64,7 @@ body:not([data-mode='found'], [data-mode='play'], [data-mode='pause']) #stop { d
   body:not(.lobby).waiting #mute { display: none; }
   #stop[aria-disabled='true'] span, #stop[aria-label^='No'] span { position: absolute; top: 44px; right: 62px; font-size: 14px; color: #ffd9a0; }
 }
+body[data-mode='found'] #stop span { position: absolute; top: 44px; right: 62px; font-size: 14px; color: #ffd9a0; }
 
 #hint { position: absolute; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); text-align: center; text-wrap: balance; text-shadow: 0 0 8px #000; }
 body:not([data-mode='play']) #hint, body:not([data-mode='replay']) #film { display: none; }
@@ -278,3 +298,4 @@ h3 + .option { margin-top: 6px; }
 .course .won { height: 26px; background: #6ea8ff; }
 .score small { color: var(--dim); font: 400 17px/1 'Outfit Variable', system-ui, sans-serif; }
 .message { white-space: pre-wrap; }
+@media (prefers-reduced-motion: reduce) { #search i { animation: none !important; } }
