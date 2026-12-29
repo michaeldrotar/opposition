@@ -2,5 +2,5 @@
 const asked = import.meta.env?.DEV && typeof location !== 'undefined' ? Date.parse(new URLSearchParams(location.search).get('now') ?? '') : NaN
 const ahead = asked ? asked - Date.now() : 0
 
-/** The time that decides which day it is, for the daily challenge and the events. */
+/** The time that decides which week it is, for the weekly challenge. */
 export const now = () => Date.now() + ahead

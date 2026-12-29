@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { TWISTS } from '../src/core/twists'
+import { HOLIDAYS, TURNS } from '../src/core/weekly'
 import { leaseMs, toCode, type GameMode, type Room } from '../src/net/room'
 import { database } from './convex'
 
@@ -50,7 +50,7 @@ describe('looking for somebody', () => {
   })
   it.each([
     ['other rules', { custom: 'points:3' }],
-    ['the daily rule', { custom: 'walls:off', mode: 'daily' as const }],
+    ['the weekly challenge', { custom: 'walls:off', mode: 'weekly' as const }],
     ['another version', { rules: 2 }],
   ])('never brings together somebody who wants %s', async (_, more) => {
     await find(guest)
@@ -85,10 +85,10 @@ it('tells everybody what a custom game changes before they join', async () => {
   expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom })
 })
 
-it.each([['daily', 'walls:off'], ['event', TWISTS.eclipse.custom]] as [GameMode, string][])('tells everybody that a game is %s, if it is', async (kind, rules) => {
-  const hosting = async (token: string, custom: string) => (await db.mutation(games.host, { token, name: 'Teal Falcon', custom, mode: kind })) as Room
+it.each([...TURNS, ...HOLIDAYS])('tells everybody that a game of $name is a weekly challenge, if it is', async ({ custom: rules }) => {
+  const hosting = async (token: string, custom: string) => (await db.mutation(games.host, { token, name: 'Teal Falcon', custom, mode: 'weekly' })) as Room
   const { id, code, custom, mode } = await hosting(third, rules)
-  expect([custom, mode]).toEqual([rules, kind])
+  expect([custom, mode]).toEqual([rules, 'weekly'])
   expect(await list()).toContainEqual({ id, name: 'Teal Falcon', custom, mode })
   expect(await db.query(games.invitation, { code: code! })).toMatchObject({ custom, mode })
   expect(await db.mutation(games.join, { id: id as Id<'games'>, token: guest, name: 'Red Otter' })).toMatchObject({ custom, mode })

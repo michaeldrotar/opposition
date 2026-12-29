@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
 import { customOf } from '../src/core/custom'
-import { DAILY, ruleOf } from '../src/core/daily'
-import { dayOf } from '../src/core/day'
 import { FACE, Match, shoot, W, type Ball, type Input } from '../src/core/sim'
+import { TURNS } from '../src/core/weekly'
 
 const rest: Input = { to: 0, burst: false }
 const at = (y: number): Input => ({ to: Math.round(y * 1000), burst: false })
@@ -25,22 +24,12 @@ function rally(m: Match, n: number, each: (m: Match) => void = () => {}) {
   return m
 }
 
-describe('the rule of the day', () => {
-  it('changes at midnight UTC and comes back after eight days', () => {
-    const noon = Date.UTC(2026, 11, 31, 12)
-    const names = Array.from({ length: 8 }, (_, i) => ruleOf(dayOf(noon + i * 86_400_000)).name)
-    expect(new Set(names).size).toBe(8)
-    expect(ruleOf(dayOf(Date.UTC(2026, 11, 31, 23, 59, 59))).name).toBe(names[0])
-    expect(ruleOf(dayOf(Date.UTC(2027, 0, 1))).name).toBe(names[1])
-    expect(ruleOf(dayOf(noon + 8 * 86_400_000)).name).toBe(names[0])
-  })
-  it('is a custom game in its shortest text, which is how it is recognised', () => {
-    expect(DAILY.map((rule) => customOf(rule.custom))).toEqual(DAILY.map((rule) => rule.custom))
-  })
+it('a rule is a custom game in its shortest text, which is how it is recognised', () => {
+  expect(TURNS.map((rule) => customOf(rule.custom))).toEqual(TURNS.map((rule) => rule.custom))
 })
 
 describe('where a ball will land is known', () => {
-  for (const { name, custom } of DAILY)
+  for (const { name, custom } of TURNS)
     it(`under ${name}`, () => {
       const m = playing(custom)
       for (const off of [-0.9, -0.2, 0.6]) for (const kind of ['set', 'curl', 'stall'] as const) {
@@ -150,7 +139,7 @@ it('Moving net takes the power-ups to both sides, and starts in the middle for e
 })
 
 describe('bots can play', () => {
-  for (const { name, custom } of DAILY)
+  for (const { name, custom } of TURNS)
     it(name, () => {
       let wins = 0
       for (let seed = 0; seed < 6; seed++) {

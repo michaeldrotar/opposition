@@ -181,15 +181,11 @@ body[data-mode='play']:not(.touch) #view { cursor: none; }
 .go .row small { display: none; }
 .burstless :is(#burst, #legend div:nth-child(2)) { display: none !important; }
 
-/* An event, on the start screen and on the screen about them, and what a match earned. */
-.event { display: block; width: 100%; margin-top: 8px; padding: 8px 14px 10px; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 12px; background: rgba(255, 190, 110, 0.09); text-align: left; line-height: 1.3; }
-.event :is(b, h3) { margin: 0; font-weight: 500; font-size: 16px; color: #ffd9a0; }
-.event small { display: block; font-size: 14px; color: var(--dim); }
-article.event { margin-top: 18px; padding: 14px 16px 18px; }
-.event > p { margin-top: 8px; }
-.event :is(.choice, button) { margin-top: 12px; }
+/* What a holiday week offers, and what a match earned. */
 .link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none !important; color: var(--tint); text-decoration: underline; }
-.prize { margin-top: 12px; padding: 10px 14px; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 12px; }
+.foot { display: flex; justify-content: space-between; gap: 16px; color: var(--dim); }
+.foot button { font-size: inherit; }
+.prize { margin-top: 12px; padding: 8px 14px 9px; font-size: 15px; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 12px; }
 .prize b { font-weight: 500; color: #ffd9a0; }
 
 /* A rank is a pointed star. Players and AIs are round. */
@@ -199,12 +195,10 @@ article.event { margin-top: 18px; padding: 14px 16px 18px; }
 @media (max-width: 700px) { #who .rank span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 1399px) { #who:has(.rank) ~ #legend { display: none !important; } }
 
-/* The daily challenge: how each point went, taller for those that were won. */
+/* The weekly challenge: how each point went, taller for those that were won. */
 .course { display: flex; justify-content: center; align-items: end; gap: 5px; height: 26px; margin: 4px 0 14px; }
 .lobby .course { justify-content: start; }
-.course i { width: 14px; height: 12px; border-radius: 4px; background: #ff9a4d; }
+.course i { flex: 0 1 14px; height: 12px; border-radius: 4px; background: #ff9a4d; }
 .course .won { height: 26px; background: #6ea8ff; }
-.score small, .big small { color: var(--dim); font: 400 17px/1 'Outfit Variable', system-ui, sans-serif; }
-.menu .ask, .menu .big ~ p { margin-top: 12px; }
+.score small { color: var(--dim); font: 400 17px/1 'Outfit Variable', system-ui, sans-serif; }
 .message { white-space: pre-wrap; }
-.next { min-height: 21px; font-variant-numeric: tabular-nums; }

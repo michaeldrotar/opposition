@@ -1,8 +1,8 @@
 import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
-import { type Cosmetic } from '../core/calendar'
 import { FACE, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, type Terms, SHOTS } from '../core/sim'
+import type { Cosmetic } from '../core/weekly'
 import { Fireworks } from './fireworks'
 import { Skies } from './skies'
 import { aurora, corona, sparks } from './wear'
@@ -45,7 +45,7 @@ export class Court {
   foe: RGB = [1, 0.7, 0.32]
   /** A ranked match: show which paddle is the player's own without relying on colours. */
   private marked = false
-  /** What the player has earned at events and turned on. */
+  /** What the player has earned in holiday weeks and turned on. */
   wears: Partial<Record<Cosmetic, boolean>> = {}
   private fireworks = new Fireworks()
   private skies = new Skies()
