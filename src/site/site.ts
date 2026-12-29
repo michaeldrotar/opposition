@@ -145,8 +145,8 @@ if (still) {
 }
 reelLabel()
 
-// Two bots play a whole match, by the rules of the game. It starts with two grandmasters.
-const pair = [6, 6]
+// Two bots play a whole match, by the rules of the game. It starts with two of the best.
+const pair = [LEVELS.length - 1, LEVELS.length - 1]
 const show = new Stage($<HTMLCanvasElement>('match'))
 let game: Match
 let bots: Bot[]

@@ -1,15 +1,14 @@
 import { DASH, DIM, FACE, lightOn, randoms, TICK, W, type Ball, type Input, type Match, type ShotKind } from './sim'
+import { STARS, type Star } from './stars'
 
 /**
  * The bots, from newcomer to grandmaster. They move a paddle through the same inputs
  * as a person, with the same speed, stamina and burst, and see no more than a person
  * can. Only their eyes and their judgement differ.
  */
-export interface Level {
-  name: string
+export interface Level extends Star {
   label: string
   about: string
-  color: string
   /** Seconds before it reacts to a hit. */
   react: number
   /** How far off its guess is where the ball lands. */
@@ -27,15 +26,19 @@ export interface Level {
   save: number
 }
 
+/** One for each star, from the coolest. */
 export const LEVELS: Level[] = [
-  { name: 'Proxima', label: 'Newcomer', about: 'Chases the ball and wears itself out.', color: '#ff6a4a', react: 0.65, miss: 0.185, read: 0, chase: 0.85, aim: 0, spin: 0.1, attack: 0, save: 0 },
-  { name: 'Arcturus', label: 'Casual', about: 'Gets most straight shots back. Spin fools it.', color: '#ff9a4d', react: 0.5, miss: 0.14, read: 0, chase: 1.25, aim: 0.15, spin: 0.2, attack: 0, save: 0.3 },
-  { name: 'Sol', label: 'Regular', about: 'Goes where the ball will land, if it flies straight.', color: '#ffd766', react: 0.4, miss: 0.12, read: 0.1, chase: 0, aim: 0.3, spin: 0.35, attack: 0.1, save: 0.6 },
-  { name: 'Procyon', label: 'Skilled', about: 'Starts to read spin, and aims away from you.', color: '#fff0c4', react: 0.3, miss: 0.092, read: 0.4, chase: 0, aim: 0.5, spin: 0.5, attack: 0.2, save: 0.8 },
-  { name: 'Vega', label: 'Expert', about: 'Bends the ball on purpose and saves its burst.', color: '#dfe8ff', react: 0.22, miss: 0.06, read: 0.7, chase: 0, aim: 0.7, spin: 0.6, attack: 0.35, save: 1 },
-  { name: 'Rigel', label: 'Master', about: 'Finds the open court and seldom guesses wrong.', color: '#a6c4ff', react: 0.15, miss: 0.034, read: 0.9, chase: 0, aim: 0.85, spin: 0.65, attack: 0.5, save: 1 },
-  { name: 'Alnitak', label: 'Grandmaster', about: 'Reads every spin and hardly ever misses.', color: '#7ea6ff', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
-]
+  { label: 'Newcomer', about: 'Chases the ball and wears itself out.', react: 0.65, miss: 0.185, read: 0, chase: 0.85, aim: 0, spin: 0.1, attack: 0, save: 0 },
+  { label: 'Casual', about: 'Gets most straight shots back. Spin fools it.', react: 0.5, miss: 0.14, read: 0, chase: 1.25, aim: 0.15, spin: 0.2, attack: 0, save: 0.3 },
+  { label: 'Regular', about: 'Goes where the ball will land, if it flies straight.', react: 0.4, miss: 0.12, read: 0.1, chase: 0, aim: 0.3, spin: 0.35, attack: 0.1, save: 0.6 },
+  { label: 'Skilled', about: 'Starts to read spin, and aims away from you.', react: 0.3, miss: 0.092, read: 0.4, chase: 0, aim: 0.5, spin: 0.5, attack: 0.2, save: 0.8 },
+  { label: 'Expert', about: 'Bends the ball on purpose and saves its burst.', react: 0.22, miss: 0.06, read: 0.7, chase: 0, aim: 0.7, spin: 0.6, attack: 0.35, save: 1 },
+  { label: 'Master', about: 'Finds the open court and seldom guesses wrong.', react: 0.15, miss: 0.034, read: 0.9, chase: 0, aim: 0.85, spin: 0.65, attack: 0.5, save: 1 },
+  { label: 'Grandmaster', about: 'Reads every spin and hardly ever misses.', react: 0.09, miss: 0.01, read: 1, chase: 0, aim: 1, spin: 0.7, attack: 0.65, save: 1 },
+].map((own, i) => ({ ...STARS[i], ...own }))
+/** For sentences: how many there are, and what the first and the last one are called. */
+export const MANY = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][LEVELS.length]
+export const [FIRST, LAST] = [LEVELS[0], LEVELS.at(-1)!].map(({ label }) => label.toLowerCase())
 
 /** As fast as a bot's hand moves, which is slower than the fastest paddles. */
 const HAND = 1.4
