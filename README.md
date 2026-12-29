@@ -1,6 +1,6 @@
 # Opposition
 
-A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the pros’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to pro, or against somebody online, by the standard rules, by those of the week or by your own.
+A paddle duel with stamina, spin and one burst of speed, from the Parallax universe. The front page shows the grandmasters’ best moments, how the shots work, a live match between any two bots and where the game could go. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
 
 ## Run
 
@@ -87,7 +87,8 @@ Four holidays take the whole week that has their day, every year. The turn that 
 | First snow | December 25 | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
 | Midnight | January 1 | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
 
-- The landing marks know the dark stars, the gravity, the missing walls and the snow. Spin and a Well still fool them. Bots don’t see behind the moon either.
+- The landing marks know the dark stars, the gravity, the missing walls and the snow. Spin and a Well still fool them.
+- Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
 - A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
 - A match keeps its rules when the week ends, and so does its rematch. It still earns the reward.
 - These matches don’t count in the results against bots.
@@ -98,7 +99,7 @@ Four holidays take the whole week that has their day, every year. The turn that 
 - The score is the average of what the points are worth, up to 1000. A point won is worth 1000, less 50 for every return after the first, but at least 600. A point lost is worth 80 for every return, up to 400.
 - The best score of the week is kept in the browser and can be shared, with a square for every point. A match that is played while looking for somebody counts too, if it is played to the end.
 
-[`src/core/weekly.ts`](src/core/weekly.ts) has the calendar, the rules that take turns, the match against the AI and its score. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the holidays, and [`src/play/weekly.ts`](src/play/weekly.ts) keeps the best score and draws the screens. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still, and the light of a firework comes up more slowly.
+[`src/core/weekly.ts`](src/core/weekly.ts) has the calendar, the rules that take turns, the match against the AI and its score. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the holidays, and [`src/play/weekly.ts`](src/play/weekly.ts) keeps the best score and draws the screens. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
 
 Every rule is a custom game. To add one, give it a choice in [`src/core/custom.ts`](src/core/custom.ts), numbers in `termsOf`, and a line in `TURNS`. Most turns are [mutators](#custom-games). Whatever bends or wraps a flight belongs in the `sky` of a match, so that landing marks and bots know about it. The game server reads the rules too, and it can’t load `now.ts`.
 
@@ -201,7 +202,7 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 [`src/core/sim.ts`](src/core/sim.ts) holds the rules. It runs in fixed steps from a seed and both players' inputs, and the same inputs give the same match in every browser. A replay is that list of inputs. To keep it so, the rules use no clock, no `Math.random`, and none of the `Math` functions that browsers round differently.
 
-[`src/core/bots.ts`](src/core/bots.ts) holds the bots. They play through the same inputs as a person, with the same speed, stamina and burst. A level sets how fast a bot reacts, how much spin it reads, how well it guesses and aims, and how it spends its burst. `npm run ladder` plays them against each other: each should win most games against the one before it. Run it after changing the rules or a level.
+[`src/core/bots.ts`](src/core/bots.ts) holds the bots. They play through the same inputs as a person, with the same speed, stamina and burst, and see only what a person on their side could: `shown` in the rules says how much of a ball a player sees, and `lamps` and `lightOn` how much light falls on a spot in the dark. The game draws by the same numbers. Whatever is out of sight, a bot remembers as it last saw it. A level sets how fast a bot reacts, how much spin it reads, how well it guesses and aims, and how it spends its burst. `npm run ladder` plays them against each other: each should win most games against the one before it. Run it after changing the rules or a level.
 
 ### Online
 

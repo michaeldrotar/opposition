@@ -1,28 +1,40 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Sound } from '../src/audio/sound'
+import { lightOn, Match, shoot } from '../src/core/sim'
+import { TWISTS } from '../src/core/twists'
 import type { Gfx } from '../src/gfx/gfx'
 import { Fireworks } from '../src/play/fireworks'
 
+/** A match at Midnight in which `hits` balls have just been returned, the last one as hit number `rally`, `ticks` ago. */
+function after(rally: number, { hits = 1, ticks = 18, flip = false, y = 0 } = {}) {
+  const m = new Match(1, { custom: TWISTS.midnight.custom })
+  m.wait = 0
+  m.rally = rally - hits
+  for (let i = 0; i < hits; i++) {
+    const side = flip ? 1 : -1
+    m.balls = [shoot(side * 0.955, y, side, 0, 'set', 0)]
+    m.p[flip ? 1 : 0].y = y
+    m.step({ to: y * 1000, burst: false }, { to: y * 1000, burst: false })
+  }
+  m.balls = []
+  for (let i = 0; i < ticks; i++) m.step({ to: 0, burst: false }, { to: 0, burst: false })
+  return m
+}
 /** How many shapes are drawn, and how far apart the outermost ones are. */
-function seen(f: Fireworks) {
+function seen(m: Match, f = new Fireworks()) {
   const xs: number[] = []
   let shapes = 0
   const g = { line: (x: number) => { shapes++; xs.push(x) }, disc: (x: number) => { shapes++; xs.push(x) } }
-  f.draw(g as unknown as Gfx, (x) => x, (_, y) => y)
+  f.draw(g as unknown as Gfx, (x) => x, (_, y) => y, m, 1)
   return { shapes, width: xs.length ? Math.max(...xs) - Math.min(...xs) : 0 }
 }
-function after(rally: number, hits = 1) {
-  const f = new Fireworks()
-  for (let i = 0; i < hits; i++) f.hit(-0.96, 0, rally)
-  f.update(0.3)
-  return f
-}
+const middle = (m: Match) => lightOn(m.lamps(), 0, 0)
 
 describe('fireworks', () => {
   it('grow with the rally, up to a point', () => {
-    const [first, middle, longest, longer] = [1, 8, 16, 200].map((rally) => seen(after(rally)).width)
-    expect(middle).toBeGreaterThan(first * 1.5)
-    expect(longest).toBeGreaterThan(middle)
+    const [first, half, longest, longer] = [1, 8, 16, 200].map((rally) => seen(after(rally)).width)
+    expect(half).toBeGreaterThan(first * 1.5)
+    expect(longest).toBeGreaterThan(half)
     expect(longer).toBeCloseTo(longest, 1)
   })
   it('sound bigger as well', () => {
@@ -38,48 +50,45 @@ describe('fireworks', () => {
     vi.resetModules()
     const calm = new (await import('../src/play/fireworks')).Fireworks()
     vi.unstubAllGlobals()
-    calm.hit(-0.96, 0, 10)
-    calm.update(0.1)
-    const early = seen(calm)
-    calm.update(0.5)
-    expect(seen(calm)).toEqual(early)
-    expect(calm.lights()[0].a).toBeGreaterThan(0.5)
+    const early = seen(after(10, { ticks: 10 }), calm)
+    expect(seen(after(10, { ticks: 40 }), calm)).toEqual(early)
     expect(early.shapes).toBeGreaterThan(0)
   })
-  /** How much light there is in the middle of the court. */
-  const middle = (f: Fireworks) => f.lights().reduce((sum, { x, y, a, near }) => sum + a * Math.exp(-(x * x + y * y) * near), 0)
   it('light the court around them, more of it as the rally grows, and then it is dark again', () => {
     const [first, late] = [1, 12].map((rally) => middle(after(rally)))
     expect(first).toBeGreaterThan(0.15)
     expect(late).toBeGreaterThan(first * 1.5)
-    const f = after(12)
-    f.update(2)
-    expect(middle(f)).toBe(0)
+    expect(middle(after(12, { ticks: 120 }))).toBe(0)
   })
   it('give both players the same light', () => {
-    const [mine, theirs] = [-0.96, 0.96].map((x) => { const f = new Fireworks(); f.hit(x, 0.21, 5); f.update(0.3); return f.lights() })
+    const [mine, theirs] = [false, true].map((flip) => after(5, { flip, y: 0.21 }).lamps())
     expect(theirs).toEqual(mine.map((l) => ({ ...l, x: -l.x })))
   })
   it('do not flicker, however fast the hits come', () => {
-    const f = new Fireworks()
     const seen: number[] = []
+    const m = after(6)
     for (let i = 0; i < 240; i++) {
-      if (i % 15 === 0) f.hit(i % 30 ? 0.96 : -0.96, 0.1, 6)
-      f.update(1 / 60)
-      if (i > 120) seen.push(middle(f))
+      if (i % 15 === 0) m.balls = [i % 30 ? shoot(0.955, 0.1, 1, 0, 'set', 0) : shoot(-0.955, 0.1, -1, 0, 'set', 0)]
+      m.rally = 6
+      m.step({ to: 100, burst: false }, { to: 100, burst: false })
+      m.balls = m.balls.filter((b) => Math.abs(b.x) > 0.95)
+      if (i > 120) seen.push(middle(m))
     }
     expect(Math.min(...seen) / Math.max(...seen)).toBeGreaterThan(0.75)
   })
-  it('give no light as the score burst, which only one player sees', () => {
-    const f = new Fireworks()
-    f.score(1, 0, [1, 1, 1])
-    f.update(0.3)
-    expect(f.lights()).toEqual([])
-  })
   it('burn out, and never pile up', () => {
-    const many = after(200, 50)
-    expect(seen(many).shapes).toBeLessThan(400)
-    many.update(2)
-    expect(seen(many).shapes).toBe(0)
+    const f = new Fireworks()
+    for (let i = 0; i < 9; i++) f.score(1, 0, [1, 1, 1])
+    f.update(0.3)
+    expect(seen(after(200, { hits: 50, ticks: 5 }), f).shapes).toBeLessThan(800)
+    f.update(2)
+    expect(seen(after(200, { hits: 50, ticks: 120 }), f).shapes).toBe(0)
+  })
+  it('go off for hits at Midnight and in no other match', () => {
+    const m = new Match(1)
+    m.wait = 0
+    m.balls = [shoot(-0.955, 0, -1, 0, 'set', 0)]
+    m.step({ to: 0, burst: false }, { to: 0, burst: false })
+    expect([m.rally, m.shells]).toEqual([1, []])
   })
 })
