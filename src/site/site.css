@@ -1,6 +1,7 @@
 @import '@fontsource-variable/outfit';
 @import '@fontsource-variable/fraunces';
 @import './sky.css';
+@import './chaos.css';
 
 /* What shows until the fonts arrive, made as wide and as tall as they are, so that nothing moves. */
 @font-face {
@@ -576,6 +577,9 @@ figcaption {
   content: '';
   z-index: 0;
   background: linear-gradient(rgba(5, 8, 22, 0.7), transparent 36%, transparent 60%, rgba(5, 8, 22, 0.8));
+}
+.week .preview canvas + canvas {
+  display: none;
 }
 .week canvas {
   position: absolute;

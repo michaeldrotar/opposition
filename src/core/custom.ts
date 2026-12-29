@@ -97,10 +97,10 @@ export const madeOf = (text?: string) => customOf(writeOptions({ ...readOptions(
 
 export interface Change { name: string; icon: Icon }
 const ALL: Change = { name: 'Absolute chaos: every anomaly', icon: { draw: '<path d="M12 1.500l2.300 5l5.100-1.900l-1.900 5.100l5 2.300l-5 2.300l1.900 5.100l-5.100-1.900l-2.300 5l-2.300-5l-5.100 1.900l1.900-5.100l-5-2.300l5-2.300l-1.900-5.100l5.100 1.900z"/><path d="M12 12h.01"/>', odd: true } }
-/** What some choices are called and drawn as, in the order on every screen. All anomalies together are one. */
+/** What some choices are called and drawn as, in the order on every screen. All anomalies together are one, also without Chaos, which has nothing left to pick then. */
 export function toldOf(parts: Part[]): Change[] {
   const chosen = new Map(parts)
-  const all = ODD.every((key) => chosen.has(key))
+  const all = ODD.every((key) => chosen.has(key) || key === 'chaos')
   return [...SHOWN.filter((key) => chosen.has(key) && !(all && ODD.includes(key))).map((key) => {
     const [, text, name = `${OPTIONS[key].label}: ${text.toLowerCase()}`, icon = { draw: OPTIONS[key].draw }] = choicesOf(key).find(([value]) => value === chosen.get(key))!
     return { name, icon }
