@@ -44,6 +44,16 @@ const DRAG = 0.45
 const DRIFT = 0.42
 const TIDE = 14
 
+/** Seconds that a firework gives light, and that its light takes to come up. It fades slowly, so that the next one comes before it is dark and the court never flickers, and comes up slowly enough for players who want less motion. */
+const LIGHT = 1.9
+const RISE = 0.3
+/** More fireworks would only hide each other. */
+const SHELLS = 6
+/** The most lights that count at once. */
+const LAMPS = 8
+/** With less light than this on it, nobody can make out a paddle. */
+export const DIM = 0.1
+
 export type ShotKind = 'set' | 'curl' | 'cut' | 'comet' | 'stall'
 export type MoteKind = 'quicken' | 'split' | 'charge' | 'lantern' | 'well' | 'veil'
 export const MOTES: MoteKind[] = ['quicken', 'split', 'charge', 'lantern', 'well', 'veil']
@@ -82,6 +92,10 @@ export interface Ball {
 }
 export interface Mote { kind: MoteKind; x: number; y: number; age: number }
 export interface Star { x: number; y: number }
+/** A firework that a hit set off, at that tick. `big` goes from 0 to 1 with the rally. */
+export interface Shell extends Star { rally: number; big: number; r: number; at: number }
+/** How brightly something shines, and how fast that fades with distance. `rally`: it is the firework of that hit. */
+export interface Lamp extends Star { a: number; near: number; rally?: number }
 /** Gravity where the centre line was when somebody took it, for `left` more ticks. */
 export interface Well extends Star { left: number }
 /** When a ball last went through every square of the court, and what time it is, in ticks of play. */
@@ -130,6 +144,20 @@ export function randoms(seed: number) {
 /** Sine and cosine for angles below a quarter turn. */
 const sin = (a: number) => { const s = a * a; return a * (1 - (s / 6) * (1 - (s / 20) * (1 - (s / 42) * (1 - s / 72)))) }
 const cos = (a: number) => { const s = a * a; return 1 - (s / 2) * (1 - (s / 12) * (1 - (s / 30) * (1 - s / 56))) }
+
+/** Sine for any angle. */
+const wave = (a: number) => {
+  const turn = a - 2 * Math.PI * Math.round(a / (2 * Math.PI))
+  return sin(Math.abs(turn) > Math.PI / 2 ? Math.sign(turn) * Math.PI - turn : turn)
+}
+/** e to the power of −x, for x from 0 up. */
+const fade = (x: number) => {
+  let v = Math.max(0, 1 - x / 1024)
+  for (let i = 0; i < 10; i++) v *= v
+  return v
+}
+/** How much light falls on a place, from 0 to 1. */
+export const lightOn = (lamps: Lamp[], x: number, y: number) => Math.min(1, lamps.reduce((sum, l) => sum + l.a * fade(((x - l.x) * (x - l.x) + (y - l.y) * (y - l.y)) * l.near), 0))
 
 /**
  * A ball leaves at an angle set only by `off`, the contact spot from −1 to 1. How it
@@ -272,6 +300,8 @@ export class Match {
   sky: Sky
   /** It hides whatever is behind it. A new one replaces it, it never changes. */
   moon: Star | null = null
+  /** The newest is the last. A new list replaces this one, it never changes. */
+  shells: Shell[] = []
   /** Where the centre line is, and which way it drifts first after this serve. */
   net = 0
   private tide: 1 | -1 = 1
@@ -393,6 +423,30 @@ export class Match {
   }
   /** The moon hides this ball from both players. */
   hides({ x, y }: Star) { return !!this.moon && (x - this.moon.x) * (x - this.moon.x) + (y - this.moon.y) * (y - this.moon.y) < MOON * MOON }
+  /** How much of a ball can be seen, from 0 to 1. `who` is the player who looks: whoever a veiled ball flies to can't see it past the net. */
+  shown(b: Ball, who: 0 | 1 | null = null) {
+    const lit = who !== null && this.p[who].lantern > 0
+    if (!lit && this.hides(b)) return 0
+    const blind = !lit && who !== null && (b.dir > 0) === (who === 1)
+    return b.dark ? 1 - (blind ? 1 : 0.7) * smooth(0, 0.12, (b.x - this.net) * b.dir) : 1
+  }
+  /** What gives a player light where it is dark: the balls that they can see, and fireworks. `k`: how far between the last two ticks. */
+  lamps(who: 0 | 1 | null = null, k = 1): Lamp[] {
+    const balls = this.balls.map((b) => ({ x: b.px + (b.x - b.px) * k, y: b.py + (b.y - b.py) * k, a: this.shown(b, who) * (b.loose ? 0.4 : 1), near: 11 }))
+    const shells = this.shells.map(({ x, y, rally, big, at }) => {
+      const t = (this.tick + k - 1 - at) * TICK
+      return { x, y, rally, a: (0.75 + 0.2 * big) * smooth(0, RISE, t) * (1 - smooth(RISE, LIGHT, t)), near: 4.2 - 2.6 * big }
+    })
+    return [...balls, ...shells.reverse()].slice(0, LAMPS)
+  }
+  /** One for a hit, on the side that the ball is leaving. */
+  private firework(x: number, y: number) {
+    const big = clamp((this.rally - 1) / 11, 0, 1)
+    const r = 0.14 + 0.28 * big
+    const turn = this.rally * 2.4 + y * 30
+    const shell = { x: Math.sign(x) * (0.46 + 0.12 * wave(turn)), y: clamp(y * 0.6 + 0.25 * wave(turn * 1.7), -W + r * 0.7, W - r * 0.7), rally: this.rally, big, r, at: this.tick }
+    this.shells = [...this.shells, shell].slice(-SHELLS)
+  }
 
   /** One meteor for each player, as like each other as a mirror makes them. */
   private rain() {
@@ -411,6 +465,7 @@ export class Match {
   step(a: Input, b: Input) {
     if (this.winner !== null) return
     this.tick++
+    if (this.shells.length) this.shells = this.shells.filter((s) => (this.tick - s.at) * TICK < LIGHT)
     this.move(0, a)
     this.move(1, b)
     if (this.wait > 0) {
@@ -536,6 +591,7 @@ export class Match {
         p.stamina = Math.min(1, p.stamina + 0.12)
         p.charge = Math.min(bursts, p.charge + 0.12)
       }
+      if (this.terms.fireworks) this.firework(b.dir * FACE, y)
       this.events.push({ type: 'hit', who: i, kind, x: b.dir * FACE, y, rally: this.rally })
     } else if (b.x * b.dir > 1.06 && !this.guess) {
       if (b.loose) {

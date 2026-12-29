@@ -1,7 +1,7 @@
 import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
-import { FACE, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, type Terms, SHOTS } from '../core/sim'
+import { FACE, lightOn, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
 import type { Cosmetic } from '../core/weekly'
 import { Fireworks } from './fireworks'
 import { Skies } from './skies'
@@ -58,6 +58,8 @@ export class Court {
   private flash = [0, 0]
   private cheer = [0, 0]
   private heat = 0.1
+  /** Ticks since the match ended, so that its last fireworks still fade. */
+  private late = 0
 
   constructor(private sound: Sound) {}
 
@@ -105,7 +107,6 @@ export class Court {
         this.dust.burst(wx, wy, strong ? 46 : 16, strong ? 0.9 : 0.5, 0.004, c, 0.9, away - 1.1, 2.2)
         this.flash[e.who] = strong ? 1.8 : 1
         this.say(SHOTS[e.kind].name, x * 0.84, e.y - 0.05, mix(SHOT[e.kind], WHITE, 0.25), strong ? 22 : 16)
-        if (m.terms.fireworks) this.fireworks.hit(x, e.y, e.rally)
         if (quiet) continue
         if (m.terms.fireworks) this.fireworks.boom(s, e.rally, pan)
         s.reply(e.who === 0, Math.min(4, Math.floor(e.rally / 6)), { vol: e.who ? 0.32 : 0.5, pan })
@@ -138,6 +139,7 @@ export class Court {
   update(m: Match, k: number, dt: number) {
     this.dust.update(dt)
     this.fireworks.update(dt)
+    this.late = m.winner === null ? 0 : this.late + dt / TICK
     this.skies.update(m, dt)
     for (const r of this.ripples) r.t += dt
     this.ripples = this.ripples.filter((r) => r.t < 1.2)
@@ -194,14 +196,12 @@ export class Court {
     g.alpha = dim
     const { night, open } = m.terms
     const lit = m.p[0].lantern > 0
-    /** How much can be seen of a ball. Only the player it flies to can't see a veiled one at all. */
-    const shown = (b: Ball) => (!lit && m.hides(b) ? 0 : b.dark ? 1 - (this.marker && b.dir < 0 && !lit ? 1 : 0.7) * ease(clamp(((b.x - m.net) * b.dir) / 0.12)) : 1)
-    const lamps = night ? [...m.balls.map((b) => ({ x: b.px + (b.x - b.px) * k, y: b.py + (b.y - b.py) * k, a: shown(b) * (b.loose ? 0.4 : 1), near: 11 })), ...this.fireworks.lights()].slice(0, 8) : []
-    /** How much light falls on a spot. */
-    const light = (x: number, y: number) => (night ? clamp(lamps.reduce((sum, l) => sum + l.a * Math.exp(-((x - l.x) ** 2 + (y - l.y) ** 2) * l.near), 0)) : 1)
+    /** Whoever watches a match without playing sees every ball. */
+    const who = this.marker ? 0 : null
+    const lamps = night ? m.lamps(who, k + this.late) : []
+    const light = (x: number, y: number) => (night ? lightOn(lamps, x, y) : 1)
     g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0, night ? 1 : 0, open ? 1 : 0, lamps.length], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
-    // Not when only the ball gives light.
-    if (!night || m.terms.fireworks) this.fireworks.draw(g, X, Y)
+    this.fireworks.draw(g, X, Y, m, k + this.late)
     this.skies.snow(g, X, Y)
 
     const N = 56
@@ -237,7 +237,7 @@ export class Court {
       g.text(`${m.score[i]}`, x, y, big * (1 + 0.3 * c), mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200)
     }
 
-    for (const star of m.sky.stars) this.star(g, star, MOTE.charge, light(star.x, star.y))
+    for (const star of m.sky.stars) this.star(g, star, MOTE.charge, Math.max(0.35, light(star.x, star.y)))
     if (m.well) this.star(g, m.well, MOTE.well, ease(clamp(m.well.left / 60)) * Math.max(0.35, light(m.well.x, m.well.y)))
 
     for (const o of m.motes) {
@@ -290,7 +290,7 @@ export class Court {
         // Which way it is about to go.
         for (let i = 1; i <= 3; i++) g.disc(X(b.dir * (0.03 + i * 0.03), 0), Y(b.dir * (0.03 + i * 0.03), 0), 0.004, WALL, 0.7 - i * 0.15)
       }
-      const a = shown(b)
+      const a = m.shown(b, who)
       const strong = b.kind === 'comet' || b.kind === 'stall'
       const trail = this.trails.get(b.id)
       // The moon itself hides what is behind it of a trail.
