@@ -113,20 +113,21 @@ A daily rule is a custom game. To add one, give it a choice in [`src/core/custom
 
 ## Events
 
-**Events** on the start screen shows what comes back every year and what it offers. While one is on, the start screen says so. Midnight is part of every match. The others change how the ball plays, so each is a game of its own, against a bot, with whoever else wants to play it or with a friend. Finishing one match of it, or at Midnight any match, earns its cosmetic for good, win or lose. Each can be turned on and off on the Events screen, and only the player who has it sees it.
+**Events** on the start screen shows what comes back every year and what it offers. While one is on, the start screen says so. Each is a game of its own, against a bot, with whoever else wants to play it or with a friend. Finishing one match of it earns its cosmetic for good, win or lose. Each can be turned on and off on the Events screen, and only the player who has it sees it.
 
 | | When, by UTC date | What happens | Earns |
 | --- | --- | --- | --- |
 | Perseids | August 10 to 16 | Every five seconds a meteor crosses the whole court towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other ball. First to 11. | Meteor ball |
 | Eclipse | October 25 to 31 | The moon crosses the middle of the court and hides balls, their landing marks and power-ups. With a Lantern you see through it. | Corona paddle |
 | First snow | December 19 to 26 | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
-| Midnight | December 31 to January 6 | Every hit sets off a firework, bigger as the rally grows | Firework score burst |
+| Midnight | December 31 to January 6 | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
 
 - The landing marks know the snow. Bots don’t see behind the moon either.
+- A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
 - A match of an event still earns its cosmetic after the last day, and so does its rematch.
 - Matches of an event don’t count in the results against bots.
 
-[`src/core/calendar.ts`](src/core/calendar.ts) lists the events and cosmetics. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the three that are a game of their own. Like a daily rule, each is a custom game, with a choice of its own that the Custom game screen doesn’t show. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other cosmetics. With reduced motion, fireworks, flames and falling snow keep still.
+[`src/core/calendar.ts`](src/core/calendar.ts) lists the events and cosmetics. [`src/core/twists.ts`](src/core/twists.ts) has their rules. Like a daily rule, each is a custom game, with a choice of its own that the Custom game screen doesn’t show. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other cosmetics. With reduced motion, fireworks, flames and falling snow keep still, and the light of a firework comes up more slowly.
 
 The game server can’t load `calendar.ts` or `now.ts`, so whatever it needs to know about an event belongs in `twists.ts`.
 

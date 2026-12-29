@@ -30,7 +30,7 @@ export const OPTIONS = {
   growth: { label: 'Ball size', choices: [['normal', 'Normal'], ['grows', 'Grows with every hit', 'Snowball']] },
   net: { label: 'Centre line', choices: [['normal', 'Still'], ['drifts', 'Drifts', 'Moving net']] },
   /** Not on the screen for custom games, because these are played while they are on. */
-  event: { label: 'Event', choices: [['normal', 'None'], ['eclipse', 'Eclipse', 'Eclipse'], ['snow', 'First snow', 'First snow'], ['perseids', 'Perseids', 'Perseids']] },
+  event: { label: 'Event', choices: [['normal', 'None'], ['eclipse', 'Eclipse', 'Eclipse'], ['snow', 'First snow', 'First snow'], ['perseids', 'Perseids', 'Perseids'], ['midnight', 'Midnight', 'Midnight']] },
 } as const
 
 export type Option = keyof typeof OPTIONS
