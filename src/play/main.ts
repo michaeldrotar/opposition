@@ -8,7 +8,7 @@ import { customOf, describe } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
-import { challengeOf, COSMETICS, pointsOf, ruleBy, ruleOf, type Cosmetic } from '../core/weekly'
+import { COSMETICS, ruleBy, ruleOf, type Cosmetic } from '../core/weekly'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, ACCOUNT_PAGE, followAccount, mayDevelop, signIn } from '../net/account'
@@ -25,7 +25,7 @@ import { opponents } from './opponents'
 import { paddles } from './paddles'
 import { pausing } from './pausing'
 import { press, rulesForm, sameCourt, slide } from './rules'
-import { about, earns, keep, prize, rewards, shareBest, teaser, thisWeek, turned, weeklyResult, weeklyScreen, weekWith, type Challenge } from './weekly'
+import { about, earns, prize, rewards, teaser, thisWeek, turned, weeklyScreen } from './weekly'
 import './style.css'
 
 /** `home` leads to `versus`, the standard game, to the `weekly` challenge and to `online`, the custom games to join. `custom` is the screen to make one on. `bots` picks an AI for any of them. `code` is for typing in a friend's. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is the lobby, where a player waits for another. `found` counts down to an online match. `lost` is an online game that has come to an end. */
@@ -139,8 +139,6 @@ function start() {
   let hostedSort: GameMode | undefined
   /** Who the last online match was against. They may have left since. */
   let rival: { name: string; wins: number[]; session: Session; sort?: GameMode } | null = null
-  /** The week's match against the AI, if the last match was one. */
-  let challenge: Challenge | null = null
   /** The bot to play against, or the last one. */
   const bot = () => LEVELS[saved.level]
   let stopClock = () => {}
@@ -236,7 +234,7 @@ function start() {
     indicate()
     showTime()
     const sheet = $('sheet')
-    const screens: Partial<Record<Mode, () => string>> = { home, versus, code: entering, bots: rivals, custom: rules, weekly: () => weeklyScreen(back, canShare, canMeet ? takers().length : null, saved.cosmetics), online: joining, invite: invited, account: joinUp, wait: lobby, found: arrival, lost, pause, over: result }
+    const screens: Partial<Record<Mode, () => string>> = { home, versus, code: entering, bots: rivals, custom: rules, weekly: () => weeklyScreen(back, canMeet ? takers().length : null, saved.cosmetics), online: joining, invite: invited, account: joinUp, wait: lobby, found: arrival, lost, pause, over: result }
     const html = (leaving ? parting : inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
@@ -361,7 +359,7 @@ function start() {
   const rivals = () => `
     <section class="card menu">${back}
       <h2>Choose an AI rival</h2>
-      ${custom ? `${chips(custom, sort)}<p class="note">${sort ? 'Everybody gets the same serves and power-ups, whoever they play.' : 'Custom matches don’t count in your results.'}</p>` : ''}
+      ${custom ? `${chips(custom, sort)}<p class="note">${sort ? 'Weekly' : 'Custom'} matches don’t count in your results.</p>` : ''}
       <div class="ranks">${LEVELS.map((l, i) => {
         const won = saved.won[i], lost = saved.lost[i]
         return `<button data-level="${i}" ${i === saved.level ? 'data-first' : ''} style="--c:${l.color};--s:${12 + i * 3}px"><i></i><b>${l.name} <span>${l.label}</span></b><small>${l.about}</small><em>${won + lost && !custom ? `${won}–${lost}` : ''}</em></button>`
@@ -543,7 +541,7 @@ function start() {
   const warning = () => (online?.ranked?.counts ? ' Leaving counts as a defeat.' : '')
   const stay = () => `<div class="row">${online?.duel?.canStay ? '<button data-do="stay" class="main">I need more time</button>' : '<button aria-disabled="true">No more time left</button>'}</div>`
   /** What to change about a match against a bot. One step up from there is the other. */
-  const change = () => (challenge ? '' : match.custom ? '<button data-do="custom">Change rules</button>' : '<button data-do="bots">Change rival</button>')
+  const change = () => (match.custom && !sort ? '<button data-do="custom">Change rules</button>' : '<button data-do="bots">Change rival</button>')
   const pause = () => {
     const duel = online?.duel
     const foe = rival?.name
@@ -579,7 +577,6 @@ function start() {
     wait.classList.toggle('main', !own)
   }
   const result = () => {
-    if (challenge) return weeklyResult(challenge, canShare, earned ? prize(earned) : '', still())
     const won = match.winner === 0
     const l = LEVELS[saved.level]
     const next = LEVELS[saved.level + 1]
@@ -702,7 +699,6 @@ function start() {
         const { foe } = session.link
         if (online !== session || !foe || !session.duel) return
         rematch = rival?.session === session
-        challenge = null
         rival = { name: foe.name, wins: session.wins, session, sort: session.link.room?.mode }
         stayAwake(true)
         before = session.duel.rest ? match : null
@@ -757,7 +753,7 @@ function start() {
   }
 
   function begin(level: number, again = false) {
-    rival = challenge = null
+    rival = null
     rematch = again
     saved.level = level
     save()
@@ -765,21 +761,6 @@ function start() {
     tape = new Tape(s, { custom })
     match = tape.start()
     bots = [new Bot(LEVELS[level], 1, seed())]
-    court.dress(YOU, hue(level))
-    ready()
-  }
-  /** Play a week's match against an AI. */
-  function undertake(week: number, level: number, again = false) {
-    rival = null
-    challenge = { week, level }
-    saved.level = level
-    save()
-    sort = root = 'weekly'
-    rematch = again
-    const { tape: blank, bot } = challengeOf(week, level)
-    tape = blank
-    match = tape.start()
-    bots = [bot]
     court.dress(YOU, hue(level))
     ready()
   }
@@ -948,8 +929,8 @@ function start() {
       }
       step()
     },
-    again: () => { const again = mode === 'over'; if (challenge) undertake(challenge.week, saved.level, again); else begin(saved.level, again) },
-    next: () => { if (challenge) undertake(challenge.week, saved.level + 1); else begin(saved.level + 1) },
+    again: () => { const again = mode === 'over'; begin(saved.level, again) },
+    next: () => begin(saved.level + 1),
     back: goBack,
     home: () => visit('home'),
     versus: () => { if (canMeet) visit('versus'); else { visit('home'); does.bots() } },
@@ -959,7 +940,7 @@ function start() {
     custom: () => { form = saved.custom; visit('custom', customOf(form)) },
     weekly: () => {
       if (!waiting()) quit()
-      rival = challenge = null
+      rival = null
       notice()
       custom = ruleOf(thisWeek()).custom
       sort = root = 'weekly'
@@ -968,7 +949,6 @@ function start() {
       show('weekly')
       if (canMeet) look()
     },
-    shareBest: () => void shareBest(challenge?.week ?? thisWeek(), canShare, paint),
     ...Object.fromEntries((Object.keys(COSMETICS) as Cosmetic[]).flatMap((c) => [[`${c}-on`, () => { wear(c, true); if (c === 'firework') court.celebrate() }], [`${c}-off`, () => wear(c, false)]])),
     anybody: () => gather('host'),
     unranked: () => { visit('versus'); gather('host') },
@@ -1057,7 +1037,7 @@ function start() {
       part(link.dataset.goal!, () => { quit(); location.assign(link.href) })
     }
     if (!b) return
-    if (b.dataset.level) { if (sort) undertake(weekWith(custom), +b.dataset.level); else begin(+b.dataset.level) }
+    if (b.dataset.level) begin(+b.dataset.level)
     else if (b.dataset.join) { const game = games?.find((g) => g.id === b.dataset.join); if (game) joinGame(game, 'online') }
     else if (b.dataset.do?.includes(':')) adopt(press(b.dataset.do, form))
     else if (b.dataset.do) {
@@ -1196,10 +1176,7 @@ function start() {
       if (e.type === 'mote') seen = true
       if (e.type === 'over') {
         if (online?.duel) online.wins[e.who]++
-        else if (challenge) {
-          challenge.points = pointsOf(tape)
-          challenge.best = keep(challenge.week, { points: challenge.points, level: challenge.level })
-        } else if (!match.custom) (e.who ? saved.lost : saved.won)[saved.level]++
+        else if (!match.custom) (e.who ? saved.lost : saved.won)[saved.level]++
         const cosmetic = playing() && earns(match.custom)
         if (cosmetic && !(cosmetic in saved.cosmetics)) wear((earned = cosmetic), true)
         save()

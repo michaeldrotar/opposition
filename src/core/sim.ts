@@ -332,8 +332,8 @@ export type Terms = ReturnType<typeof termsOf>
 
 const player = (charge: number): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge, dash: 0, hot: 0, lean: 1, armed: 0, held: false, shield: false, quick: 0, veil: 0, lantern: 0, past: Array(8).fill(0) })
 
-/** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. `custom` is what a custom game changes. `even` deals everybody the same serves, power-ups and meteors for a seed, however they play. */
-export interface Setup { target?: number; flip?: boolean; wait?: number; custom?: string; even?: boolean }
+/** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. `custom` is what a custom game changes. */
+export interface Setup { target?: number; flip?: boolean; wait?: number; custom?: string }
 
 /** How every online match is set up. */
 export const ONLINE = { target: 7, wait: 3 }
@@ -363,10 +363,6 @@ export class Match {
   tick = 0
   winner: 0 | 1 | null = null
   private dice: number
-  /** Dice for the power-ups alone, and for the meteors. `null`: they share the ones for the serves, so that taking longer over a point changes what comes next. */
-  private lots: [motes: number, meteors: number] | null
-  /** Where the last power-ups appeared. */
-  private dealt: number[] = []
   private ids = 0
   private moteIn = 3
   private toward: 1 | -1
@@ -380,13 +376,12 @@ export class Match {
   /** What Chaos has picked for this point. */
   twist: Anomaly | null = null
 
-  constructor(public seed: number, { target = 7, flip = false, wait, custom, even }: Setup = {}) {
+  constructor(public seed: number, { target = 7, flip = false, wait, custom }: Setup = {}) {
     this.custom = customOf(custom)
     this.terms = termsOf(this.custom)
     this.p = [player(this.terms.bursts), player(this.terms.bursts)]
     this.target = this.terms.points || target
     this.dice = seed | 0
-    this.lots = even ? [~seed, ~seed ^ 0x55555555] : null
     this.toward = this.rnd() < 0.5 !== flip ? 1 : -1
     this.sky = { ...CLEAR, snow: this.terms.snow ? { cleared: Array(DRIFTS.cols * DRIFTS.rows).fill(-SETTLE * 0.6), now: 0 } : null }
     this.serve()
@@ -409,14 +404,6 @@ export class Match {
 
   private rnd() {
     return roll((this.dice = advance(this.dice)))
-  }
-
-  /** For the power-ups and meteors, whose number depends on how long the rallies are. */
-  private lot(row: 0 | 1 = 0) {
-    if (!this.lots) return this.rnd()
-    const next = advance(this.lots[row])
-    this.lots = row ? [this.lots[0], next] : [next, this.lots[1]]
-    return roll(next)
   }
 
   /** A guess at how the match goes on from here. */
@@ -518,13 +505,13 @@ export class Match {
   private rain() {
     if (this.terms.perseids) {
       // From beside the rival, at a slant that takes them past no wall.
-      const off = 0.12 + this.lot(1) * 0.45
-      const side = this.lot(1) < 0.5 ? 1 : -1
+      const off = 0.12 + this.rnd() * 0.45
+      const side = this.rnd() < 0.5 ? 1 : -1
       for (const dir of [this.toward, -this.toward] as (1 | -1)[]) this.balls.push({ ...this.launch(-0.8 * dir, -WALL * side, dir, off * side, 'set', 0, PERSEID.fall, PERSEID.r), id: ++this.ids, loose: true })
       return
     }
-    const x = 0.05 + this.lot(1) * 0.3
-    const off = 0.3 + this.lot(1) * 0.6
+    const x = 0.05 + this.rnd() * 0.3
+    const off = 0.3 + this.rnd() * 0.6
     for (const dir of [this.toward, -this.toward] as (1 | -1)[]) this.balls.push({ ...this.launch(x * dir, -WALL, dir, off, 'set', 0, METEOR.fall, METEOR.r), id: ++this.ids, loose: true })
   }
 
@@ -558,13 +545,11 @@ export class Match {
     this.moteIn -= TICK
     if (this.moteIn <= 0 && motes.length && this.motes.length < most) {
       this.moteIn = every
-      const kind = motes[Math.floor(this.lot() * motes.length)]
+      const kind = motes[Math.floor(this.rnd() * motes.length)]
       // On the centre line and seen early, so that it is as much one player's as the other's.
-      let y = (this.lot() - 0.5) * 0.9
-      // Where there are many, keep them apart. Which of them somebody took already must not change what everybody gets.
-      const near = this.lots ? this.dealt : this.motes.map((m) => m.y)
-      for (let i = 0; i < 9 && most > 2 && near.some((at) => Math.abs(at - y) < 0.1); i++) y = (this.lot() - 0.5) * 0.9
-      this.dealt = [...this.dealt, y].slice(-4)
+      let y = (this.rnd() - 0.5) * 0.9
+      // Where there are many, keep them apart.
+      for (let i = 0; i < 9 && most > 2 && this.motes.some((m) => Math.abs(m.y - y) < 0.1); i++) y = (this.rnd() - 0.5) * 0.9
       this.motes.push({ kind, x: this.net, y, age: -1.5 })
     }
     for (const m of this.motes) m.age += TICK

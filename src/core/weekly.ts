@@ -1,13 +1,10 @@
-import { Bot, LEVELS } from './bots'
 import { describe } from './custom'
 import { ANOMALIES, type Anomaly } from './anomalies'
-import { randoms, Tape } from './sim'
 import { TWISTS } from './twists'
 
 /**
- * The weekly challenge: one set of rules for everybody from Monday to Sunday, UTC, and
- * one match by them against each AI that is the same for everybody. The game server reads
- * the rules too, so nothing here may load `now.ts`.
+ * The weekly challenge: one set of rules for everybody from Monday to Sunday, UTC. The
+ * game server reads them too, so nothing here may load `now.ts`.
  */
 
 /** What finishing a match of a holiday week gives, to keep. */
@@ -97,55 +94,3 @@ export function partsOf({ custom }: Rule) {
   return { anomalies, also }
 }
 export const rewardOf = (rule?: Rule | Holiday) => (rule && 'cosmetic' in rule ? rule.cosmetic : undefined)
-
-/** An empty tape of the week's match, and the AI of this level to play it against. */
-export function challengeOf(week: number, level: number) {
-  const rnd = randoms(week)
-  const seed = () => Math.floor(rnd() * 2 ** 32) | 0
-  return { tape: new Tape(seed(), { custom: ruleOf(week).custom, even: true }), bot: new Bot(LEVELS[level], 1, seed()) }
-}
-
-/** How a point went, and how many balls the player returned in it. */
-export interface Point { won: boolean; returns: number }
-/** A match against the AI of some level. */
-export interface Result { points: Point[]; level: number }
-
-export function pointsOf(tape: Tape) {
-  const points: Point[] = []
-  const match = tape.start()
-  let returns = 0
-  for (const inputs of tape.inputs) {
-    match.step(...inputs)
-    for (const e of match.events.splice(0)) {
-      if (e.type === 'hit' && !e.who) returns++
-      if (e.type !== 'point') continue
-      points.push({ won: !e.who, returns })
-      returns = 0
-    }
-  }
-  return points
-}
-
-/** The most there is to score. */
-export const TOP = 1000
-/**
- * The average of what each point is worth. A point won is worth 1000, and 50 less for
- * every return after the first, but at least 600. A point lost is worth 80 for every
- * return, up to 400.
- */
-export function scoreOf(points: Point[]) {
-  const worth = ({ won, returns }: Point) => (won ? Math.max(600, Math.min(TOP, TOP + 50 - 50 * returns)) : Math.min(400, 80 * returns))
-  return Math.round(points.reduce((sum, p) => sum + worth(p), 0) / points.length)
-}
-
-/** The score as people read it. */
-export const scored = (points: Point[]) => scoreOf(points).toLocaleString('en-US')
-/** Such as `7:3`. */
-export const tally = (points: Point[]) => {
-  const won = points.filter((p) => p.won).length
-  return `${won}:${points.length - won}`
-}
-
-/** What a player sends to others. */
-export const messageOf = (week: number, { points, level }: Result, link: string) =>
-  [`Opposition weekly challenge: ${ruleOf(week).name}`, `${scored(points)} of 1,000 · ${tally(points)} against ${LEVELS[level].name} (${LEVELS[level].label})`, points.map((p) => (p.won ? '🟦' : '🟧')).join(''), link].join('\n')
