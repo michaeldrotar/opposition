@@ -20,7 +20,7 @@ const CELL = (2 * W) / CELLS
 const dice = randoms(11)
 const MOTES = Array.from({ length: 34 }, () => [Math.sqrt(dice()) * 0.92, dice() * TAU, dice()])
 
-/** What mutators put on the court. */
+/** What anomalies put on the court. */
 export class Hazards {
   private broken: { side: number; y: number; t: number; c: RGB }[] = []
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
 import { customOf, describe as told } from '../src/core/custom'
-import { MUTATORS } from '../src/core/mutators'
+import { ANOMALIES } from '../src/core/anomalies'
 import type { MoteKind } from '../src/core/powerups'
 import { LIM, Match, shoot, trace, type Input } from '../src/core/sim'
 
@@ -39,8 +39,8 @@ describe('the text of a custom game', () => {
     expect(told('points:9, bursts:2, stars:twin')).toEqual(['First to 9', 'Two bursts in store', 'Twin wells'])
     expect(told()).toEqual([])
   })
-  it('switches on every mutator, each by itself and all at once', () => {
-    const all = Object.values(MUTATORS).map(({ custom }) => custom)
+  it('switches on every anomaly, each by itself and all at once', () => {
+    const all = Object.values(ANOMALIES).map(({ custom }) => custom)
     for (const custom of all) expect(customOf(custom)).toBe(custom)
     expect(customOf(all.join(', ')).split(', ').sort()).toEqual([...all].sort())
   })

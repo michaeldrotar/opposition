@@ -1,6 +1,6 @@
 import { Bot, LEVELS } from './bots'
 import { describe } from './custom'
-import { MUTATORS, type Mutator } from './mutators'
+import { ANOMALIES, type Anomaly } from './anomalies'
 import { randoms, Tape } from './sim'
 import { TWISTS } from './twists'
 
@@ -52,7 +52,7 @@ export const TURNS: Rule[] = [
   { name: 'Deep space', about: 'No walls, and no light but the ball.', custom: 'light:ball, walls:off' },
   { name: 'Asteroid belt', about: 'Small balls rain in, and a shield stops one ball per point.', custom: 'points:15, meteors:on, shields:on' },
   { name: 'Escape velocity', about: 'The ball arcs, until it flies too fast to fall.', custom: 'rally:fast, gravity:low' },
-  { name: 'Big bang', about: 'Anything can happen: another mutator for every point.', custom: 'chaos:on' },
+  { name: 'Big bang', about: 'Anything can happen: another anomaly for every point.', custom: 'chaos:on' },
   { name: 'Rogue planet', about: 'The centre line won’t stay put, and the ball won’t slow down.', custom: 'rally:fast, net:drifts' },
   { name: 'Gas giant', about: 'Slow clouds, a storm, and a pull that tires you twice as fast.', custom: 'points:9, stamina:half, zones:slow, twister:on' },
   { name: 'Light speed', about: 'The fastest ball there is, and paddles to match.', custom: 'ball:200, paddle:300' },
@@ -92,7 +92,7 @@ export const ruleBy = (custom?: string): Rule | Holiday | undefined => [...HOLID
 /** The mutators in some rules, and everything else that they change, for people to read. */
 export function partsOf({ custom }: Rule) {
   const parts = custom.split(', ')
-  const mutators: Mutator[] = Object.values(MUTATORS).filter((mutator) => parts.includes(mutator.custom))
+  const mutators: Anomaly[] = Object.values(ANOMALIES).filter((mutator) => parts.includes(mutator.custom))
   const also = parts.filter((part) => !part.startsWith('event:') && !mutators.some((mutator) => mutator.custom === part)).flatMap((part) => describe(part))
   return { mutators, also }
 }

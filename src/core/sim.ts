@@ -1,5 +1,5 @@
 import { customOf, moot, readOptions } from './custom'
-import { MUTATORS, type Mutator } from './mutators'
+import { ANOMALIES, type Anomaly } from './anomalies'
 import { KINDS, type MoteKind } from './powerups'
 
 /**
@@ -378,7 +378,7 @@ export class Match {
   /** In numbers. Chaos changes them for every point. */
   terms: Terms
   /** What Chaos has picked for this point. */
-  twist: Mutator | null = null
+  twist: Anomaly | null = null
 
   constructor(public seed: number, { target = 7, flip = false, wait, custom, even }: Setup = {}) {
     this.custom = customOf(custom)
@@ -393,7 +393,7 @@ export class Match {
     if (wait) this.wait = wait
   }
 
-  /** Go on by other speeds and sizes, for the match behind the screen that sets them. What a mutator puts on the court comes with a new match. */
+  /** Go on by other speeds and sizes, for the match behind the screen that sets them. What an anomaly puts on the court comes with a new match. */
   adjust(custom: string) {
     const { pace } = this.terms
     this.custom = customOf(custom)
@@ -459,10 +459,10 @@ export class Match {
     this.rally = 0
   }
 
-  /** Another mutator for the next point: none that is on already or would change nothing, and never the same twice in a row. */
+  /** Another anomaly for the next point: none that is on already or would change nothing, and never the same twice in a row. */
   private stir() {
     const own = this.custom
-    const others = Object.values<Mutator>(MUTATORS).filter((m) => m !== this.twist && customOf(`${own}, ${m.custom}`) !== own)
+    const others = Object.values<Anomaly>(ANOMALIES).filter((m) => m !== this.twist && customOf(`${own}, ${m.custom}`) !== own)
     this.twist = others.length ? others[Math.floor(this.rnd() * others.length)] : null
     this.read()
   }
