@@ -36,10 +36,11 @@ export class Session {
   private reported = false
   private since = 0
 
-  constructor(name: string, readonly way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }, custom?: string, mode?: GameMode) {
+  constructor(name: string, way: Way, private on: { change: () => void; begin: () => void; end: (why: Ending) => void }, custom?: string, mode?: GameMode) {
     this.link = new Link(name, { change: on.change, end: (why) => on.end(this.duel?.lapsed ? 'lapsed' : why), packet: (p) => this.receive(p) }, way, custom, mode)
   }
 
+  get way() { return this.link.way }
   /** This player has asked for another match. */
   get asked() { return this.want > this.round }
   /** The other player has. */

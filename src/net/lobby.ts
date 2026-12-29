@@ -54,7 +54,7 @@ export const followInvitation = (code: string, on: (game: Invitation | null | un
 
 /** The code of the last game hosted here. It stays the same if the game has to be put up again. */
 let code: string | undefined
-/** The next game gets another code. */
+/** The next lobby gets another code. */
 export const dropCode = () => { code = undefined }
 /** The last place to be given up. Until then its game still has the code. */
 let left: Promise<unknown> = Promise.resolve()
@@ -79,8 +79,7 @@ export class Seat {
     if (way === 'rank') this.keys = await newKeys()
     const room = await (typeof way === 'object' ? client().mutation(games.join, { id: idOf(way.join), token, name })
       : this.keys ? client().mutation(games.seek, { token, name, rules: RULES, key: await publicKey(this.keys) })
-      : way === 'host' ? client().mutation(games.find, { token, name, rules: RULES, ...kind })
-      : client().mutation(games.host, { token, name, code, unlisted: true, ...kind }))
+      : client().mutation(games.host, { token, name, rules: RULES, code, ...(way === 'private' && { unlisted: true as const }), ...kind }))
     if ('id' in room) this.id = room.id
     if ('code' in room) code = room.code
     return room
@@ -90,7 +89,13 @@ export class Seat {
   }
   /** Play anybody from now on, not only somebody at the same level. */
   async widen() {
-    const room = await client().mutation(games.widen, { token: this.token })
+    return this.moved(await client().mutation(games.widen, { token: this.token }))
+  }
+  /** Let anybody join the lobby from now on, or only a friend with its code. */
+  async admit(anybody: boolean) {
+    return this.moved(await client().mutation(games.admit, { token: this.token, anybody }))
+  }
+  private moved(room: RoomResponse) {
     if ('id' in room) this.id = room.id
     return room
   }

@@ -94,7 +94,7 @@ it('lets nobody gain by trading wins', async () => {
 
 it('takes an account to find a ranked match, and never ranks one between friends', async () => {
   expect(await db.mutation(games.seek, { token: crypto.randomUUID(), name: names.cy, rules: RULES, key: new ArrayBuffer(65) })).toEqual({ status: 'account' })
-  const host = (await db.withIdentity({ subject: 'ada' }).mutation(games.host, { token: crypto.randomUUID(), name: names.ada })) as Room
+  const host = (await db.withIdentity({ subject: 'ada' }).mutation(games.host, { rules: RULES, token: crypto.randomUUID(), name: names.ada })) as Room
   expect(await db.withIdentity({ subject: 'bo' }).mutation(games.join, { id: host.id as Id<'games'>, token: crypto.randomUUID(), name: names.bo })).not.toHaveProperty('ranked')
 })
 
@@ -126,6 +126,18 @@ it('brings together players at different levels once both have looked for long e
   await quit(match, ada)
   await pass(16_000)
   expect((await see(match, ada))!.verdict!.change).toBe(-2)
+})
+
+it('finds whoever began to look while somebody was there who then left', async () => {
+  await rated('ada', 1500)
+  const ada = await seek('ada')
+  await widen(ada)
+  const bo = await seek('bo')
+  await widen(bo)
+  const cy = await seek('cy')
+  await widen(cy)
+  await db.mutation(games.leave, { token: bo.token })
+  expect(await widen(ada)).toMatchObject({ id: cy.id, foe: { name: names.cy } })
 })
 
 it('never brings an account together with itself, or with other rules', async () => {
