@@ -4,6 +4,7 @@ import '@fontsource-variable/fraunces'
 import { Sound } from '../audio/sound'
 import { Gfx, type RGB } from '../gfx/gfx'
 import { Bot, LEVELS } from '../core/bots'
+import { COSMETICS, eventOn, type Cosmetic } from '../core/calendar'
 import { customOf, describe, moot, OPTIONS, readOptions, writeOptions, type Option } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
@@ -16,17 +17,19 @@ import { colorOf, isName, randomName } from '../net/names'
 import { toCode, type Invitation, type OpenGame, type Way } from '../net/room'
 import { Session, type Ending } from '../net/session'
 import { Court, YOU } from './court'
+import { banner, eventsPage, prize } from './events'
 import { Hands, type Means } from './hands'
 import './style.css'
 
-/** `home` leads to the bots, to the list of games `online` and to `custom` games. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is for an opponent. `found` counts down to an online match. `lost` is an online game that has come to an end. */
-type Mode = 'home' | 'bots' | 'custom' | 'online' | 'invite' | 'account' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
-const MENUS: Mode[] = ['home', 'bots', 'custom', 'online', 'invite', 'account', 'wait', 'lost']
-interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[]; custom: string }
+/** `home` leads to the bots, to the list of games `online` and to `custom` games. `events` shows what can be earned. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is for an opponent. `found` counts down to an online match. `lost` is an online game that has come to an end. */
+type Mode = 'home' | 'bots' | 'custom' | 'events' | 'online' | 'invite' | 'account' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
+const MENUS: Mode[] = ['home', 'bots', 'custom', 'events', 'online', 'invite', 'account', 'wait', 'lost']
+/** `cosmetics` holds the ones that were earned, and whether each is turned on. */
+interface Saved { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; taught: string[]; custom: string; cosmetics: Partial<Record<Cosmetic, boolean>> }
 
 const TITLE = 'Opposition · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, taught: [], custom: '' })
+const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, taught: [], custom: '', cosmetics: {} })
 const saved: Saved = (() => {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem('opposition') ?? '{}') } } catch { return blank() }
 })()
@@ -85,6 +88,8 @@ function start() {
   let bursts = 0
   /** The last match was against the same rival by the same rules, and was played to the end. */
   let rematch = false
+  /** What the last match earned. */
+  let earned: Cosmetic | null = null
   /** Set at the end of a match, to let the last point be seen. */
   let ending = 0
   /** The online game this player is in, if any. */
@@ -184,7 +189,7 @@ function start() {
     document.body.classList.toggle('waiting', !!search)
     showTime()
     const sheet = $('sheet')
-    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, custom: rules, online: joining, invite: invited, account: joinUp, wait: way === 'rank' ? seeking : hosting, found: arrival, lost, pause, over: result }
+    const screens: Partial<Record<Mode, () => string>> = { home, bots: rivals, custom: rules, events: () => eventsPage(back, choice, saved.cosmetics), online: joining, invite: invited, account: joinUp, wait: way === 'rank' ? seeking : hosting, found: arrival, lost, pause, over: result }
     const html = (inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
@@ -239,9 +244,13 @@ function start() {
     Object.assign(saved, change)
     save()
     hands.stopOnLift = saved.stopOnLift
+    court.scoreBurst = !!saved.cosmetics.firework
     document.body.classList.toggle('lefty', saved.burstLeft)
     hush()
     paint()
+  }
+  function wear(cosmetic: Cosmetic, on: boolean) {
+    set({ cosmetics: { ...saved.cosmetics, [cosmetic]: on } })
   }
   const home = () => `
     <section class="card menu">
@@ -253,7 +262,8 @@ function start() {
         <button data-do="rank">${ICON.rank}<b>Play ranked</b><small>${waiting() ? (way === 'rank' ? 'You’re in line. Go back to waiting' : 'This stops hosting') : account === 'out' ? 'Climb the leaderboard with an account' : 'Climb the leaderboard'}</small></button>` : ''}
         <button data-do="custom">${ICON.custom}<b>Custom game</b><small>Play by your own rules</small></button>
       </div>
-      <p class="more">${canMeet ? '<a href="/leaderboard">Leaderboard</a>' : ''}${account === 'in' ? `<a href="${ACCOUNT_PAGE}">Account</a>` : ''}<a href="/">About the game</a></p>
+      ${banner(saved.cosmetics)}
+      <p class="more">${canMeet ? '<a href="/leaderboard">Leaderboard</a>' : ''}${account === 'in' ? `<a href="${ACCOUNT_PAGE}">Account</a>` : ''}<button data-do="events" class="link">Events</button><a href="/">About the game</a></p>
     </section>`
   const rivals = () => `
     <section class="card menu">${back}
@@ -489,7 +499,7 @@ function start() {
       <p class="score">${match.score[0]}<span>:</span>${match.score[1]}</p>
       <ul class="shots">${mine}</ul>
       <p>Longest rally: ${match.best} hits</p>
-      ${verdict()}
+      ${verdict()}${earned ? prize(earned) : ''}
       ${rival && !rival.session.ranked ? `<p>Matches: you ${rival.wins[0]}, them ${rival.wins[1]}</p><p class="ask" role="status">${!online ? (why === 'idle' ? 'You are no longer connected.' : `${foe} has left.`) : online.invited && !online.asked ? `${foe} wants a rematch.` : ''}</p>` : ''}
       <div class="row">${buttons}</div>${still()}
     </section>`
@@ -623,6 +633,7 @@ function start() {
     shots = {}
     bursts = 0
     ending = 0
+    earned = null
     ask = holder = null
     asking = staying = aside = ended = late = false
     report('match_started', { ...kind(), rematch })
@@ -731,6 +742,8 @@ function start() {
     bots: () => { if (!waiting()) quit(); rival = null; backdrop(custom); show('bots') },
     practice: () => { custom = hosted; does.bots() },
     custom: () => { if (!waiting()) quit(); rival = null; custom = customOf(saved.custom); backdrop(custom); show('custom') },
+    events: () => show('events'),
+    ...Object.fromEntries((Object.keys(COSMETICS) as Cosmetic[]).flatMap((c) => [[`${c}-on`, () => { wear(c, true); court.celebrate() }], [`${c}-off`, () => wear(c, false)]])),
     standard: () => { saved.custom = ''; adopt() },
     hostCustom: () => { dropCode(); goOnline('host', custom); show('wait') },
     privateCustom: () => { dropCode(); goOnline('private', custom); show('wait') },
@@ -917,6 +930,8 @@ function start() {
       if (e.type === 'over') {
         if (online?.duel) online.wins[e.who]++
         else if (!match.custom) (e.who ? saved.lost : saved.won)[saved.level]++
+        const { cosmetic } = eventOn() ?? {}
+        if (cosmetic && !(cosmetic in saved.cosmetics)) wear((earned = cosmetic), true)
         save()
         const { score, tick, best } = online?.duel?.live ?? match
         report('match_over', { ...kind(), won: !e.who, score: score[0], score_against: score[1], seconds: Math.round(tick * TICK), longest_rally: best, bursts, ...Object.fromEntries(Object.entries(shots).map(([shot, n]) => [`shots_${shot}`, n])) })

@@ -1,7 +1,9 @@
 import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
+import { eventOn } from '../core/calendar'
 import { FACE, trace, W, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Terms, SHOTS } from '../core/sim'
+import { Fireworks } from './fireworks'
 
 export const YOU: RGB = [0.42, 0.66, 1]
 const WHITE: RGB = [1, 1, 1]
@@ -32,6 +34,9 @@ export class Court {
   cursor: number | null = null
   you: RGB = YOU
   foe: RGB = [1, 0.7, 0.32]
+  /** Fireworks go off when the player scores, which is earned at Midnight. */
+  scoreBurst = false
+  private fireworks = new Fireworks()
   private dust = new Particles(700)
   private trails = new Map<number, Trail>()
   private ripples: { x: number; side: number; t: number }[] = []
@@ -54,6 +59,7 @@ export class Court {
     this.trails.clear()
     this.says = []
     this.dust.list = []
+    this.fireworks.clear()
   }
 
   private say(text: string, x: number, y: number, c: RGB, size = 16) {
@@ -63,6 +69,7 @@ export class Court {
   /** React to what happened in the last ticks. */
   hear(m: Match, events: MatchEvent[], quiet = false) {
     const s = this.sound
+    const midnight = eventOn()?.id === 'midnight'
     for (const e of events) {
       if (e.type === 'serve' || e.type === 'over') continue
       const x = 'x' in e ? e.x : e.who ? FACE : -FACE
@@ -76,7 +83,9 @@ export class Court {
         this.dust.burst(wx, wy, strong ? 46 : 16, strong ? 0.9 : 0.5, 0.004, c, 0.9, away - 1.1, 2.2)
         this.flash[e.who] = strong ? 1.8 : 1
         this.say(SHOTS[e.kind].name, x * 0.84, e.y - 0.05, mix(SHOT[e.kind], WHITE, 0.25), strong ? 22 : 16)
+        if (midnight) this.fireworks.hit(x, e.y, e.rally)
         if (quiet) continue
+        if (midnight) this.fireworks.boom(s, e.rally, pan)
         s.reply(e.who === 0, Math.min(4, Math.floor(e.rally / 6)), { vol: e.who ? 0.32 : 0.5, pan })
         if (strong) {
           s.thud(0.35)
@@ -95,14 +104,18 @@ export class Court {
       } else {
         this.cheer[e.who] = 1
         this.dust.burst(this.X(Math.sign(e.x), e.y), this.Y(Math.sign(e.x), e.y), 60, 1.1, 0.005, e.who ? this.foe : this.you, 1.2)
+        if (this.scoreBurst && !e.who) this.celebrate(e.x, e.y)
         if (!quiet) e.who ? s.thud(0.3) : s.chime(5, 3, 0.35)
       }
     }
     s.heat = quiet ? 0.2 : 0.3 + 0.6 * clamp(m.rally / 14)
   }
 
+  celebrate(x = 1, y = 0) { this.fireworks.score(x, y, this.you) }
+
   update(m: Match, k: number, dt: number) {
     this.dust.update(dt)
+    this.fireworks.update(dt)
     for (const r of this.ripples) r.t += dt
     this.ripples = this.ripples.filter((r) => r.t < 1.2)
     for (const s of this.says) s.t += dt
@@ -135,6 +148,7 @@ export class Court {
     g.shade(SPACE, [[0.08, 0.144, 0.32, 0.5 * dim], [0.6]])
     g.alpha = dim
     g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim]])
+    this.fireworks.draw(g, X, Y)
 
     const N = 56
     for (const s of [-1, 1])
