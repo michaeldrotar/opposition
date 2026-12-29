@@ -33,7 +33,7 @@ export interface Standing { name: string; won: number; lost: number; rating?: nu
 /** The leagues that both players of a ranked match had when it began, if they were placed. */
 export interface Leagues { you?: string; foe?: string }
 export interface Verdict { won: boolean; change: number; you?: Standing }
-/** How to get into a game: join one, host one that is on the list or one that is not (`private`), or be brought together with somebody else for a ranked match. */
+/** How to get into a game: join one, play the next player who wants the same kind (`host`), wait for a friend (`private`), or be brought together with somebody else for a ranked match. These are counted, so keep them the same. */
 export type Way = { join: string } | 'host' | 'private' | 'rank'
 /** `gone`: the game is over or its host has left. `full`: somebody else was first. `busy`: too many games. `account`: a ranked match takes one. */
 export type RoomResponse = Room | { status: 'gone' | 'full' | 'busy' | 'account' }

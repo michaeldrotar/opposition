@@ -32,9 +32,8 @@ body:not(.waiting) #since { display: none; }
 .tools { display: flex; gap: 4px; }
 .icon { padding: 0; width: 44px; border-color: transparent; background: none; display: grid; place-items: center; }
 .icon svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-body:not([data-mode='play'], [data-mode='pause']) #stop { display: none; }
-body[data-mode='pause'] #stop { visibility: hidden; }
-body:is([data-mode='found'], [data-mode='play'], [data-mode='pause'], [data-mode='replay']) #gear { display: none; }
+body:not([data-mode='play']) #stop { display: none; }
+body:is([data-mode='found'], [data-mode='play'], [data-mode='replay']) #gear { display: none; }
 
 #hint { position: absolute; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); text-align: center; text-wrap: balance; text-shadow: 0 0 8px #000; }
 body:not([data-mode='play']) #hint, body:not([data-mode='replay']) #film { display: none; }
@@ -126,12 +125,10 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .ways b { font-weight: 500; font-size: 18px; }
 .ways small { color: var(--dim); font-size: 14px; }
 .ways button:hover, .ways button:focus-visible { border-color: var(--tint); }
-.pair { grid-template-columns: 1fr 1fr; margin-top: 8px; }
 .plain button { display: block; padding-inline: 16px; }
 .plain :is(b, small) { display: block; }
-.pair button { display: block; padding: 10px 14px 12px; }
-.pair :is(b, small) { display: block; }
-#enter { display: flex; gap: 8px; margin-top: 8px; }
+#enter { display: flex; gap: 8px; margin-top: 16px; }
+#enter + .ask { margin-top: 10px; }
 #code { flex: 1 1 0; min-width: 0; max-width: 220px; font: inherit; font-size: 18px; color: inherit; text-transform: uppercase; letter-spacing: 0.12em; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(0, 0, 0, 0.35); user-select: text; -webkit-user-select: text; }
 #code::placeholder { color: var(--dim); text-transform: none; letter-spacing: 0; font-size: 16px; opacity: 1; }
 .code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; }
@@ -169,7 +166,6 @@ body[data-mode='play']:not(.touch) #view { cursor: none; }
 .chips span { padding: 1px 10px 2px; border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); border-radius: 12px; color: var(--ink); background: rgba(12, 22, 48, 0.8); }
 .ranks .chips { grid-column: 2 / -1; margin: 4px 0 3px; }
 .found .chips { margin-bottom: 18px; }
-.pair [data-do='custom'] { grid-column: 1 / -1; }
 .rules .choice { margin-top: 12px; }
 .rules .choice div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
 .rules .choice button { padding: 6px 4px; line-height: 1.15; }
@@ -180,7 +176,9 @@ body[data-mode='play']:not(.touch) #view { cursor: none; }
 .go .chips { margin: 0; color: var(--dim); }
 .go [data-do='standard'] { flex: none; padding: 4px 14px; }
 .go .row { flex-wrap: nowrap; gap: 8px; margin-top: 10px; }
-.go .row button { flex: 1; padding-inline: 4px; font-size: 15px; }
+.go .row button { flex: 1; padding: 6px 4px; font-size: 15px; line-height: 1.15; }
+.go b { font-weight: inherit; }
+.go .row small { display: none; }
 .burstless :is(#burst, #legend div:nth-child(2)) { display: none !important; }
 
 /* An event, on the start screen and on the screen about them, and what a match earned. */
@@ -210,19 +208,3 @@ article.event { margin-top: 18px; padding: 14px 16px 18px; }
 .menu .ask, .menu .big ~ p { margin-top: 12px; }
 .message { white-space: pre-wrap; }
 .next { min-height: 21px; font-variant-numeric: tabular-nums; }
-
-/* The start screen: playing an AI first, and the other ways to play in pairs. */
-.tiles { grid-template-columns: 1fr 1fr; }
-.tiles :is(button:first-child, button:last-child:nth-child(even)) { grid-column: 1 / -1; }
-.tiles button { grid-template-columns: 26px 1fr; gap: 2px 8px; align-content: start; padding: 10px 12px 11px; }
-.tiles svg { grid-row: auto; width: 24px; }
-.tiles b { font-size: 17px; }
-.tiles small { grid-column: 1 / -1; line-height: 1.25; }
-.tiles button:first-child small { grid-column: 2; }
-@media (max-width: 480px) {
-  .tiles { gap: 6px; margin-top: 12px; }
-  .tiles button { grid-template-columns: 22px 1fr; gap: 0 7px; padding: 8px 10px 9px; }
-  .tiles svg { width: 22px; }
-  .tiles b { font-size: 16px; }
-  .tiles small { font-size: 13.5px; line-height: 1.2; }
-}

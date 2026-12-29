@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { TWISTS } from '../src/core/twists'
@@ -38,6 +38,32 @@ it('lists a game until somebody joins, and again once they leave', async () => {
   expect(await list()).toEqual([])
   await db.mutation(games.leave, { token: guest })
   expect(await list()).toEqual(listed)
+})
+
+describe('looking for somebody', () => {
+  const find = (token: string, more: { custom?: string; mode?: GameMode; rules?: number } = {}) => db.mutation(games.find, { token, name: 'Red Otter', rules: 1, ...more }) as Promise<Room>
+  it('brings two together who look at once, and leaves the third waiting', async () => {
+    const rooms = await Promise.all([guest, third].map((token) => find(token)))
+    expect(rooms[0].id).toBe(rooms[1].id)
+    expect(rooms.map((room) => !!room.foe).sort()).toEqual([false, true])
+    expect((await find('44444444-4444-4444-8444-444444444444')).foe).toBeUndefined()
+  })
+  it.each([
+    ['other rules', { custom: 'points:3' }],
+    ['the daily rule', { custom: 'walls:off', mode: 'daily' as const }],
+    ['another version', { rules: 2 }],
+  ])('never brings together somebody who wants %s', async (_, more) => {
+    await find(guest)
+    expect((await find(third, more)).foe).toBeUndefined()
+  })
+  it('finds the same rules however they are written', async () => {
+    const { id } = await find(guest, { custom: 'points:3, stamina:off' })
+    expect(await find(third, { custom: 'stamina:off, points:3, ball:warp' })).toMatchObject({ id, custom: 'points:3, stamina:off' })
+  })
+  it('never leads into a game for a friend or a ranked one', async () => {
+    await db.mutation(games.host, { token: guest, name: 'Red Otter', unlisted: true })
+    expect((await find(third)).foe).toBeUndefined()
+  })
 })
 
 it('leads a friend to a game that is not on the list', async () => {

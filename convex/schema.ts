@@ -43,6 +43,7 @@ export default defineSchema({
     mode: v.optional(gameMode),
     /** It is not on the list either: its host is looking for a ranked match. */
     ranked: v.optional(v.literal(true)),
+    /** The version of the rules that its host plays by. */
     rules: v.optional(v.number()),
     /** The host's. While `picky`, they only play somebody close to it. */
     rating: v.optional(v.number()),
