@@ -162,7 +162,7 @@ function begin() {
   trails.clear()
   pair.forEach((l, i) => {
     $(`n${i}`).textContent = LEVELS[l].name
-    $(`l${i}`).textContent = LEVELS[l].label
+    $(`l${i}`).textContent = `${LEVELS[l].label} bot`
     $(`s${i}`).style.background = LEVELS[l].color
   })
   // Without motion, show a moment of play instead of the wait for the serve.

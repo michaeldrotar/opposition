@@ -1,5 +1,6 @@
 @import '@fontsource-variable/outfit';
 @import '@fontsource-variable/fraunces';
+@import './sky.css';
 
 /* What shows until the fonts arrive, made as wide and as tall as they are, so that nothing moves. */
 @font-face {
@@ -406,14 +407,20 @@ dd {
   margin-top: 44px;
   align-items: center;
 }
-.sky svg {
-  width: 100%;
-  display: block;
-  border-radius: 16px;
-  background: radial-gradient(60% 80% at 70% 30%, #13204a, #060816);
-}
 .sky p + p {
   margin-top: 12px;
+}
+.sky a,
+.modes a {
+  color: var(--ice);
+}
+.sky figure {
+  margin: 0;
+}
+figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--dim);
 }
 .days {
   display: grid;
@@ -466,7 +473,7 @@ dd {
 }
 .modes {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 24px;
   margin-top: 26px;
 }
@@ -492,8 +499,7 @@ dd {
     grid-template-columns: minmax(0, 1fr);
   }
   .days,
-  .ev,
-  .modes {
+  .ev {
     grid-template-columns: 1fr 1fr;
   }
   #pick {

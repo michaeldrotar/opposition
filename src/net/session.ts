@@ -1,6 +1,6 @@
 import { ARRIVAL, Duel, type DuelPacket } from './duel'
 import { Link, type End } from './link'
-import type { Verdict, Way } from './room'
+import type { Leagues, Verdict, Way } from './room'
 import { Witness } from './witness'
 
 /** `split`: the two have different versions. `idle`: nobody wanted another match for a while. `lapsed`: nobody came back from a pause. */
@@ -30,7 +30,7 @@ export class Session {
   /** When this match was over. */
   private overAt = Infinity
   /** A ranked match is on its way or being played: what the website says about it. */
-  ranked: { counts: boolean; verdict?: Verdict } | null = null
+  ranked: { counts: boolean; leagues?: Leagues; verdict?: Verdict } | null = null
   private witness: Witness | null = null
   private told = false
   private reported = false

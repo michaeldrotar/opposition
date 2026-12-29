@@ -32,8 +32,11 @@ export class Court {
   marker = true
   /** Where the pointer is, if it is what steers. */
   cursor: number | null = null
+  /** The colour of each paddle and of what it does. `dress` sets them. */
   you: RGB = YOU
   foe: RGB = [1, 0.7, 0.32]
+  /** A ranked match: show which paddle is the player's own without relying on colours. */
+  private marked = false
   /** Fireworks go off when the player scores, which is earned at Midnight. */
   scoreBurst = false
   private fireworks = new Fireworks()
@@ -46,6 +49,13 @@ export class Court {
   private heat = 0.1
 
   constructor(private sound: Sound) {}
+
+  /** What the paddles look like in the next match. */
+  dress(you: RGB, foe: RGB, marked = false) {
+    this.you = you
+    this.foe = foe
+    this.marked = marked
+  }
 
   X(x: number, y: number) { return this.tall ? y : x }
   Y(x: number, y: number) { return this.tall ? -x : y }
@@ -221,7 +231,8 @@ export class Court {
 
     // Where a ball looks as if it will land. Spin and a well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will.
     const lit = m.p[0].lantern > 0
-    const guide = lit ? MOTE.lantern : this.you
+    // In a ranked match it is always blue, because some stars look like a lantern.
+    const guide = lit ? MOTE.lantern : this.marked ? YOU : this.you
     if (this.marker && (m.terms.guide || lit) && m.wait <= 0)
       for (const b of m.balls) {
         if (b.dir > 0 || (b.dark && b.x < 0 && !lit)) continue
@@ -249,6 +260,7 @@ export class Court {
     }
 
     m.p.forEach((p, i) => this.paddle(g, p, i, k, m.terms))
+    if (this.marked) this.mark(g, m, k)
     if (this.cursor !== null) {
       const t = clamp(this.cursor, -W, W)
       g.line(X(-FACE - 0.05, t - 0.012), Y(-FACE - 0.05, t - 0.012), X(-FACE - 0.05, t + 0.012), Y(-FACE - 0.05, t + 0.012), 0.002, this.you, 0.7)
@@ -256,6 +268,16 @@ export class Court {
     this.dust.draw(g)
     for (const s of this.says) g.text(s.text, X(s.x, s.y), Y(s.x, s.y) - s.t * 0.05, s.size, s.c, 1 - ease(clamp((s.t - 0.6) / 0.5)), 'center', 500)
     g.alpha = 1
+  }
+
+  /** A white line behind the player's own paddle, and before every serve the word. */
+  private mark(g: Gfx, m: Match, k: number) {
+    const [p] = m.p
+    const y = p.py + (p.y - p.py) * k
+    const { half } = m.terms
+    const u = -FACE - 0.062
+    g.line(this.X(u, y - half), this.Y(u, y - half), this.X(u, y + half), this.Y(u, y + half), 0.0022, WHITE, 0.95)
+    if (m.wait > 0) g.text('You', this.X(-0.84, y), this.Y(-0.84, y), 18, WHITE, 1, 'center', 500)
   }
 
   /** Lit from within by the stamina it has left, with its burst in a small ring behind it. */

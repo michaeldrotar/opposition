@@ -90,7 +90,7 @@ To try one on another day, run `npm run dev` and open `/play?event=midnight`. `?
 
 ## Ranked matches
 
-**Play ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the leagues and the limits.
+**Play ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the ranks and the limits.
 
 - For the first 30 seconds only somebody with a similar rating will do. After that the game says so and takes anybody else who is looking. Losing to a much better player costs very little: 2 points if they are 400 ahead, instead of 12 against an equal.
 - The database picks the seed once both players are connected.
@@ -98,6 +98,9 @@ To try one on another day, run `npm run dev` and open `/play?event=midnight`. `?
 - Whoever leaves loses. If the connection breaks and one player has nothing to say about it, that player loses. If both say that the other is gone, both lose. Both also lose if a pause runs out.
 - Each player has their own step: how far one match can move their rating. It starts at 64 in every season, because little is known about them yet, and goes down to 24 over their first 10 matches. So the two players of a match can win and lose different amounts. Between equals each gets or loses half their step.
 - The same two players can only change each other's rating three times a day.
+- Ranks are real stars, from Proxima to Alnitak, with their colours. The bots have the same names, so a rank always says that it is one and has a pointed star, where a bot has a round dot.
+- Players with a rank have a paddle in its colour, on both screens, and others in the colour of their name. [`src/play/paddles.ts`](src/play/paddles.ts) picks both colours. The player’s own paddle also has a white line behind it, and says “You” before each serve. The marks for where the ball will land are always blue in a ranked match, so that they never look like a Lantern’s.
+- The leaderboard draws the best hundred as a sky, brightest at the top, above a table of the same players. [`src/site/sky.ts`](src/site/sky.ts) draws it. Past seasons are at `/leaderboard?season=2027-1`, with the year and the quarter.
 - A season is a quarter of a year, and the first one runs until the end of March 2027. In a new one the leaderboard starts empty, everybody plays five placement matches again, and their rating starts halfway between the last one and 1000. The database keeps past seasons.
 - This doesn't stop somebody from letting a program play for them, or from losing on purpose. The inputs of every ranked match are kept for 30 days, to look into it.
 

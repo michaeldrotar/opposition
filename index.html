@@ -119,16 +119,12 @@
           <div class="odds">
             <div><label for="odd">Newcomer’s chance to win any one point</label><b id="o0"></b><input type="range" id="odd" min="10" max="50" value="35" style="grid-column: 1/-1" /></div>
             <div>
-              <span>Wins a game, first to 7</span><b id="o1"></b>
+              <span>Wins a match, first to 7, ranked or not</span><b id="o1"></b>
               <div class="track"><i id="t1"></i></div>
             </div>
             <div>
-              <span>Wins a ranked match, best of three games</span><b id="o2"></b>
+              <span>Scores at least once in a match</span><b id="o2"></b>
               <div class="track"><i id="t2"></i></div>
-            </div>
-            <div>
-              <span>Scores at least once in a game</span><b id="o3"></b>
-              <div class="track"><i id="t3"></i></div>
             </div>
           </div>
           <dl>
@@ -150,41 +146,52 @@
       </div>
     </section>
 
-    <section class="band plan">
-      <div class="in">
-        <h2>Where it could go</h2>
-        <p>The demo is everything above, against bots or a friend. The rest of this page is the idea for the full game, and Midnight is the first part of it you can play.</p>
-      </div>
-    </section>
-
     <section class="band" id="rank">
       <div class="in">
         <h2>Climb from a red dwarf to a blue giant</h2>
-        <p>Ranks are real stars, in their real colours, from coolest to hottest. Your paddle burns in yours.</p>
+        <p>Ranks are real stars, in their real colours, from coolest to hottest. Five ranked matches show which one you are, and from then on your paddle burns in its colour.</p>
         <div class="stars" id="stars"></div>
         <div class="sky">
-          <svg viewBox="0 0 600 320" id="sky" role="img" aria-label="A star map in which the best players of a season are the brightest stars"></svg>
+          <figure>
+            <svg class="map" id="sky" role="img" aria-label="An example of a season’s sky, in which the best players are the brightest stars"></svg>
+            <figcaption>Sample season</figcaption>
+          </figure>
           <div>
             <h3>The leaderboard is a sky</h3>
-            <p>Each season’s best hundred players are its stars, brightest at the top. When the season ends, its sky is kept for good, with their names in it.</p>
-            <p>Beat an equal for about 20 points. Beat someone well above you for 30, or someone well below for 10. A loss costs what your rival gained.</p>
+            <p>Each season’s best hundred players are its stars, brightest at the top. When the season ends, its sky is kept for good, with their names in it. <a href="/leaderboard">See this season’s sky</a></p>
+            <p id="points"></p>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="band" id="modes">
+    <section class="band" id="people">
       <div class="in">
-        <h2>Four ways to play</h2>
+        <h2>Play somebody real</h2>
         <div class="modes">
           <div>
             <h3>Ranked</h3>
-            <p>Best of three, standard rules, no modifiers.</p>
+            <p>One game to 7 against somebody at your level, with standard rules and no modifiers. It takes a free account. <a href="/play?ranked">Play ranked</a></p>
           </div>
           <div>
             <h3>Challenge a friend</h3>
-            <p>Send a link. They tap it and you are playing.</p>
+            <p>Choose “Play online”, then “Private”, and send the link. They tap it and you are playing. <a href="/play">Invite a friend</a></p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band plan">
+      <div class="in">
+        <h2>Where it could go</h2>
+        <p>The demo is everything above, against bots, a friend or a ranked rival. The rest of this page is the idea for the full game, and Midnight is the first part of it you can play.</p>
+      </div>
+    </section>
+
+    <section class="band" id="modes">
+      <div class="in">
+        <h2>More ways to play</h2>
+        <div class="modes">
           <div>
             <h3>Daily challenge</h3>
             <p>The same serves for everyone, against the same bot. One scored try and a result to share.</p>

@@ -1,0 +1,25 @@
+.map {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  background: radial-gradient(60% 420px at 65% 100px, #13204a, #060816);
+}
+.map text {
+  fill: #dfe6ff;
+  stroke: #0a1026;
+  stroke-width: 4px;
+  paint-order: stroke;
+  font-size: 14px;
+}
+.map .yours text {
+  fill: #fff;
+  font-weight: 600;
+}
+.star {
+  width: 1em;
+  height: 1em;
+  margin-right: 8px;
+  vertical-align: -0.12em;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px currentColor);
+}

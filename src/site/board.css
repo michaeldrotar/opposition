@@ -1,4 +1,5 @@
 @import './privacy.css';
+@import './sky.css';
 
 #ranking {
   width: 100%;
@@ -24,6 +25,9 @@ thead th {
 tbody th {
   font-weight: 500;
 }
+td:nth-child(3) {
+  white-space: nowrap;
+}
 tbody th i {
   display: inline-block;
   width: 12px;
@@ -39,6 +43,52 @@ tbody th i {
   /* Won and lost are the first to go. */
   th:nth-child(n + 5),
   td:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+.board {
+  max-width: 1180px;
+}
+.board .map {
+  margin: 20px 0;
+}
+#ranking {
+  scroll-margin-top: 16px;
+}
+.board :is(#seasons, #ranks) {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+#seasons a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+#seasons [aria-current] {
+  color: var(--ink);
+  text-decoration: none;
+}
+.board #ranks {
+  gap: 8px;
+  margin: 16px 0;
+}
+#ranks b {
+  color: var(--ink);
+  font-weight: 500;
+}
+#ranks li {
+  display: grid;
+  grid-template-columns: 26px 90px 110px auto;
+  align-items: center;
+  justify-content: start;
+}
+@media (max-width: 380px) {
+  #ranking :is(th, td) {
+    padding-right: 7px;
+  }
+  #ranking .star {
     display: none;
   }
 }
