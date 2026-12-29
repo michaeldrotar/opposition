@@ -11,7 +11,7 @@ import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../cor
 import { COSMETICS, type Cosmetic, type Week } from '../core/weekly'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
-import { account, ACCOUNT_PAGE, followAccount, signIn } from '../net/account'
+import { account, ACCOUNT_PAGE, followAccount, mayDevelop, signIn } from '../net/account'
 import { canMeet, dropCode, findGame, followGames, followInvitation } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
 import { star } from '../star'
@@ -1380,7 +1380,7 @@ function start() {
   addEventListener('focus', () => sound.suspend(false))
   $('view').addEventListener('webglcontextlost', (e) => e.preventDefault())
   $('view').addEventListener('webglcontextrestored', () => location.reload())
-  if (new URLSearchParams(location.search).has('dev')) Object.assign(window, { op: { get match() { return match }, get tape() { return tape }, get mode() { return mode }, get online() { return online }, court, gfx, begin } })
+  if (new URLSearchParams(location.search).has('dev')) void mayDevelop().then((may) => may && Object.assign(window, { op: { get match() { return match }, get tape() { return tape }, get mode() { return mode }, get online() { return online }, court, gfx, begin } }))
 
   reportLeaving(() => ({ screen: mode }))
   attract()
