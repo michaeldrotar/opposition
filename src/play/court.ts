@@ -2,7 +2,7 @@ import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
 import { eventOn, type Cosmetic } from '../core/calendar'
-import { FACE, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, SHOTS } from '../core/sim'
+import { FACE, W, type Ball, type Match, type MatchEvent, type MoteKind, type Player, type ShotKind, type Star, type Terms, SHOTS } from '../core/sim'
 import { Fireworks } from './fireworks'
 import { Skies } from './skies'
 import { aurora, corona, sparks } from './wear'
@@ -109,8 +109,6 @@ export class Court {
         if (midnight) this.fireworks.hit(x, e.y, e.rally)
         if (quiet) continue
         if (midnight) this.fireworks.boom(s, e.rally, pan)
-        // A round number that both have reached.
-        if (m.terms.together && e.rally % 25 === 0) s.chime(5, 5, 0.4)
         s.reply(e.who === 0, Math.min(4, Math.floor(e.rally / 6)), { vol: e.who ? 0.32 : 0.5, pan })
         if (strong) {
           s.thud(0.35)
@@ -126,9 +124,6 @@ export class Court {
       } else if (e.type === 'burst') {
         this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
         if (!quiet) s.note(-5, { vol: 0.3, dur: 0.5, type: 'triangle' })
-      } else if (m.terms.together) {
-        this.dust.burst(this.X(Math.sign(e.x), e.y), this.Y(Math.sign(e.x), e.y), 60, 1.1, 0.005, WHITE, 1.2)
-        if (!quiet) s.thud(0.3)
       } else {
         this.cheer[e.who] = 1
         this.dust.burst(this.X(Math.sign(e.x), e.y), this.Y(Math.sign(e.x), e.y), 60, 1.1, 0.005, e.who ? this.foe : this.you, 1.2)
@@ -224,9 +219,7 @@ export class Court {
         px = wx
         py = wy
       }
-    const { together } = m.terms
-    // The hits of a shared rally stand on the line between the two, which leaves room for them, or beside it on a tall court.
-    for (let i = together && !this.tall ? 3 : 0; i < 15; i++) {
+    for (let i = 0; i < 15; i++) {
       const y = -W + ((i + 0.5) * 2 * W) / 15
       g.line(X(m.net, y - 0.016), Y(m.net, y - 0.016), X(m.net, y + 0.016), Y(m.net, y + 0.016), 0.0025, WALL, 0.45 * light(m.net, y))
     }
@@ -238,11 +231,7 @@ export class Court {
       g.line(X(x, y), Y(x, y), X(x, y + 0.012 + q * 0.03), Y(x, y + 0.012 + q * 0.03), 0.0012, WALL, 0.5 * Math.sin(q * Math.PI))
     }
     const big = this.tall ? 44 : 44 * clamp((f.right - f.left) / 700, 0.6)
-    if (together) {
-      const c = Math.max(...this.flash) * 0.5
-      const [x, y] = this.tall ? [-W + 0.05, 0.08] : [0, -W + 0.12]
-      g.text(`${m.rally}`, x, y, big * (1.1 + 0.15 * c), mix(WALL, WHITE, 0.3 + c), 0.75 + 0.25 * c, this.tall ? 'left' : 'center', 200)
-    } else for (const i of [0, 1]) {
+    for (const i of [0, 1]) {
       const side = i ? 0.13 : -0.13
       const c = this.cheer[i]
       const [x, y] = this.tall ? [-W + 0.1, -side * 0.75] : [side, -W + 0.12]
@@ -331,11 +320,11 @@ export class Court {
     for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
     if (m.moon) this.skies.moon(g, X(m.moon.x, m.moon.y), Y(m.moon.x, m.moon.y), lit)
 
-    if (this.wears.corona) corona(g, X, Y, m.p[0].py + (m.p[0].y - m.p[0].py) * k, m.half, this.you)
+    if (this.wears.corona) corona(g, X, Y, m.p[0].py + (m.p[0].y - m.p[0].py) * k, m.terms.half, this.you)
     m.p.forEach((p, i) => {
       // This player can always feel where their own paddle is.
       g.alpha = dim * Math.max(light(i ? FACE : -FACE, p.y), i ? 0 : 0.3)
-      this.paddle(g, p, i, k, m)
+      this.paddle(g, p, i, k, m.terms)
     })
     g.alpha = dim
     if (this.marked) this.mark(g, m, k)
@@ -359,7 +348,7 @@ export class Court {
   }
 
   /** Lit from within by the stamina it has left, with its burst in a small ring behind it. */
-  private paddle(g: Gfx, p: Player, i: number, k: number, { half, terms: { refill } }: Match) {
+  private paddle(g: Gfx, p: Player, i: number, k: number, { half, refill }: Terms) {
     const u = (i ? 1 : -1) * (FACE + 0.018)
     const y = p.py + (p.y - p.py) * k
     const c = i ? this.foe : this.you

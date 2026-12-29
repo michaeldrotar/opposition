@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
-import { TOGETHER } from '../src/core/custom'
 import { TWISTS } from '../src/core/twists'
 import { randoms, type MatchEvent } from '../src/core/sim'
 import { Duel, type Ask, type DuelPacket } from '../src/net/duel'
@@ -36,7 +35,6 @@ for (const [name, net] of Object.entries({
   'across an ocean': { lag: 6, jitter: 3 },
   'on a bad connection': { lag: 9, jitter: 8, loss: 0.25, late: 15 },
   'by custom rules': { lag: 6, jitter: 3, custom: 'time:1, ball:fast, balls:2, spin:wild, paddle:free, size:small, often:often' },
-  'in Together': { lag: 9, jitter: 6, loss: 0.1, custom: TOGETHER },
   'under every sky': { lag: 6, jitter: 3, custom: 'stars:twin, walls:off, meteors:on, gravity:low, growth:grows, net:drifts, often:often' },
   ...Object.fromEntries(Object.values(TWISTS).map(({ name, custom }) => [`in ${name}`, { lag: 9, jitter: 6, loss: 0.1, custom }])),
 }))
@@ -46,7 +44,7 @@ for (const [name, net] of Object.entries({
       expect(a.duel.sure.winner).not.toBeNull()
       expect(b.duel.sure.winner).toBe(1 - a.duel.sure.winner!)
       expect(b.duel.sure.score).toEqual([...a.duel.sure.score].reverse())
-      expect([b.duel.sure.tick, b.duel.sure.rally]).toEqual([a.duel.sure.tick, a.duel.sure.rally])
+      expect(b.duel.sure.tick).toBe(a.duel.sure.tick)
       expect([a.duel.split, b.duel.split]).toEqual([false, false])
       for (const s of [a, b]) {
         // Every point is told exactly once, and never one that did not happen.
@@ -55,7 +53,7 @@ for (const [name, net] of Object.entries({
         expect(s.stuck).toBeLessThan(5)
         const film = s.duel.tape.start()
         for (const i of s.duel.tape.inputs) film.step(...i)
-        expect([film.score, film.rally]).toEqual([s.duel.sure.score, s.duel.sure.rally])
+        expect(film.score).toEqual(s.duel.sure.score)
       }
     }
   })
@@ -91,7 +89,7 @@ it('waits for a player who has gone quiet, and goes on when they are back', () =
   expect(a.live.tick).toBe(at + 1)
 })
 
-it.each([['seeds', new Duel(2, true)], ['rules', new Duel(1, true, 7, 0, 'guide:off')], ['kinds of game', new Duel(1, true, 7, 0, TOGETHER)]])('notices when the two games have different %s', (_, b) => {
+it.each([['seeds', new Duel(2, true)], ['rules', new Duel(1, true, 7, 0, 'guide:off')]])('notices when the two games have different %s', (_, b) => {
   const a = new Duel(1, false)
   for (let i = 0; i < 600; i++) {
     a.step({ to: 300, burst: false })
