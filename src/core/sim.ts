@@ -7,6 +7,8 @@
  * `x` runs from player 0 (−1) to player 1 (+1); `y` runs across, from −W to W.
  */
 export const TICK = 1 / 60
+/** Raise this whenever the same inputs would play out differently. Only players with the same rules meet, and ranked matches are checked with them. */
+export const RULES = 1
 export const W = 0.6
 export const FACE = 0.96
 export const HALF = 0.1
@@ -141,6 +143,9 @@ const player = (): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, c
 
 /** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. */
 export interface Setup { target?: number; flip?: boolean; wait?: number }
+
+/** How every online match is set up. */
+export const ONLINE = { target: 7, wait: 3 }
 
 export class Match {
   p: [Player, Player] = [player(), player()]

@@ -8,6 +8,10 @@ export interface Room {
   /** What the host can give to a friend. */
   code?: string
   foe?: { id: string; name: string; signal?: Signal }
+  /** Only somebody at the same level will do so far. */
+  picky?: true
+  /** The match counts for the leaderboard. It has an id once both players are connected. */
+  ranked?: { foeKey: ArrayBuffer; match?: string }
 }
 /** A game that a code leads to. */
 export interface Invitation { id: string; name: string; open: boolean }
@@ -19,10 +23,15 @@ export function toCode(text: string) {
   const code = (/[?&]join=([^&#\s]*)/.exec(text)?.[1] ?? text).toUpperCase().replace(/[\s-]/g, '')
   return code.length === CODE_LENGTH && [...code].every((c) => CODE_LETTERS.includes(c)) ? code : null
 }
-/** How to get into a game: join one, host one that is on the list, or host one that is not. */
-export type Way = { join: string } | 'host' | 'private'
-/** `gone`: the game is over or its host has left. `full`: somebody else was first. `busy`: too many games. */
-export type RoomResponse = Room | { status: 'gone' | 'full' | 'busy' }
+/** A player's place: a rating and a league, or how many matches are left until they get one. */
+export interface Standing { name: string; won: number; lost: number; rating?: number; league?: string; placing?: number }
+export interface Verdict { won: boolean; change: number; you?: Standing }
+/** How to get into a game: join one, host one that is on the list or one that is not (`private`), or be brought together with somebody else for a ranked match. */
+export type Way = { join: string } | 'host' | 'private' | 'rank'
+/** `gone`: the game is over or its host has left. `full`: somebody else was first. `busy`: too many games. `account`: a ranked match takes one. */
+export type RoomResponse = Room | { status: 'gone' | 'full' | 'busy' | 'account' }
+/** How long to look for somebody at the same level before anybody will do. */
+export const pickyMs = 30_000
 export const signalLimit = 24_000
 /** How often a player shows that they are still there, and how long they keep their place without. */
 export const beatMs = 20_000

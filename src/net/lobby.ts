@@ -1,13 +1,17 @@
 import { ConvexClient, ConvexHttpClient } from 'convex/browser'
+import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
+import { seasonOf } from '../core/rank'
+import { RULES } from '../core/sim'
 import type { Invitation, OpenGame, RoomResponse, Way } from './room'
+import { newKeys, publicKey } from './witness'
 
 const { VITE_CONVEX_URL: url } = import.meta.env as { VITE_CONVEX_URL?: string }
 /** Without a database there is nowhere to find each other, and the game is against bots alone. */
 export const canMeet = !!url
 
-const { games } = api
+const { games, ranked } = api
 let live: ConvexClient | undefined
 const client = () => (live ??= new ConvexClient(url!, { unsavedChangesWarning: false }))
 /** Its requests still arrive when the page closes right after. */
@@ -21,6 +25,10 @@ function once(stop: () => void) {
   }
 }
 const idOf = (id: string) => id as Id<'games'>
+const matchOf = (id: string) => id as Id<'matches'>
+
+/** Play as somebody with an account from now on. `token` is asked for a fresh proof of who they are whenever one is needed. */
+export const signAs = (token: () => Promise<string | null>, on: (ok: boolean) => void) => client().setAuth(token, on)
 
 /** Who is waiting for somebody to join, now and on every change. `null` while the website cannot be reached. Returns how to stop. */
 export function followGames(on: (games: OpenGame[] | null) => void) {
@@ -52,16 +60,25 @@ export const dropCode = () => { code = undefined }
 /** The last place to be given up. Until then its game still has the code. */
 let left: Promise<unknown> = Promise.resolve()
 
+/** The best players of this season, now and on every change. `null` if they cannot be asked for. */
+export const followBoard = (on: (board: FunctionReturnType<typeof ranked.board> | null) => void) =>
+  once(client().onUpdate(ranked.board, { season: seasonOf(Date.now()) }, on, () => on(null)))
+
 /** One player's place in a game, with a token that nobody else knows. */
 export class Seat {
   private token = crypto.randomUUID()
   private id = ''
+  /** What a ranked match is signed with. */
+  keys: CryptoKeyPair | null = null
   constructor(private name: string) {}
 
   async take(way: Way): Promise<RoomResponse> {
     const { token, name } = this
     if (typeof way === 'string') await left
-    const room = await (typeof way === 'object' ? client().mutation(games.join, { id: idOf(way.join), token, name }) : client().mutation(games.host, { token, name, code, ...(way === 'private' && { unlisted: true }) }))
+    if (way === 'rank') this.keys = await newKeys()
+    const room = await (typeof way === 'object' ? client().mutation(games.join, { id: idOf(way.join), token, name })
+      : this.keys ? client().mutation(games.seek, { token, name, rules: RULES, key: await publicKey(this.keys) })
+      : client().mutation(games.host, { token, name, code, ...(way === 'private' && { unlisted: true }) }))
     if ('id' in room) this.id = room.id
     if ('code' in room) code = room.code
     return room
@@ -69,13 +86,25 @@ export class Seat {
   follow(on: (room: RoomResponse) => void) {
     return once(client().onUpdate(games.watch, { id: idOf(this.id), token: this.token }, on, () => {}))
   }
+  /** Play anybody from now on, not only somebody at the same level. */
+  async widen() {
+    const room = await client().mutation(games.widen, { token: this.token })
+    if ('id' in room) this.id = room.id
+    return room
+  }
   signal(sdp?: string) { return client().mutation(games.signal, { id: idOf(this.id), token: this.token, sdp }) }
   beat() { return client().mutation(games.beat, { token: this.token }) }
-  leave() {
-    const done = leaving().mutation(games.leave, { token: this.token })
+  /** `lost`: not by choice. In a ranked match, leaving by choice is a defeat. */
+  leave(match?: string, lost = false) {
+    const done = leaving().mutation(games.leave, { token: this.token, ...(match && { match: matchOf(match), lost }) })
     left = done.catch(() => {})
     return done
   }
+  ready() { return client().mutation(games.ready, { token: this.token }) }
+  followMatch(match: string, on: (news: FunctionReturnType<typeof ranked.follow>) => void) {
+    return once(client().onUpdate(ranked.follow, { match: matchOf(match), token: this.token }, on, () => {}))
+  }
+  report(match: string, film: ArrayBuffer, signature: ArrayBuffer) { return client().mutation(ranked.report, { match: matchOf(match), token: this.token, film, signature }) }
   /** What the relay knows the player by. */
   get pass() { return this.token }
 }

@@ -115,6 +115,9 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .address { margin-top: 10px; color: var(--tint) !important; user-select: text; -webkit-user-select: text; }
 .lobby .card > .pulse { margin-inline: 22px; }
 @keyframes pulse { from { box-shadow: 0 0 0 0 rgba(159, 195, 255, 0.6); } to { box-shadow: 0 0 0 var(--reach, 22px) rgba(159, 195, 255, 0); } }
+.verdict { margin-top: 8px; }
+.note { margin-top: 12px; font-size: 14px; }
+.verdict b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ask { min-height: 24px; color: #ffd9a0 !important; }
 [aria-disabled='true'] { opacity: 0.6; cursor: default; }
 .ways { display: grid; gap: 8px; margin-top: 18px; text-align: left; }

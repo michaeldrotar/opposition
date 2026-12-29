@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
-import { FACE, LIM, Match, shoot, Tape, trace, WALK, type Input, type MatchEvent } from '../src/core/sim'
+import { FACE, LIM, Match, ONLINE, randoms, RULES, shoot, Tape, trace, WALK, type Input, type MatchEvent } from '../src/core/sim'
 
 const rest: Input = { to: 0, burst: false }
 /** A match with one ball about to reach player 0 at `y`, drifting down. */
@@ -126,4 +126,22 @@ describe('a match', () => {
     for (let s = 0; s < 20; s++) if (play(6, 2, s * 17).m.winner === 0) wins++
     expect(wins).toBeGreaterThan(15)
   })
+})
+
+it('plays by the rules of its version', () => {
+  const match = new Match(11, ONLINE)
+  const rnd = randoms(9)
+  const anywhere = () => ({ to: Math.floor(rnd() * 1000) - 500, burst: rnd() < 0.3 })
+  for (let a = rest, b = rest; match.winner === null; match.step(a, b)) if (match.tick % 30 === 0) [a, b] = [anywhere(), anywhere()]
+  // If this changes, raise RULES.
+  expect([RULES, match.tick, ...match.score, match.p[0].y, match.p[1].stamina]).toMatchInlineSnapshot(`
+    [
+      1,
+      2057,
+      4,
+      7,
+      -0.2083333333333332,
+      0.18666666666666645,
+    ]
+  `)
 })

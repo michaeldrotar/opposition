@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaderboard · Opposition</title>
+<meta name="description" content="The best Opposition players, ranked by the matches they’ve won.">
+<meta name="theme-color" content="#04060d">
+<link rel="canonical" href="https://opposition.stayputgames.com/leaderboard">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/site/board.css">
+<link rel="stylesheet" href="https://www.stayputgames.com/header/header.css">
+<script async type="module" src="https://www.stayputgames.com/header/header.js"></script>
+</head>
+<body>
+<stay-put-header role="navigation" aria-label="Stay Put Games"><a href="https://www.stayputgames.com/">Stay Put Games</a></stay-put-header>
+<main class="privacy">
+  <p><a class="home" href="/">Opposition</a></p>
+  <h1>Leaderboard</h1>
+  <p id="season"></p>
+  <p id="you" role="status"></p>
+  <p id="state" role="status">Loading…</p>
+  <table id="ranking" hidden>
+    <caption>The 100 best players of this season</caption>
+    <thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">League</th><th scope="col">Rating</th><th scope="col">Won</th><th scope="col">Lost</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p><a class="play" href="/play?ranked">Play ranked</a></p>
+
+  <h2>How it works</h2>
+  <ul>
+    <li>Matches through <b>Play ranked</b> count here. You need a Stay Put Games account for them. Other matches never change your rating.</li>
+    <li>The game looks for somebody at your level. If nobody turns up within 30 seconds, you play whoever else is looking.</li>
+    <li>You win more points for beating somebody better. Losing to a much better player costs very little.</li>
+    <li>Your first 10 matches of a season move your rating the most, until the game knows how good you are. So the two players of a match can win and lose different amounts.</li>
+    <li>A season lasts three months, and the first one a few days longer. You get a league and a place here after 5 ranked matches in it.</li>
+    <li>In a new season everybody starts halfway between their last rating and 1000.</li>
+    <li>Leaving a match counts as a defeat, and so does a lost connection. If a pause runs out, both players lose.</li>
+    <li>If you delete your account, your matches and your place here are deleted too.</li>
+    <li>Only your first 3 matches a day against the same player count.</li>
+    <li>Every result is checked by playing the match again on the server.</li>
+  </ul>
+</main>
+<script type="module" src="/src/site/board.ts"></script>
+<script async src="https://www.stayputgames.com/count.js"></script>
+</body>
+</html>

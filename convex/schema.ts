@@ -7,20 +7,55 @@ export const member = v.object({
   token: v.string(),
   name: v.string(),
   signal: v.optional(v.union(v.object({ sdp: v.string() }), v.object({ relay: v.literal(true) }))),
+  /** What the browser signs its matches with. */
+  key: v.optional(v.bytes()),
+  /** Their account, if they are signed in. */
+  user: v.optional(v.string()),
+  /** Connected to the other player, and ready for a ranked match. */
+  ready: v.optional(v.literal(true)),
 })
 
+export const side = v.union(v.literal('host'), v.literal('guest'))
+const contender = v.object({ token: v.string(), name: v.string(), key: v.bytes(), user: v.string() })
+
 export default defineSchema({
-  /** A game is `open` until somebody joins, and again if they leave. One with `anyone` is not on the list: its host plays whoever looks for a match next. */
+  /** A game is `open` until somebody joins, and again if they leave. */
   games: defineTable({
     host: member,
     guest: v.optional(member),
     open: v.boolean(),
-    anyone: v.optional(v.literal(true)),
     /** What a friend can join with, by typing it or in a link. */
     code: v.optional(v.string()),
-    /** It is not on the list either, and takes the code to join. */
+    /** It is not on the list, and takes the code to join. */
     unlisted: v.optional(v.literal(true)),
-  }).index('by_open', ['open', 'anyone']).index('by_code', ['code']),
+    /** It is not on the list either: its host is looking for a ranked match. */
+    ranked: v.optional(v.literal(true)),
+    rules: v.optional(v.number()),
+    /** The host's. While `picky`, they only play somebody close to it. */
+    rating: v.optional(v.number()),
+    picky: v.optional(v.literal(true)),
+    match: v.optional(v.id('matches')),
+  }).index('by_open', ['open', 'ranked']).index('by_code', ['code'])
+    .index('by_host', ['host.user']).index('by_guest', ['guest.user']),
   /** When each player was last heard. Kept apart from the game, so that a sign of life does not send the game to everybody watching it. */
   seats: defineTable({ game: v.id('games'), token: v.string(), seen: v.number() }).index('by_token', ['token']).index('by_game', ['game']),
+  /** Ranked matches, from the moment both players are connected. */
+  matches: defineTable({
+    host: contender,
+    guest: contender,
+    /** Both accounts, in alphabetical order. */
+    pair: v.string(),
+    seed: v.number(),
+    rules: v.number(),
+    /** These two have not met too often today. */
+    counts: v.boolean(),
+    /** Who broke it off, in the order in which it was heard. */
+    broken: v.array(v.object({ side, how: v.union(v.literal('quit'), v.literal('lost'), v.literal('silent')) })),
+    result: v.optional(v.object({ winner: v.union(side, v.literal('nobody'), v.literal('void')), host: v.number(), guest: v.number() })),
+    /** Both players' inputs, to look into a match that seems wrong. */
+    film: v.optional(v.bytes()),
+  }).index('by_pair', ['pair']).index('by_host', ['host.user']).index('by_guest', ['guest.user']),
+  /** Everybody with an account who has played a ranked match, once for each season. `placed` puts them on the leaderboard. */
+  players: defineTable({ user: v.string(), season: v.number(), name: v.string(), rating: v.number(), won: v.number(), lost: v.number(), placed: v.boolean() })
+    .index('by_user', ['user', 'season']).index('by_rating', ['season', 'placed', 'rating']),
 })

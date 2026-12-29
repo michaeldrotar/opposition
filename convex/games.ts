@@ -1,20 +1,24 @@
 /** Open games: brings two players together and passes on what their browsers need to connect. */
 import { v } from 'convex/values'
+import { NEAR } from '../src/core/rank'
+import { RULES } from '../src/core/sim'
 import { isName } from '../src/net/names'
 import { CODE_LENGTH, CODE_LETTERS, leaseMs, signalLimit, toCode, type Invitation, type OpenGame, type Room, type RoomResponse } from '../src/net/room'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
+import { breakOff, placeOf, start, type Side } from './ranked'
 
 const maxOpen = 100
 const isToken = (token: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(token)
 
-type Role = 'host' | 'guest'
 type Game = Doc<'games'>
-const roleOf = (game: Game | null, token: string): Role | null =>
+const roleOf = (game: Game | null, token: string): Side | null =>
   game?.host.token === token ? 'host' : game?.guest?.token === token ? 'guest' : null
 
-function view(game: Game, role: Role): Room {
+const isRanked = ({ ranked, rules, guest }: Game) => !!ranked && rules === RULES && !!guest
+
+function view(game: Game, role: Side): Room {
   const self = game[role]!
   const foe = role === 'host' ? game.guest : game.host
   return {
@@ -23,11 +27,13 @@ function view(game: Game, role: Role): Room {
     hostId: game.host.id,
     ...(role === 'host' && game.code && { code: game.code }),
     ...(foe && { foe: { id: foe.id, name: foe.name, ...(foe.signal && { signal: foe.signal }) } }),
+    ...(game.picky && !game.guest && { picky: true as const }),
+    ...(isRanked(game) && { ranked: { foeKey: foe!.key!, ...(game.match && { match: game.match }) } }),
   }
 }
 
-const openOnes = (ctx: QueryCtx, anyone?: true) =>
-  ctx.db.query('games').withIndex('by_open', (q) => q.eq('open', true).eq('anyone', anyone)).take(maxOpen)
+const openOnes = (ctx: QueryCtx, ranked?: true) =>
+  ctx.db.query('games').withIndex('by_open', (q) => q.eq('open', true).eq('ranked', ranked)).take(maxOpen)
 const seatOf = (ctx: QueryCtx, token: string) =>
   ctx.db.query('seats').withIndex('by_token', (q) => q.eq('token', token)).unique()
 
@@ -37,7 +43,7 @@ function newMember(token: string, name: string) {
 }
 const sit = (ctx: MutationCtx, game: Id<'games'>, token: string) =>
   ctx.db.insert('seats', { game, token, seen: Date.now() })
-async function open(ctx: MutationCtx, host: Game['host'], more: Pick<Game, 'anyone' | 'code' | 'unlisted'>) {
+async function open(ctx: MutationCtx, host: Game['host'], more: Pick<Game, 'code' | 'unlisted' | 'ranked' | 'rules' | 'rating' | 'picky'>) {
   const id = await ctx.db.insert('games', { host, open: true, ...more })
   await sit(ctx, id, host.token)
   await ctx.scheduler.runAfter(leaseMs, internal.games.sweep, { id })
@@ -50,12 +56,12 @@ async function enter(ctx: MutationCtx, id: Id<'games'>, guest: Game['host']) {
 }
 
 /** The guest's place is free again, and whoever comes next starts over with the host. */
-async function dropGuest(ctx: MutationCtx, { _id, host: { signal, ...host }, guest }: Game) {
+async function dropGuest(ctx: MutationCtx, { _id, host: { signal, ready, ...host }, guest }: Game) {
   const seat = guest && (await seatOf(ctx, guest.token))
   if (seat) await ctx.db.delete(seat._id)
-  await ctx.db.patch(_id, { host, guest: undefined, open: true })
+  await ctx.db.patch(_id, { host, guest: undefined, open: true, match: undefined })
 }
-async function close(ctx: MutationCtx, id: Id<'games'>) {
+export async function close(ctx: MutationCtx, id: Id<'games'>) {
   for (const seat of await ctx.db.query('seats').withIndex('by_game', (q) => q.eq('game', id)).collect()) await ctx.db.delete(seat._id)
   await ctx.db.delete(id)
 }
@@ -88,14 +94,59 @@ export const host = mutation({
   },
 })
 
-/** Play whoever has been looking for a match the longest, or wait for the next to look. */
+type Seeker = Pick<Game, 'rules' | 'picky'> & { rating: number; user: string }
+/** Whoever is closest in rating, at the same level unless neither of the two minds. */
+async function findFoe(ctx: QueryCtx, me: Seeker) {
+  const gap = (g: Game) => Math.abs(me.rating - g.rating!)
+  return (await openOnes(ctx, true))
+    .filter((g) => g.rules === me.rules && g.host.user !== me.user && (gap(g) <= NEAR || (!me.picky && !g.picky)))
+    .sort((a, b) => gap(a) - gap(b))[0]
+}
+
+/** Play somebody who is looking for a ranked match too, or wait for the next to look. That takes an account, and at first only somebody at the same level will do. */
 export const seek = mutation({
-  args: { token: v.string(), name: v.string() },
-  handler: async (ctx, { token, name }): Promise<RoomResponse> => {
-    const member = newMember(token, name)
+  args: { token: v.string(), name: v.string(), key: v.bytes(), rules: v.number() },
+  handler: async (ctx, { token, name, key, rules }): Promise<RoomResponse> => {
+    if (key.byteLength > 100) throw new Error('Not a key')
+    const user = (await ctx.auth.getUserIdentity())?.subject
+    if (!user) return { status: 'account' }
+    const member = { ...newMember(token, name), user, key }
     if (await seatOf(ctx, token)) return { status: 'gone' }
-    const [waiting] = await openOnes(ctx, true)
-    return waiting ? enter(ctx, waiting._id, member) : open(ctx, member, { anyone: true })
+    const wish = { rules, rating: (await placeOf(ctx, user)).rating, picky: true as const }
+    const foe = await findFoe(ctx, { ...wish, user })
+    return foe ? enter(ctx, foe._id, member) : open(ctx, member, { ranked: true, ...wish })
+  },
+})
+
+/** Nobody at the same level has turned up: from now on, play anybody. That can mean moving to the game of somebody else who is waiting. */
+export const widen = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }): Promise<RoomResponse> => {
+    const seat = await seatOf(ctx, token)
+    const game = seat && (await ctx.db.get(seat.game))
+    if (!game || game.host.token !== token) return { status: 'gone' }
+    if (!game.open || !game.picky) return view(game, 'host')
+    const { _id, host: { id, name, key, user }, rules, rating } = game
+    const foe = await findFoe(ctx, { rules, rating: rating!, user: user! })
+    if (foe) {
+      await close(ctx, _id)
+      return enter(ctx, foe._id, { id, token, name, key, user })
+    }
+    await ctx.db.patch(_id, { picky: undefined })
+    return view((await ctx.db.get(_id))!, 'host')
+  },
+})
+
+/** Connected: a ranked match starts, with a seed that neither player could choose, once both are. */
+export const ready = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const found = await seatOf(ctx, token)
+    const game = found && (await ctx.db.get(found.game))
+    const role = roleOf(game, token)
+    if (!game || !role || !isRanked(game) || game.match) return
+    const other = role === 'host' ? game.guest! : game.host
+    await ctx.db.patch(game._id, { [role]: { ...game[role]!, ready: true }, ...(other.ready && { match: await start(ctx, game.host, game.guest!) }) })
   },
 })
 
@@ -104,7 +155,7 @@ export const join = mutation({
   handler: async (ctx, { id, token, name }): Promise<RoomResponse> => {
     const guest = newMember(token, name)
     const game = await ctx.db.get(id)
-    if (!game || game.anyone) return { status: 'gone' }
+    if (!game || game.ranked) return { status: 'gone' }
     if (!game.open || (await seatOf(ctx, token))) return { status: 'full' }
     return enter(ctx, id, guest)
   },
@@ -142,8 +193,10 @@ export const beat = mutation({
 })
 
 export const leave = mutation({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
+  /** `lost`: not by choice, but because nothing is heard from the other player any more. */
+  args: { token: v.string(), match: v.optional(v.id('matches')), lost: v.optional(v.boolean()) },
+  handler: async (ctx, { token, match, lost }) => {
+    if (match) await breakOff(ctx, match, token, lost ? 'lost' : 'quit')
     const seat = await seatOf(ctx, token)
     const game = seat && (await ctx.db.get(seat.game))
     if (!game) return
@@ -161,8 +214,9 @@ export const sweep = internalMutation({
     const seen = async (token?: string) => (token && (await seatOf(ctx, token))?.seen) || 0
     const silent = Date.now() - leaseMs
     const host = await seen(game.host.token)
-    if (host <= silent) return close(ctx, id)
     const guest = await seen(game.guest?.token)
+    if (game.match && host > silent !== guest > silent) await breakOff(ctx, game.match, (host > silent ? game.guest! : game.host).token, 'silent')
+    if (host <= silent) return close(ctx, id)
     if (game.guest && guest <= silent) await dropGuest(ctx, game)
     await ctx.scheduler.runAt((guest > silent ? Math.min(host, guest) : host) + leaseMs, internal.games.sweep, { id })
   },

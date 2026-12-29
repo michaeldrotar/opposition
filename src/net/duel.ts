@@ -1,4 +1,5 @@
-import { LIM, Match, Tape, TICK, type Input, type MatchEvent } from '../core/sim'
+import { LIM, Match, ONLINE, Tape, TICK, type Input, type MatchEvent } from '../core/sim'
+import { pack as packInput, unpack as unpackInput } from './witness'
 
 /**
  * One online match, as one of the two players sees it. Both play the same match from
@@ -33,8 +34,8 @@ const ASKS: Ask[] = [null, 'pause', 'resume', 'stay']
 const keeps = (ask: Ask) => ask === 'pause' || ask === 'stay'
 /** An input is less than this. What the player asks is added on top, as many times this. */
 const ASK = 4002
-const pack = (i: Input, ask: Ask) => (i.to + 1000) * 2 + Number(i.burst) + ASKS.indexOf(ask) * ASK
-const unpack = (n: number): Input => ({ to: ((n % ASK) >> 1) - 1000, burst: !!(n & 1) })
+const pack = (i: Input, ask: Ask) => packInput(i) + ASKS.indexOf(ask) * ASK
+const unpack = (n: number) => unpackInput(n % ASK)
 const asked = (n: number) => ASKS[Math.floor(n / ASK)]
 
 /** Pauses that each player has in a match. */
@@ -140,10 +141,10 @@ export class Duel {
   private last: [number, number] = [0, 0]
 
   /** `rest`: ticks until it starts. */
-  constructor(seed: number, private flip: boolean, target = 7, rest = 0) {
+  constructor(seed: number, private flip: boolean, target = ONLINE.target, rest = 0) {
     this.sureAt = new Course(rest)
     this.liveAt = new Course(rest)
-    this.tape = new Tape(seed, { target, flip, wait: 3 })
+    this.tape = new Tape(seed, { ...ONLINE, target, flip })
     this.sure = this.tape.start()
     this.live = this.sure.copy()
   }
