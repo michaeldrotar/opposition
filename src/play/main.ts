@@ -8,7 +8,7 @@ import { customOf, describe } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
-import { challengeOf, COSMETICS, pointsOf, RIVAL, ruleBy, ruleOf, type Cosmetic } from '../core/weekly'
+import { challengeOf, COSMETICS, pointsOf, ruleBy, ruleOf, type Cosmetic } from '../core/weekly'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, ACCOUNT_PAGE, followAccount, signIn } from '../net/account'
@@ -131,7 +131,7 @@ function start() {
   /** The week's match against the AI, if the last match was one. */
   let challenge: Challenge | null = null
   /** The bot to play against, or the last one. */
-  const bot = () => LEVELS[challenge ? RIVAL : saved.level]
+  const bot = () => LEVELS[saved.level]
   let stopClock = () => {}
   /** The kind of match, for the counts. Never who the other player is. */
   const kind = () => ({ ...(rival ? { against: 'player', way: typeof way === 'string' ? way : 'join' } : { against: 'ai', rival: bot().name }), ...(tape.setup.custom && { rules: tape.setup.custom }), ...(playing() && { mode: playing() }), ...(searching && { searching }) })
@@ -322,7 +322,7 @@ function start() {
   const rivals = () => `
     <section class="card menu">${back}
       <h2>Choose an AI rival</h2>
-      ${custom ? `${chips(custom)}<p class="note">Custom matches don’t count in your results.</p>` : ''}
+      ${custom ? `${chips(custom, sort)}<p class="note">${sort ? 'Everybody gets the same serves and power-ups, whoever they play.' : 'Custom matches don’t count in your results.'}</p>` : ''}
       <div class="ranks">${LEVELS.map((l, i) => {
         const won = saved.won[i], lost = saved.lost[i]
         return `<button data-level="${i}" ${i === saved.level ? 'data-first' : ''} style="--c:${l.color};--s:${12 + i * 3}px"><i></i><b>${l.name} <span>${l.label}</span></b><small>${l.about}</small><em>${won + lost && !custom ? `${won}–${lost}` : ''}</em></button>`
@@ -683,21 +683,21 @@ function start() {
     court.dress(YOU, hue(level))
     ready()
   }
-  /** Play a week's match against the AI. */
-  function undertake(week: number, again = false) {
+  /** Play a week's match against an AI. */
+  function undertake(week: number, level: number, again = false) {
     rival = null
-    challenge = { week }
+    challenge = { week, level }
+    saved.level = level
+    save()
     sort = root = 'weekly'
     rematch = again
-    const { tape: blank, bot } = challengeOf(week)
+    const { tape: blank, bot } = challengeOf(week, level)
     tape = blank
     match = tape.start()
     bots = [bot]
-    court.dress(YOU, hue(RIVAL))
+    court.dress(YOU, hue(level))
     ready()
   }
-  /** Play the weekly challenge against its AI. */
-  const play = () => undertake(weekWith(custom))
   /** Go to the court where the online match is played. */
   function face() {
     const { ranked } = rival!.session
@@ -821,7 +821,6 @@ function start() {
     else if (mode === 'replay') leave()
     else if (!rival && (mode === 'pause' || mode === 'over')) {
       if (waiting() && mode === 'over') does.lobby()
-      else if (challenge) does.weekly()
       else {
         const was = meanwhile
         does.bots()
@@ -853,13 +852,13 @@ function start() {
       }
       step()
     },
-    again: () => (challenge ? undertake(challenge.week, mode === 'over') : begin(saved.level, mode === 'over')),
-    next: () => begin(saved.level + 1),
+    again: () => { const again = mode === 'over'; if (challenge) undertake(challenge.week, saved.level, again); else begin(saved.level, again) },
+    next: () => { if (challenge) undertake(challenge.week, saved.level + 1); else begin(saved.level + 1) },
     back: goBack,
     home: () => visit('home'),
     versus: () => { if (canMeet) visit('versus'); else { visit('home'); does.bots() } },
     code: () => { wrong = ''; visit('code') },
-    bots: () => { meanwhile = false; if (sort) return play(); if (!waiting()) quit(); rival = null; backdrop(custom); show('bots') },
+    bots: () => { meanwhile = false; if (!waiting()) quit(); rival = null; backdrop(custom); show('bots') },
     practice: () => { sameAgain(); does.bots(); meanwhile = true },
     custom: () => visit('custom', customOf(saved.custom)),
     weekly: () => {
@@ -934,7 +933,7 @@ function start() {
   $('ui').addEventListener('click', (e) => {
     const b = (e.target as Element).closest('button')
     if (!b) return
-    if (b.dataset.level) begin(+b.dataset.level)
+    if (b.dataset.level) { if (sort) undertake(weekWith(custom), +b.dataset.level); else begin(+b.dataset.level) }
     else if (b.dataset.join) { const game = games?.find((g) => g.id === b.dataset.join); if (game) joinGame(game, 'online') }
     else if (b.dataset.do?.includes(':')) adopt(press(b.dataset.do, saved.custom))
     else if (b.dataset.do) does[b.dataset.do]()
@@ -1071,7 +1070,7 @@ function start() {
         if (online?.duel) online.wins[e.who]++
         else if (challenge) {
           challenge.points = pointsOf(tape)
-          challenge.best = keep(challenge.week, challenge.points)
+          challenge.best = keep(challenge.week, { points: challenge.points, level: challenge.level })
         } else if (!match.custom) (e.who ? saved.lost : saved.won)[saved.level]++
         const cosmetic = playing() && earns(match.custom)
         if (cosmetic && !(cosmetic in saved.cosmetics)) wear((earned = cosmetic), true)

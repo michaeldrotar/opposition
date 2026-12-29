@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
 import { customOf } from '../src/core/custom'
 import { Match } from '../src/core/sim'
-import { challengeOf, HOLIDAYS, messageOf, partsOf, pointsOf, RIVAL, ruleOf, scoreOf, startOf, tally, TURNS, weekOf, type Point } from '../src/core/weekly'
+import { challengeOf, HOLIDAYS, messageOf, partsOf, pointsOf, ruleOf, scoreOf, startOf, tally, TURNS, weekOf, type Point } from '../src/core/weekly'
 
 const at = (time: string) => weekOf(Date.parse(time))
 const nameAt = (time: string) => ruleOf(at(time)).name
@@ -71,7 +71,7 @@ describe('the match against the AI', () => {
     let week = WEEK
     while (ruleOf(week).name !== name) week++
     const [weak, strong] = [1, 6].map((level) => {
-      const { tape, bot } = challengeOf(week)
+      const { tape, bot } = challengeOf(week, 3)
       return dealt(tape.start(), level, bot)
     })
     weak.forEach((all, i) => {
@@ -87,7 +87,13 @@ describe('the match against the AI', () => {
   it('differs from the one of the next turn by the same rule', () => {
     const next = WEEK + TURNS.length
     expect(ruleOf(next).name).toBe(ruleOf(WEEK).name)
-    expect(challengeOf(WEEK).tape.start().balls[0].dy).not.toBe(challengeOf(next).tape.start().balls[0].dy)
+    expect(challengeOf(WEEK, 3).tape.start().balls[0].dy).not.toBe(challengeOf(next, 3).tape.start().balls[0].dy)
+  })
+  it('has the same serves against every rival', () => {
+    const [weak, strong] = [0, 6].map((level) => { const { tape, bot } = challengeOf(WEEK, level); return dealt(tape.start(), 3, bot)[0] })
+    const n = Math.min(weak.length, strong.length)
+    expect(n).toBeGreaterThan(3)
+    expect(weak.slice(0, n)).toEqual(strong.slice(0, n))
   })
 })
 
@@ -103,9 +109,9 @@ describe('the score', () => {
     expect(scoreOf([won(99)])).toBeGreaterThan(scoreOf([lost(99)]))
   })
   it('comes from the match that was played', () => {
-    const { tape, bot } = challengeOf(WEEK)
+    const { tape, bot } = challengeOf(WEEK, 3)
     const match = tape.start()
-    const me = new Bot(LEVELS[RIVAL], 0, 1)
+    const me = new Bot(LEVELS[3], 0, 1)
     const returns: number[] = []
     let hits = 0
     while (match.winner === null) {
@@ -121,8 +127,8 @@ describe('the score', () => {
   })
 })
 
-it('a shared result has the rule, the score, the points and the link', () => {
-  expect(messageOf(WEEK, [won(1), lost(2), won(3)], 'https://example.com/play?weekly')).toBe('Opposition weekly challenge: Binary stars\n687 of 1,000 · 2:1\n🟦🟧🟦\nhttps://example.com/play?weekly')
+it('a shared result has the rule, the score, the rival, the points and the link', () => {
+  expect(messageOf(WEEK, { points: [won(1), lost(2), won(3)], level: 4 }, 'https://example.com/play?weekly')).toBe('Opposition weekly challenge: Binary stars\n687 of 1,000 · 2:1 against Vega (Expert)\n🟦🟧🟦\nhttps://example.com/play?weekly')
 })
 
 describe('the best score', () => {
@@ -138,12 +144,17 @@ describe('the best score', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => box.set(k, v) })
   })
   afterEach(() => vi.unstubAllGlobals())
-  const [good, fair] = [[won(1)], [lost(3)]]
+  const [good, fair] = [{ points: [won(1)], level: 3 }, { points: [lost(3)], level: 3 }]
 
   it('is kept, also from another tab, until there is a better one', async () => {
     const [a, b] = [await open(), await open()]
     expect([a.keep(WEEK, fair), b.keep(WEEK, good), a.keep(WEEK, fair), a.keep(WEEK, good)]).toEqual([true, true, false, false])
     expect((await open()).bestOf(WEEK)).toEqual(good)
+  })
+  it('from before the rival could be chosen was against Procyon', async () => {
+    box.set('opposition.weekly', JSON.stringify({ week: WEEK, points: good.points }))
+    const a = await open()
+    expect(a.bestOf(WEEK)).toEqual(good)
   })
   it('starts over every week, and a match that ends late does not take the new one away', async () => {
     const a = await open()

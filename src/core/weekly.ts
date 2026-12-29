@@ -6,7 +6,7 @@ import { TWISTS } from './twists'
 
 /**
  * The weekly challenge: one set of rules for everybody from Monday to Sunday, UTC, and
- * one match by them against an AI that is the same for everybody. The game server reads
+ * one match by them against each AI that is the same for everybody. The game server reads
  * the rules too, so nothing here may load `now.ts`.
  */
 
@@ -98,17 +98,17 @@ export function partsOf({ custom }: Rule) {
 }
 export const rewardOf = (rule?: Rule | Holiday) => (rule && 'cosmetic' in rule ? rule.cosmetic : undefined)
 
-/** Who everybody plays against. */
-export const RIVAL = 3
-/** An empty tape of the week's match, and its rival. */
-export function challengeOf(week: number) {
+/** An empty tape of the week's match, and the AI of this level to play it against. */
+export function challengeOf(week: number, level: number) {
   const rnd = randoms(week)
   const seed = () => Math.floor(rnd() * 2 ** 32) | 0
-  return { tape: new Tape(seed(), { custom: ruleOf(week).custom, even: true }), bot: new Bot(LEVELS[RIVAL], 1, seed()) }
+  return { tape: new Tape(seed(), { custom: ruleOf(week).custom, even: true }), bot: new Bot(LEVELS[level], 1, seed()) }
 }
 
 /** How a point went, and how many balls the player returned in it. */
 export interface Point { won: boolean; returns: number }
+/** A match against the AI of some level. */
+export interface Result { points: Point[]; level: number }
 
 export function pointsOf(tape: Tape) {
   const points: Point[] = []
@@ -147,5 +147,5 @@ export const tally = (points: Point[]) => {
 }
 
 /** What a player sends to others. */
-export const messageOf = (week: number, points: Point[], link: string) =>
-  [`Opposition weekly challenge: ${ruleOf(week).name}`, `${scored(points)} of 1,000 · ${tally(points)}`, points.map((p) => (p.won ? '🟦' : '🟧')).join(''), link].join('\n')
+export const messageOf = (week: number, { points, level }: Result, link: string) =>
+  [`Opposition weekly challenge: ${ruleOf(week).name}`, `${scored(points)} of 1,000 · ${tally(points)} against ${LEVELS[level].name} (${LEVELS[level].label})`, points.map((p) => (p.won ? '🟦' : '🟧')).join(''), link].join('\n')

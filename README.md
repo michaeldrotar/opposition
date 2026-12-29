@@ -110,11 +110,11 @@ Four holidays take the whole week that has their day, every year. The turn that 
 - A match keeps its rules when the week ends, and so does its rematch. It still earns the reward.
 - These matches don’t count in the results against bots.
 
-**Against AI** is the same match against Procyon for everybody, as often as they like:
+**Against AI** has the same seven rivals as any other match, and is the same match for everybody against each of them, as often as they like:
 
-- Everybody gets the same serves, power-ups and meteors in the same order. `even` in the `Setup` of [`src/core/sim.ts`](src/core/sim.ts) gives the last two dice of their own, so that how somebody plays doesn’t change them.
+- Everybody gets the same serves, power-ups and meteors in the same order, against every rival. `even` in the `Setup` of [`src/core/sim.ts`](src/core/sim.ts) gives the last two dice of their own, so that how somebody plays doesn’t change them.
 - The score is the average of what the points are worth, up to 1000. A point won is worth 1000, less 50 for every return after the first, but at least 600. A point lost is worth 80 for every return, up to 400.
-- The best score of the week is kept in the browser and can be shared, with a square for every point. A match that is played while looking for somebody counts too, if it is played to the end.
+- The best score of the week is kept in the browser, with the rival, and can be shared, with a square for every point. A match that is played while looking for somebody counts too, if it is played to the end.
 
 [`src/core/weekly.ts`](src/core/weekly.ts) has the calendar, the rules that take turns, the match against the AI and its score. [`src/core/twists.ts`](src/core/twists.ts) has the rules of the holidays, and [`src/play/weekly.ts`](src/play/weekly.ts) keeps the best score and draws the screens. [`src/play/skies.ts`](src/play/skies.ts) draws the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
 

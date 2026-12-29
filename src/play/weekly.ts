@@ -1,11 +1,11 @@
 import { LEVELS } from '../core/bots'
 import { readOptions } from '../core/custom'
 import { now } from '../core/now'
-import { COSMETICS, messageOf, rewardOf, RIVAL, ruleBy, ruleOf, scored, scoreOf, startOf, tally, TOP, weekOf, type Cosmetic, type Point, type Rule } from '../core/weekly'
+import { COSMETICS, messageOf, rewardOf, ruleBy, ruleOf, scored, scoreOf, startOf, tally, TOP, weekOf, type Cosmetic, type Point, type Result, type Rule } from '../core/weekly'
 import { opponents } from './opponents'
 
-/** The week's match against the AI, being played or just played. `points` and `best`, whether it is the best of the week so far, once it is over. */
-export interface Challenge { week: number; points?: Point[]; best?: boolean }
+/** The week's match against the AI of some level, being played or just played. `points` and `best`, whether it is the best of the week so far, once it is over. */
+export interface Challenge { week: number; level: number; points?: Point[]; best?: boolean }
 /** Those that were earned, and whether each is turned on. */
 type Earned = Partial<Record<Cosmetic, boolean>>
 type Choice = (id: string, label: string, options: [does: string, text: string, on: boolean][]) => string
@@ -18,18 +18,19 @@ export const weekWith = (custom: string) => { const week = thisWeek(); return ru
 export const about = (rule?: Rule) => (!rule ? '' : rule.tall && innerHeight > innerWidth ? rule.tall : rule.about)
 
 /** The best match of a week against the AI. */
-interface Best { week: number; points: Point[] }
+interface Best extends Result { week: number }
 const KEY = 'opposition.weekly'
 /** What this tab knows, also when the browser keeps nothing. */
 let mine: Best | null = null
-const stored = (): Best | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null } }
+/** Scores from before the rival could be chosen don't name one: it was always Procyon. */
+const stored = (): Best | null => { try { return { level: 3, ...JSON.parse(localStorage.getItem(KEY)!) } } catch { return null } }
 /** Asks the browser every time, because another tab may have done better. */
-export const bestOf = (week: number) => [mine, stored()].filter((b) => b?.week === week).map((b) => b!.points).sort((a, b) => scoreOf(b) - scoreOf(a))[0]
+export const bestOf = (week: number) => [mine, stored()].filter((b) => b?.week === week).map((b) => ({ points: b!.points, level: b!.level })).sort((a, b) => scoreOf(b.points) - scoreOf(a.points))[0]
 /** Keep a match if it is the best of its week, unless another tab is in a later week by now. False if there was one as good. */
-export function keep(week: number, points: Point[]) {
+export function keep(week: number, result: Result) {
   const best = bestOf(week)
-  if (best && scoreOf(best) >= scoreOf(points)) return false
-  mine = { week, points }
+  if (best && scoreOf(best.points) >= scoreOf(result.points)) return false
+  mine = { week, ...result }
   if ((stored()?.week ?? week) <= week) try { localStorage.setItem(KEY, JSON.stringify(mine)) } catch { /* A private window forgets. */ }
   return true
 }
@@ -86,7 +87,7 @@ export function weeklyScreen(back: string, sheet: boolean, waiting: number | nul
       <p>${about(rule)}</p>
       <p class="note">First to ${points === 'normal' ? 7 : points} · Until ${end()} · ${left()}</p>${reward ? `
       <p class="prize">${reward in earned ? `You’ve earned the <b>${item}</b>.` : `Finish a match, win or lose, to earn the <b>${item}</b>.`}</p>` : ''}
-      <div class="ways plain">${opponents(waiting !== null, waiting ? ['Find a player', `${waiting === 1 ? 'Somebody is' : `${waiting} players are`} waiting for you`] : undefined, true, best ? `Your best score this week is ${scored(best)}` : `The same match for everybody, up to ${TOP.toLocaleString('en-US')} points`)}
+      <div class="ways plain">${opponents(waiting !== null, waiting ? ['Find a player', `${waiting === 1 ? 'Somebody is' : `${waiting} players are`} waiting for you`] : undefined, true, best ? `Your best this week: ${scored(best.points)}, against ${LEVELS[best.level].name}` : `The same match for everybody, up to ${TOP.toLocaleString('en-US')} points`)}
       </div>
       <div class="note foot"><span>Next week: ${ruleOf(week + 1).name}. <a href="/#year">See the whole year</a></span>${best ? shareButton(sheet, 'my best', 'link') : ''}</div>${best ? written(week) : ''}
     </section>`
@@ -95,17 +96,20 @@ export function weeklyScreen(back: string, sheet: boolean, waiting: number | nul
 const course = (points: Point[]) => `<p class="course" role="img" aria-label="Points in order: ${points.map((p) => (p.won ? 'won' : 'lost')).join(', ')}">${points.map((p) => `<i${p.won ? ' class="won"' : ''}></i>`).join('')}</p>`
 
 /** The result of a match against the AI that has just ended. */
-export function weeklyResult({ week, points = [], best }: Challenge, sheet: boolean, prize: string, extra: string) {
-  const { name } = LEVELS[RIVAL]
+export function weeklyResult({ week, level, points = [], best }: Challenge, sheet: boolean, prize: string, extra: string) {
+  const { name, label } = LEVELS[level]
+  const next = LEVELS[level + 1]
   const won = points.at(-1)?.won
   const late = thisWeek() !== week
+  const first = late ? '' : ' data-first class="main"'
+  const top = bestOf(week)
   return `
     <section class="card"><h2>${won ? `You beat ${name}` : `${name} wins`}</h2>
       <p class="score">${scored(points)} <small>of 1,000</small></p>
       ${course(points)}
-      <p>${ruleOf(week).name}, ${won ? 'won' : 'lost'} ${tally(points)}. ${best ? 'That’s your best score of the week.' : `Your best score of the week is ${scored(bestOf(week))}.`}</p>
+      <p>${ruleOf(week).name}, ${won ? 'won' : 'lost'} ${tally(points)} against ${name}, the ${label.toLowerCase()} AI. ${best ? 'That’s your best score of the week.' : `Your best score of the week is ${scored(top.points)}, against ${LEVELS[top.level].name}.`}</p>
       <p class="note">A point you win counts more the sooner you win it. A point you lose still counts a little for every ball you returned.</p>${written(week)}${prize}
-      <div class="row">${late ? '<button data-do="weekly" data-first class="main">This week’s challenge</button>' : ''}<button data-do="again"${late ? '' : ' data-first class="main"'}>Play again</button>${shareButton(sheet, best ? 'result' : 'my best')}<button data-do="replay">Watch replay</button><button data-do="home">Main menu</button></div>${extra}
+      <div class="row">${late ? '<button data-do="weekly" data-first class="main">This week’s challenge</button>' : ''}${won && next ? `<button data-do="next"${first}>Face ${next.name}</button><button data-do="again">Play again</button>` : `<button data-do="again"${first}>Play again</button><button data-do="bots">Change rival</button>`}${shareButton(sheet, best ? 'result' : 'my best')}<button data-do="replay">Watch replay</button><button data-do="home">Main menu</button></div>${extra}
     </section>`
 }
 
