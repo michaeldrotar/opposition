@@ -232,12 +232,14 @@ export const beat = mutation({
 })
 
 export const leave = mutation({
-  /** `lost`: not by choice, but because nothing is heard from the other player any more. */
-  args: { token: v.string(), match: v.optional(v.id('matches')), lost: v.optional(v.boolean()) },
-  handler: async (ctx, { token, match, lost }) => {
-    if (match) await breakOff(ctx, match, token, lost ? 'lost' : 'quit')
+  /** `lost`: not by choice, but because nothing is heard from the other player any more. `proof`: the other player's signature on the match, or `null` without one. */
+  args: { token: v.string(), match: v.optional(v.id('matches')), lost: v.optional(v.boolean()), proof: v.optional(v.union(v.null(), v.object({ film: v.bytes(), signature: v.bytes() }))) },
+  handler: async (ctx, { token, match, lost, proof }) => {
     const seat = await seatOf(ctx, token)
     const game = seat && (await ctx.db.get(seat.game))
+    // Whoever doesn't name the match has never heard of it.
+    const id = match ?? game?.match
+    if (id) await breakOff(ctx, id, token, lost ? 'lost' : 'quit', match ? proof : null)
     if (!game) return
     if (game.host.token === token) await close(ctx, game._id)
     else await dropGuest(ctx, game)
