@@ -66,7 +66,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 ## Weekly challenge
 
-**Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody from Monday to Sunday, UTC. There are 24, mostly of one or two [mutators](#custom-games), and no two in a row have a mutator in common. They take turns in this order, so each comes up twice a year. The first is Binary stars, on January 4, 2027:
+**Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody from Monday to Sunday, UTC. There are 24, mostly of one or two [anomalies](#custom-games), and no two in a row have an anomaly in common. They take turns in this order, so each comes up twice a year. The first is Binary stars, on January 4, 2027:
 
 | | | What it changes |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 | Deep space | No walls, and no light but the ball. | `light:ball, walls:off` |
 | Asteroid belt | Small balls rain in, and a shield stops one ball per point. | `points:15, meteors:on, shields:on` |
 | Escape velocity | The ball arcs, until it flies too fast to fall. | `rally:fast, gravity:low` |
-| Big bang | Anything can happen: another mutator for every point. | `chaos:on` |
+| Big bang | Anything can happen: another anomaly for every point. | `chaos:on` |
 | Rogue planet | The centre line won’t stay put, and the ball won’t slow down. | `rally:fast, net:drifts` |
 | Gas giant | Slow clouds, a storm, and a pull that tires you twice as fast. | `points:9, stamina:half, zones:slow, twister:on` |
 | Light speed | The fastest ball there is, and paddles to match. | `ball:200, paddle:300` |
@@ -139,7 +139,7 @@ The basics are a slider for the points and a row of buttons for each of the othe
 | Stamina | `stamina` | `half`, **normal**, `double`, or `off`: paddles never tire |
 | Bursts | `bursts` | `0`, **1**, `2` or `3` in store |
 
-Mutators can be switched on in any mix:
+Anomalies can be switched on in any mix:
 
 | | In the text | |
 | --- | --- | --- |
@@ -154,11 +154,11 @@ Mutators can be switched on in any mix:
 | Shields | `shields:on` | A shield behind each paddle stops the first ball that gets past, and sends it back. Both are there again for the next point. |
 | Slow zones | `zones:slow` | Two patches circle the middle on opposite sides, and take 62% of the speed of a ball inside them. |
 | Twister | `twister:on` | A whirl wanders over the court and takes along any ball that touches it, the way it turns. |
-| Chaos | `chaos:on` | Another mutator for every point, announced before the serve. It leaves out those that are on already, and never picks the same twice in a row. |
+| Chaos | `chaos:on` | Another anomaly for every point, announced before the serve. It leaves out those that are on already, and never picks the same twice in a row. |
 
 Power-ups come `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. Each kind can be left out: `quicken:off`, `split:off`, `charge:off`, `lantern:off`, `well:off` and `veil:off`.
 
-`/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). The player's own last rules stay saved until they change something or create the lobby. The rules of a holiday work too: its `event` shows among the mutators, to take off. A custom game never counts as the weekly challenge and never earns a reward, whatever its rules.
+`/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). The player's own last rules stay saved until they change something or create the lobby. The rules of a holiday work too: its `event` shows among the anomalies, to take off. A custom game never counts as the weekly challenge and never earns a reward, whatever its rules.
 
 - Using a burst leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Burst button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger and keys. A faster one gets further before it tires. With keys, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
@@ -168,7 +168,7 @@ Power-ups come `powerups:off`, `powerups:rare`, **normal** or `powerups:often`. 
 
 [`src/core/custom.ts`](src/core/custom.ts) lists the choices and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
 
-[`src/core/powerups.ts`](src/core/powerups.ts) lists the power-ups with their names, texts, colours and icons, for the screens, the court and the front page. [`src/core/mutators.ts`](src/core/mutators.ts) does the same for the mutators. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
+[`src/core/powerups.ts`](src/core/powerups.ts) lists the power-ups with their names, texts, colours and icons, for the screens, the court and the front page. [`src/core/anomalies.ts`](src/core/anomalies.ts) does the same for the anomalies. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
 
 ## Ranked matches
 

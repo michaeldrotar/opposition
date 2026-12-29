@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { Bot, LEVELS } from '../src/core/bots'
 import { customOf } from '../src/core/custom'
-import { MUTATORS, type Mutator } from '../src/core/mutators'
+import { ANOMALIES, type Anomaly } from '../src/core/anomalies'
 import { FACE, Match, shoot, WHIRL, whirlOf, ZONE, zonesOf, type Ball, type Drift, type Input } from '../src/core/sim'
 
 const at = (y: number): Input => ({ to: Math.round(y * 1000), burst: false })
 const rest = at(0)
-const { runaway, shields, zones, twister, chaos } = MUTATORS
+const { runaway, shields, zones, twister, chaos } = ANOMALIES
 const FRESH = [runaway, shields, zones, twister, chaos]
 /** A match with only these balls in play. */
 function playing(custom: string, ...balls: Ball[]) {
@@ -25,7 +25,7 @@ function lose(m: Match, who: 0 | 1) {
 const drift = (what: Partial<Drift>): Drift => ({ zones: false, twister: false, way: 1, side: 1, from: 0, now: 0, ...what })
 
 it('each is a custom game in its shortest text, and all of them can be on at once', () => {
-  const all = Object.values<Mutator>(MUTATORS).map((m) => m.custom)
+  const all = Object.values<Anomaly>(ANOMALIES).map((m) => m.custom)
   expect(all.map(customOf)).toEqual(all)
   expect(customOf(all.join(', ')).split(', ').sort()).toEqual([...all].sort())
 })
@@ -169,24 +169,24 @@ describe('Chaos', () => {
   /** What it picks for each point of a long match. */
   const picks = (custom: string, seed = 3) => {
     const m = new Match(seed, { custom, target: 99 })
-    const seen: (Mutator | null)[] = []
+    const seen: (Anomaly | null)[] = []
     for (let i = 0; i < 40; i++) {
       seen.push(m.twist)
       lose(m, i % 2 ? 1 : 0)
     }
     return seen.map((t) => t?.name)
   }
-  it('plays every point by another mutator, and by all of them in the end', () => {
+  it('plays every point by another anomaly, and by all of them in the end', () => {
     const seen = picks(chaos.custom)
     for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1])
-    expect(new Set(seen)).toEqual(new Set(Object.values<Mutator>(MUTATORS).filter((m) => m !== chaos).map((m) => m.name)))
+    expect(new Set(seen)).toEqual(new Set(Object.values<Anomaly>(ANOMALIES).filter((m) => m !== chaos).map((m) => m.name)))
   })
   it('leaves out what is on already or would change nothing', () => {
     const seen = picks('powerups:off, light:ball, chaos:on')
     expect(seen).not.toContain('Moving net')
     expect(seen).not.toContain('Long night')
   })
-  it('takes a mutator back when the point is over', () => {
+  it('takes an anomaly back when the point is over', () => {
     const m = new Match(3, { custom: chaos.custom, target: 99 })
     for (let i = 0; i < 40; i++) {
       const alone = new Match(3, { custom: m.twist!.custom })

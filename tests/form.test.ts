@@ -10,12 +10,12 @@ describe('the buttons that set the rules', () => {
     expect(after('ball:165, size:60', 'set:ball:normal')).toBe('size:60')
     expect(after('points:9, ball:165, stars:twin, event:snow', 'reset:')).toBe('')
   })
-  it('switch a mutator or a power-up on and off', () => {
-    expect(after('', 'mutator:wells', 'mutator:night', 'mutator:wells')).toBe('light:ball')
+  it('switch an anomaly or a power-up on and off', () => {
+    expect(after('', 'anomaly:wells', 'anomaly:night', 'anomaly:wells')).toBe('light:ball')
     expect(after('', 'kind:veil', 'kind:split', 'kind:veil')).toBe('split:off')
   })
   it('do nothing for what needs power-ups while there are none, and remember what was left out', () => {
-    expect(after('powerups:off, veil:off', 'kind:veil', 'kind:split', 'mutator:net')).toBe('powerups:off, veil:off')
+    expect(after('powerups:off, veil:off', 'kind:veil', 'kind:split', 'anomaly:net')).toBe('powerups:off, veil:off')
     expect(after('powerups:off, veil:off', 'set:powerups:often')).toBe('powerups:often, veil:off')
   })
   it('bring all power-ups back once every one was left out', () => {

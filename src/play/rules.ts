@@ -1,5 +1,5 @@
 import { choicesOf, customOf, moot, OPTIONS, readOptions, writeOptions, type Option } from '../core/custom'
-import { MUTATORS, type Mutator } from '../core/mutators'
+import { ANOMALIES, type Anomaly } from '../core/anomalies'
 import { KINDS, POWERUPS } from '../core/powerups'
 import { TWISTS } from '../core/twists'
 import { about } from './weekly'
@@ -40,26 +40,26 @@ const row = (key: Option, value: string, label: string = OPTIONS[key].label) => 
 const tile = (does: string, on: boolean, idle: boolean, drawing: string, name: string, text: string, more = '') =>
   `<button data-do="${does}" aria-pressed="${on}"${off(idle)}${more}>${icon(drawing)}<b>${name}</b><small>${text}</small></button>`
 
-/** What a mutator sets, as option and value. */
-const partsOf = ({ custom }: Mutator) => custom.split(', ').map((part) => part.split(':') as [Option, string])
-const isOn = (text: string, mutator: Mutator) => { const o = readOptions(text); return partsOf(mutator).every(([key, value]) => o[key] === value) }
+/** What an anomaly sets, as option and value. */
+const partsOf = ({ custom }: Anomaly) => custom.split(', ').map((part) => part.split(':') as [Option, string])
+const isOn = (text: string, anomaly: Anomaly) => { const o = readOptions(text); return partsOf(anomaly).every(([key, value]) => o[key] === value) }
 
 /** Everything between the title of that screen and what to do with the rules. */
 export function rulesForm(text: string) {
   const o = readOptions(text)
   const idle = moot(o)
   const none = idle.includes('net')
-  const mutators = Object.entries<Mutator>(MUTATORS).map(([id, mutator]) => {
-    const lost = partsOf(mutator).every(([key]) => idle.includes(key))
-    const on = !lost && isOn(text, mutator)
-    return { on, html: tile(`mutator:${id}`, on, lost, mutator.icon, mutator.name, lost ? 'Needs power-ups.' : about(mutator)) }
+  const anomalies = Object.entries<Anomaly>(ANOMALIES).map(([id, anomaly]) => {
+    const lost = partsOf(anomaly).every(([key]) => idle.includes(key))
+    const on = !lost && isOn(text, anomaly)
+    return { on, html: tile(`anomaly:${id}`, on, lost, anomaly.icon, anomaly.name, lost ? 'Needs power-ups.' : about(anomaly)) }
   })
   return `
       <div class="title"><h3>Basics</h3><button data-do="reset:" class="link"${off(!writeOptions(o))}>Reset all</button></div>
       ${slider('points', o.points)}${ROWS.map((key) => row(key, o[key])).join('')}
-      <h3 id="mutators">Mutators</h3>
-      <div class="option" role="group" aria-labelledby="mutators"${changed(o.event !== 'normal' || mutators.some(({ on }) => on))}><span><small>Default: none</small></span>
-        <div class="tiles">${o.event === 'normal' ? '' : event(o.event, o.light === 'normal')}${mutators.map(({ html }) => html).join('')}</div>
+      <h3 id="anomalies">Anomalies</h3>
+      <div class="option" role="group" aria-labelledby="anomalies"${changed(o.event !== 'normal' || anomalies.some(({ on }) => on))}><span><small>Default: none</small></span>
+        <div class="tiles">${o.event === 'normal' ? '' : event(o.event, o.light === 'normal')}${anomalies.map(({ html }) => html).join('')}</div>
       </div>
       <h3>Power-ups</h3>${row('powerups', none ? 'off' : o.powerups, 'How often')}
       <div class="option" role="group" aria-labelledby="kinds"${changed(!none && KINDS.some((kind) => o[kind] === 'off'))}><span id="kinds">Which ones &nbsp;<small>Default: all</small></span>
@@ -84,9 +84,9 @@ export function press(does: string, text: string) {
   // With every kind left out there are no power-ups. Asking for some brings all of them back.
   if (what === 'set') return change({ [which]: value, ...(which === 'powerups' && moot({ ...o, powerups: 'normal' }).includes('net') && Object.fromEntries(KINDS.map((kind) => [kind, 'normal']))) })
   if (what === 'kind' && !idle.includes(which as Option)) return change({ [which]: o[which as Option] === 'off' ? 'normal' : 'off' })
-  if (what === 'mutator') {
-    const mutator: Mutator = MUTATORS[which as keyof typeof MUTATORS]
-    if (partsOf(mutator).some(([key]) => !idle.includes(key))) return change(Object.fromEntries(partsOf(mutator).map(([key, value]) => [key, isOn(text, mutator) ? 'normal' : value])))
+  if (what === 'anomaly') {
+    const anomaly: Anomaly = ANOMALIES[which as keyof typeof ANOMALIES]
+    if (partsOf(anomaly).some(([key]) => !idle.includes(key))) return change(Object.fromEntries(partsOf(anomaly).map(([key, value]) => [key, isOn(text, anomaly) ? 'normal' : value])))
   }
   return text
 }
