@@ -454,7 +454,7 @@ const snow: Scene = {
   },
 }
 
-/* Midnight: the new year in lights. Every hit sets off a firework, which lights it up. */
+/* Midnight: the new year in lights. Every hit sets off a firework, which lights it up. The paddles are in the dark until light falls on them. */
 
 const HUES = ['#ffd46b', '#ff6fb5', '#5ce8ff', '#b28cff', '#7dffb0']
 const party = new Rally(1.15, 21, 0.85, 0.5)
@@ -569,23 +569,6 @@ const midnight: Scene = {
       draw(true)
       g.globalAlpha = 1
     })
-    // One goes off in the sky with every hit, and one where it was.
-    for (let i = 0; i < 4; i++) {
-      const hit = party.last(t - i * 1.15)
-      const gone = ago + i * 1.15
-      const at = place(field, hit.side, hit.v)
-      firework(g, at[0] + (hit.side ? -1 : 1) * long * 0.6, at[1], long * 2.1, gone / 2.1, HUES[(((n - i) % 5) + 5) % 5], n - i)
-      const [sx, sy] = [chance(hit.n + 5), chance(hit.n + 77)]
-      firework(g, w * (0.12 + 0.76 * sx), y + high * (0.02 + 0.6 * sy), (tall ? 90 : 210) * (0.7 + 0.5 * sy), (gone - 0.2) / 2.6, HUES[(((n - i + 2) % 5) + 5) % 5], n * 2 - i)
-    }
-    const color = '#ffd46b'
-    trail(g, flown(party, field, t, 0.4), long * 0.13, color)
-    const { u, v: across } = party.ball(t)
-    ball(g, ...place(field, u, across), long * 0.068, color)
-    const since = party.last(t)
-    for (const side of [0, 1] as const) paddle(g, ...place(field, side, party.paddle(side, t)), long, false, side ? '#ff6fb5' : '#7fb4ff', since.side === side ? Math.exp(-since.ago * 4) : 0)
-    g.globalCompositeOperation = 'source-over'
-    shade(g, { ...v.box('.words'), x: 0, w }, '#0d0726', 0.84, tall ? 36 : 90)
     for (let i = 0; i < (tall ? 34 : 90); i++) {
       const fall = (chance(i) + t * (0.035 + 0.04 * chance(i + 30))) % 1
       const px = (chance(i + 99) + 0.02 * Math.sin(t * 1.2 + i)) * w
@@ -599,6 +582,40 @@ const midnight: Scene = {
       g.fillRect(-4, -2.5, 8, 5)
       g.restore()
     }
+    const since = party.last(t)
+    // The dark lies over each paddle, and lifts as the ball or a firework comes near.
+    const { u, v: across } = party.ball(t)
+    const [bx, by] = place(field, u, across)
+    for (const side of [0, 1] as const) {
+      const [px, py] = place(field, side, party.paddle(side, t))
+      const near = clamp(1.25 - Math.hypot(bx - px, by - py) / (tall ? w * 0.42 : w * 0.24))
+      const burst = [0, 1].reduce((sum, i) => sum + (party.last(t - i * 1.15).side === side ? Math.exp(-(ago + i * 1.15) * 1.5) : 0), 0)
+      const lit = ease(clamp(near + burst))
+      paddle(g, px, py, long, false, side ? '#ff6fb5' : '#7fb4ff', since.side === side ? Math.exp(-since.ago * 4) : 0)
+      g.globalCompositeOperation = 'source-over'
+      g.save()
+      g.translate(px, py)
+      g.scale(1, 1.25)
+      const night = g.createRadialGradient(0, 0, 0, 0, 0, long * 1.15)
+      for (const [at, a] of [[0, 1], [0.42, 0.97], [0.62, 0.72], [0.82, 0.25], [1, 0]] as const) night.addColorStop(at, `rgba(8, 5, 32, ${a * 0.97 * (1 - lit)})`)
+      g.fillStyle = night
+      g.fillRect(-long * 1.2, -long * 1.2, long * 2.4, long * 2.4)
+      g.restore()
+    }
+    // One goes off in the sky with every hit, and one where it was.
+    for (let i = 0; i < 4; i++) {
+      const hit = party.last(t - i * 1.15)
+      const gone = ago + i * 1.15
+      const at = place(field, hit.side, hit.v)
+      firework(g, at[0] + (hit.side ? -1 : 1) * long * 0.6, at[1], long * 2.1, gone / 2.1, HUES[(((n - i) % 5) + 5) % 5], n - i)
+      const [sx, sy] = [chance(hit.n + 5), chance(hit.n + 77)]
+      firework(g, w * (0.12 + 0.76 * sx), y + high * (0.02 + 0.6 * sy), (tall ? 90 : 210) * (0.7 + 0.5 * sy), (gone - 0.2) / 2.6, HUES[(((n - i + 2) % 5) + 5) % 5], n * 2 - i)
+    }
+    const color = '#ffd46b'
+    trail(g, flown(party, field, t, 0.4), long * 0.13, color)
+    ball(g, bx, by, long * 0.068, color)
+    g.globalCompositeOperation = 'source-over'
+    shade(g, { ...v.box('.words'), x: 0, w }, '#0d0726', 0.84, tall ? 36 : 90)
   },
 }
 

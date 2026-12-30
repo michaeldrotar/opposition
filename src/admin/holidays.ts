@@ -11,13 +11,13 @@ const short = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
 const dates = (event: Event) => `<time datetime="${event.day}">${whole.format(Date.parse(event.day))}</time><small>Shown ${short.formatRange(event.starts, lastMoment(event))}</small>`
 
 /** `dev` keeps an admin’s visits and matches out of the counts. */
-function preview(title: string, text: string, { id, name, day }: Event, also?: Event) {
+function preview(title: string, text: string, [{ day }, also]: Event[], shown: Event[]) {
   const to = (page: string, more = '') => `${page}?${more}on=${day}${also ? `&also=${also.id}` : ''}&dev`
   return `<li>
     <h2>${title}</h2>
     ${text}
     <iframe src="${to('/')}" title="Homepage, ${title}" loading="lazy" scrolling="no"></iframe>
-    <p class="row"><a href="${to('/')}" aria-label="Homepage, ${title}">Homepage</a><a href="${to('/play')}" aria-label="Game modes, ${title}">Game modes</a>${[{ id, name }, ...(also ? [also] : [])].map((one) => `<a href="${to('/play', `holiday=${one.id}&`)}">Play ${one.name}</a>`).join('')}</p>
+    <p class="row"><a href="${to('/')}" aria-label="Homepage, ${title}">Homepage</a><a href="${to('/play')}" aria-label="Game modes, ${title}">Game modes</a>${shown.map((one) => `<a href="${to('/play', `holiday=${one.id}&`)}">Play ${one.name}</a>`).join('')}</p>
   </li>`
 }
 
@@ -26,10 +26,12 @@ async function list() {
   const events = [...await scheduleFrom(now), ...await scheduleFrom(now + YEAR)].filter(({ id, day }, i, all) => all.findIndex((one) => one.id === id && one.day === day) === i)
   const next = (id: string) => events.filter((event) => event.id === id).slice(0, 2)
   const pair = closest(events)
+  // The one that comes first on that day started last.
+  const both = pair && (Math.min(pair[1].starts, Date.parse(`${pair[0].day}T12:00Z`)) > pair[0].starts ? pair.toReversed() : pair)
   $('state').textContent = ''
   $('holidays').innerHTML = HOLIDAYS.map((holiday) => ({ holiday, dated: next(holiday.id) })).filter(({ dated }) => dated.length).sort((a, b) => a.dated[0].starts - b.dated[0].starts)
-    .map(({ holiday, dated }) => preview(titleOf(holiday), dated.map((event) => `<p>${dates(event)}</p>`).join(''), dated[0])).join('')
-    + (pair ? preview('Two at once', `<p>${pair[0].name} on its day, with ${pair[1].name} on already.</p>`, ...pair) : '')
+    .map(({ holiday, dated }) => preview(titleOf(holiday), dated.map((event) => `<p>${dates(event)}</p>`).join(''), dated.slice(0, 1), dated.slice(0, 1))).join('')
+    + (pair && both ? preview('Two at once', `<p>${both[0].name} started last, so it comes first. ${both[1].name} is on too.</p>`, pair, both) : '')
   for (const frame of document.querySelectorAll('iframe')) frame.onload = () => {
     const page = frame.contentDocument!
     // Its links open the page itself, and only the first screen is here to be used.

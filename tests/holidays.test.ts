@@ -21,14 +21,15 @@ describe('a holiday', () => {
   it('is on from its first moment until its last', () => {
     expect(['2027-10-17T09:59Z', '2027-10-17T10:00Z', '2027-11-01T09:59Z', '2027-11-01T10:00Z'].map(on)).toEqual([[], ['halloween 2027-10-31'], ['halloween 2027-10-31'], []])
   })
-  it('shares its time with another one, the nearest day first', () => {
-    expect(on('2027-12-27T12:00Z')).toEqual(['christmas 2027-12-25', 'new-year 2028-01-01'])
+  it('shares its time with another one, the one that started last first', () => {
+    expect(on('2027-12-27T09:59Z')).toEqual(['christmas 2027-12-25'])
+    expect(on('2027-12-27T12:00Z')).toEqual(['new-year 2028-01-01', 'christmas 2027-12-25'])
     expect(on('2027-12-29T12:00Z')).toEqual(['new-year 2028-01-01', 'christmas 2027-12-25'])
   })
   it('can be on early beside another one, and only the next time it comes', () => {
     const time = at('2027-10-31T12:00Z')
     const later = events.filter(({ ends }) => ends > time)
-    expect(onAt(early(later, 'new-year', time), time).map(({ day }) => day)).toEqual(['2027-10-31', '2028-01-01'])
+    expect(onAt(early(later, 'new-year', time), time).map(({ day }) => day)).toEqual(['2028-01-01', '2027-10-31'])
     expect(onAt(early(later, '', time), time).map(({ day }) => day)).toEqual(['2027-10-31'])
   })
   it('has another one that is the closest', () => {
@@ -42,7 +43,7 @@ describe('a holiday', () => {
     expect([0.2, 1, 23.5, 24, 24.1, 72].map((hours) => daysTo(hours * 3_600_000, 0))).toEqual(['1 hour', '1 hour', '24 hours', '24 hours', '2 days', '3 days'])
   })
   it('names the last day that is whole where the player is', () => {
-    const [event] = eventsOf([{ id: 'halloween', name: '', day: '2027-10-31', starts: new Date(2027, 9, 17, 6).getTime(), ends: new Date(2027, 10, 1, 6).getTime() }])
+    const [event] = eventsOf([{ id: 'halloween', day: '2027-10-31', starts: new Date(2027, 9, 17, 6).getTime(), ends: new Date(2027, 10, 1, 6).getTime() }])
     expect(lastDay(event)).toBe('October 31')
     expect(lastDay({ ...event, ends: new Date(2027, 10, 1).getTime() })).toBe('October 31')
   })

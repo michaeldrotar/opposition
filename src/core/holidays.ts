@@ -38,13 +38,10 @@ export interface Dated { id: string; name: string; day: string; starts: number; 
 export type Event = Holiday & Pick<Dated, 'day' | 'starts' | 'ends'>
 
 /** Those that this game takes part in. */
-export const eventsOf = (schedule: Dated[]): Event[] =>
+export const eventsOf = (schedule: Omit<Dated, 'name'>[]): Event[] =>
   schedule.flatMap(({ id, day, starts, ends }) => HOLIDAYS.filter((holiday) => holiday.id === id).map((holiday) => ({ ...holiday, day, starts, ends })))
-/** Those that are on at that moment, the one whose day is nearest first. */
-export function onAt(events: Event[], time: number) {
-  const far = ({ day }: Event) => Math.abs(Date.parse(`${day}T12:00Z`) - time)
-  return events.filter(({ starts, ends }) => starts <= time && time < ends).sort((a, b) => far(a) - far(b))
-}
+/** Those that are on at that moment, the one that started last first. */
+export const onAt = (events: Event[], time: number) => events.filter(({ starts, ends }) => starts <= time && time < ends).sort((a, b) => b.starts - a.starts)
 /** The same, with the next time that this holiday comes on already. */
 export function early(events: Event[], id: string, time: number) {
   const next = events.filter((event) => event.id === id).sort((a, b) => a.starts - b.starts)[0]
