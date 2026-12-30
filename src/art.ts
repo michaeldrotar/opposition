@@ -37,8 +37,8 @@ const SCENES: Record<Cosmetic, string> = {
     `<path d="M0 120V108L70 100L150 112L240 96L330 111L410 98L480 107V120Z" fill="#0a0722"/>`,
   rose: valentine,
   leaves:
-    `<defs><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#0a2830"/><stop offset=".55" stop-color="#2f5a55"/><stop offset="1" stop-color="#e6b667"/></linearGradient></defs><rect width="480" height="120" fill="url(#gold)"/>` +
-    dots(30, '#fff6d8', 0.8, 60) + `<circle cx="404" cy="372" r="290" fill="#fbf0d9"/><circle cx="404" cy="372" r="283" fill="none" stroke="#d9a441" stroke-width="2"/>` +
+    `<defs><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#131a3c"/><stop offset=".5" stop-color="#652a62"/><stop offset="1" stop-color="#f4742f"/></linearGradient></defs><rect width="480" height="120" fill="url(#gold)"/>` +
+    dots(30, '#fff6d8', 0.8, 60) + `${[['#693052', 'M-9 104Q90 80 220 95T489 82V140H-9z'], ['#38585a', 'M150 140Q220 97 330 101T489 94V140z'], ['#c98a2b', 'M290 140Q350 108 489 105V140z']].map(([color, d]) => `<path d="${d}" fill="${color}" stroke="#ffe9bd" stroke-width="1.500" stroke-dasharray="6 4"/>`).join('')}` +
     `<path d="M196 96Q300 10 432 46" stroke="#ffe9ad" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"/><circle cx="436" cy="48" r="7" fill="#fff"/>` +
     fruit(405, 37, 9, '#e23a34') + fruit(372, 33, 10, '#8d4bd0', '<path d="M-17 5Q0 14 17-5" stroke="#ffe2a0" stroke-width="2.200" fill="none"/>') + fruit(336, 38, 9, '#c8cf3e') + fruit(300, 48, 9, '#f0a53a', '<path d="M-9-3H9M-9.500 3H9.500" stroke="#a8551a" stroke-width="1.800"/>') +
     leaf(250, 30, 0.8, -30, '#d9632b') + leaf(462, 88, 0.9, 25, '#c23b2e') + leaf(224, 84, 0.6, 50, '#e8a93c'),

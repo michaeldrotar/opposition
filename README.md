@@ -174,7 +174,7 @@ Eight holidays come back every year, each with a match by its own rules. Finishi
 - Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
 - The two of Double star line up side by side on their way to a paddle, so that both get there at once. Each has a landing mark, and together these show how much of the paddle they take up.
 - A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
-- Two fruits begin to grow at the serve and with every other hit, as far from one player as from the other, up to four at once. They are ripe two hits later. A second ball from a Split carries none.
+- Two fruits begin to grow at the serve and with every other hit, as far from one player as from the other, up to four at once. They are ripe two hits later. The ball keeps its fruit through every hit, boost and shield. A second ball from a Split carries none, and a Veil hides fruit only where it hides the ball.
 - The better a bot aims, the more it goes for fruit, unless the point would win the match anyway.
 - These matches don’t count in the results against bots.
 
