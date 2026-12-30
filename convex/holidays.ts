@@ -10,6 +10,7 @@ const DAY = 24 * HOUR
 /** Copied from the studio's schedule. */
 const USUAL: Record<string, { month: number; day: number; before: number; after: number }> = {
   'new-year': { month: 1, day: 1, before: 2, after: 2 },
+  valentines: { month: 2, day: 14, before: 2, after: 0 },
   perseids: { month: 8, day: 12, before: 2, after: 2 },
   halloween: { month: 10, day: 31, before: 14, after: 1 },
   christmas: { month: 12, day: 25, before: 24, after: 1 },

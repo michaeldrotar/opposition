@@ -151,13 +151,14 @@ The week that somebody points at, focuses or taps shows two bots playing by its 
 
 ## Holidays
 
-Four holidays come back every year, each with a match by its own rules. Finishing one, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
+Five holidays come back every year, each with a match by its own rules. Finishing one, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
 
 | | Holiday | What happens | Earns |
 | --- | --- | --- | --- |
 | Perseids | `perseids` | Every five seconds a meteor crosses the whole court towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other ball. First to 11. | Meteor ball |
 | Eclipse | `halloween` | The moon crosses the middle of the court and hides balls, their landing marks and power-ups. With a Lantern you see through it. | Corona paddle |
 | First snow | `christmas` | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
+| Double star | `valentines` | Two balls circle each other as they fly, and a paddle that meets both sends them back together. A boost parts them: one races ahead and the other follows. If the paddle meets only one, that one plays on alone. Each ball counts one point. First to 9, without Split. | Rose touch |
 | Midnight | `new-year` | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
 
 - When a holiday begins and ends is in the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays) that all Stay Put Games share. Two can be on at once. Without the schedule there is no holiday, and everything else works as usual.
@@ -165,6 +166,7 @@ Four holidays come back every year, each with a match by its own rules. Finishin
 - The game server opens a holiday’s match only by exactly the rules of a holiday, whether one is on or not. A match that has begun can be finished after the holiday, and still earns the reward. [What the game keeps](#what-the-game-keeps) says how that is checked.
 - The landing marks know the dark stars, the gravity, the missing walls, the snow and whatever drifts over the court. Spin and a Well still fool them.
 - Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
+- The two of Double star line up side by side on their way to a paddle, so that both get there at once. Each has a landing mark, and together these show how much of the paddle they take up.
 - A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
 - These matches don’t count in the results against bots.
 
@@ -180,7 +182,7 @@ While a holiday is on, it takes the whole first screen, with its own scene and a
 
 Give it an entry in `HOLIDAYS` in [`src/core/holidays.ts`](src/core/holidays.ts), with its `id` in the schedule. Its rules are those of a custom game, and [`src/core/twists.ts`](src/core/twists.ts) has what only holidays bring. That is enough for the button, the lobby, online play and a plain first screen. Its reward goes into `COSMETICS`.
 
-[`src/art.ts`](src/art.ts) has the pictures for the button and the rewards. [`src/site/holiday.ts`](src/site/holiday.ts) has the words of each first screen, [`src/site/holiday.css`](src/site/holiday.css) its layout and [`src/site/scenes.ts`](src/site/scenes.ts) its scene. [`src/net/holidays.ts`](src/net/holidays.ts) loads the schedule. [`src/play/holidays.ts`](src/play/holidays.ts) draws the game’s screens, [`src/play/skies.ts`](src/play/skies.ts) the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
+[`src/art.ts`](src/art.ts) has the pictures for the button and the rewards. [`src/site/holiday.ts`](src/site/holiday.ts) has the words of each first screen, [`src/site/holiday.css`](src/site/holiday.css) its layout and [`src/site/scenes.ts`](src/site/scenes.ts) its scene. Double star has files of its own: its pictures are in [`src/art-valentines.ts`](src/art-valentines.ts), its scene and layout in [`src/site/scenes`](src/site/scenes), and where its two balls are in [`src/core/pair.ts`](src/core/pair.ts). [`src/net/holidays.ts`](src/net/holidays.ts) loads the schedule. [`src/play/holidays.ts`](src/play/holidays.ts) draws the game’s screens, [`src/play/skies.ts`](src/play/skies.ts) the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks, [`src/play/valentines.ts`](src/play/valentines.ts) the two of Double star with their reward, and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
 
 ## Custom games
 

@@ -1,5 +1,6 @@
 import { customOf, readOptions } from './custom'
 import { ANOMALIES, type Anomaly } from './anomalies'
+import { bodiesOf, gapOf, PAIR } from './pair'
 import { KINDS, type MoteKind } from './powerups'
 
 /**
@@ -96,6 +97,8 @@ export interface Ball {
   r: number
   /** A meteor that nobody has hit yet. Missing it costs nothing. */
   loose: boolean
+  /** Two balls that circle each other, this far around. Where the ball is, is their middle. */
+  turn?: number
   /** Where it was a tick ago, for drawing between ticks. */
   px: number; py: number
 }
@@ -138,6 +141,7 @@ export type MatchEvent =
   | { type: 'wall'; x: number; y: number }
   | { type: 'mote'; who: 0 | 1; kind: MoteKind; x: number; y: number }
   | { type: 'shield'; who: 0 | 1; x: number; y: number }
+  | { type: 'part'; who: 0 | 1; x: number; y: number }
   | { type: 'point'; who: 0 | 1; x: number; y: number }
   | { type: 'boost'; who: 0 | 1; y: number }
   | { type: 'serve' }
@@ -160,7 +164,7 @@ const sin = (a: number) => { const s = a * a; return a * (1 - (s / 6) * (1 - (s 
 const cos = (a: number) => { const s = a * a; return 1 - (s / 2) * (1 - (s / 12) * (1 - (s / 30) * (1 - s / 56))) }
 
 /** Sine for any angle. */
-const wave = (a: number) => {
+export const wave = (a: number) => {
   const turn = a - 2 * Math.PI * Math.round(a / (2 * Math.PI))
   return sin(Math.abs(turn) > Math.PI / 2 ? Math.sign(turn) * Math.PI - turn : turn)
 }
@@ -229,6 +233,7 @@ export function fly(b: Ball, well: Well | null = null, sky = CLEAR, ahead = 0) {
   if (well) pull(b, well)
   for (const star of sky.stars) pull(b, star)
   if (sky.fall) b.dy += sky.fall * TICK
+  if (b.turn !== undefined) b.turn += PAIR.spin * TICK
   b.x += b.dx * v * TICK
   b.y += b.dy * v * TICK
   if (sky.open) {
@@ -238,7 +243,7 @@ export function fly(b: Ball, well: Well | null = null, sky = CLEAR, ahead = 0) {
     b.py -= out
     return false
   }
-  const wall = WALL - b.r
+  const wall = WALL - b.r - (b.turn === undefined ? 0 : PAIR.far)
   if (Math.abs(b.y) <= wall) return false
   b.y = Math.sign(b.y) * (2 * wall - Math.abs(b.y))
   b.dy = -b.dy
@@ -264,7 +269,7 @@ export function trace(ball: Ball, straight = false, path?: [number, number][], w
     fly(b, !straight && well && n < well.left ? well : null, sky, n)
   }
   path?.push([b.x, b.y])
-  return { y: n ? meets(b, sky) : b.y, dy: b.dy, t: n * TICK }
+  return { y: n ? meets(b, sky) : b.y, dy: b.dy, t: n * TICK, turn: b.turn }
 }
 
 /** Moving with the ball's drift bends it; moving against it adds backspin; a boost makes either stronger. */
@@ -295,7 +300,7 @@ function termsOf(custom: string) {
     /** How many boosts a player can store. */
     boosts: o.boosts === 'normal' ? 1 : Number(o.boosts),
     /** The kinds of power-ups. Charge comes only if there is something to refill. */
-    motes: KINDS.filter((kind) => kind !== 'charge' || o.stamina !== 'off' || o.boosts !== '0'),
+    motes: KINDS.filter((kind) => kind !== 'charge' || o.stamina !== 'off' || o.boosts !== '0').filter((kind) => kind !== 'split' || o.event !== 'double'),
     /** Seconds between two power-ups, and how many can wait on the court. */
     every: 5 / often,
     most: 2 * often,
@@ -317,6 +322,8 @@ function termsOf(custom: string) {
     snow: o.event === 'snow',
     /** Every hit sets one off, which gives light for a moment. */
     fireworks: o.event === 'midnight',
+    /** Two balls circle each other from the serve on. */
+    pair: o.event === 'double',
     zones: o.zones === 'slow',
     twister: o.twister === 'on',
     /** Each paddle has a shield behind it at every serve. */
@@ -442,6 +449,7 @@ export class Match {
     this.net = this.since = 0
     const back = this.toward === 1 ? -1 : 1
     this.balls = [{ ...this.launch(0, 0, this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }]
+    if (this.terms.pair) this.balls[0].turn = this.rnd() * Math.PI
     this.lay()
     for (const p of this.p) p.shield = this.terms.shields
     if (this.terms.moon) this.rise()
@@ -640,9 +648,7 @@ export class Match {
     if (snow && squareOf(b) !== from) this.sky = { ...this.sky, snow: { ...snow, cleared: snow.cleared.map((t, i) => (i === from ? snow.now : t)) } }
     const by = b.dir > 0 ? 0 : 1
     for (const m of b.loose ? [] : this.motes) {
-      const dx = m.x - b.x
-      const dy = m.y - b.y
-      if (m.age > 0 && dx * dx + dy * dy < 0.0072) this.take(m, b, by)
+      if (m.age > 0 && bodiesOf(b).some(({ x, y }) => (m.x - x) * (m.x - x) + (m.y - y) * (m.y - y) < 0.0072)) this.take(m, b, by)
     }
     if (b.x * b.dir < FACE - b.r) return false
     const i = by ? 0 : 1
@@ -650,7 +656,7 @@ export class Match {
     const { half, deep, boosts, gain, cap } = this.terms
     const reached = half + 0.022 + b.r
     const y = meets(b, this.sky)
-    if (b.x * b.dir < deep - b.r && Math.abs(y - p.y) <= reached) {
+    if (b.x * b.dir < deep - b.r && Math.abs(y - p.y) <= reached - Math.abs(gapOf(b.turn))) {
       const m = this.swing(p)
       const kind = shotFor(m, b.dy, p.hot > 0)
       this.rally++
@@ -661,6 +667,7 @@ export class Match {
       if (dark) p.veil--
       if (p.lantern > 0) p.lantern--
       this.balls[this.balls.indexOf(b)] = { ...this.launch(b.dir * FACE, y, b.dir > 0 ? -1 : 1, (y - p.y) / reached, kind, m, quick, b.r), id: ++this.ids, dark }
+      if (b.turn !== undefined) this.pass(b, this.balls.find((x) => x.id === this.ids)!, i, p.hot > 0 ? m : 0, (y - p.y) / reached, quick)
       p.dash = 0
       p.hot = 0
       // The plain shot pays for the others.
@@ -670,6 +677,9 @@ export class Match {
       }
       if (this.terms.fireworks) this.firework(b.dir * FACE, y)
       this.events.push({ type: 'hit', who: i, kind, x: b.dir * FACE, y, rally: this.rally })
+    } else if (b.turn !== undefined) {
+      // Whichever the paddle touches comes back alone.
+      if (b.x * b.dir > FACE + PAIR.late) this.part(b, i)
     } else if (p.shield && !b.loose && b.x * b.dir > SHIELD.x) {
       p.shield = false
       // It bounces off like off a wall, and doesn't count as a hit.
@@ -693,6 +703,25 @@ export class Match {
       return true
     }
     return false
+  }
+
+  /** Two balls that met the paddle go `back` together. A boost to one side, `m`, takes only one along. The other follows more to the other side, and slowly enough to get to both. */
+  private pass(b: Ball, back: Ball, who: 0 | 1, m: number, off: number, quick: number) {
+    if (!m) {
+      back.turn = b.turn
+      return
+    }
+    const { x, y, dir, dark } = back
+    const gap = m * Math.abs(gapOf(b.turn))
+    back.y = back.py = y + gap
+    this.balls.push({ ...this.launch(x, y - gap, dir, clamp(off - m * PAIR.apart, -1, 1), 'set', 0, quick * PAIR.slow), id: ++this.ids, dark })
+    this.events.push({ type: 'part', who, x, y })
+  }
+  /** Two balls that didn’t both meet the paddle go on alone. */
+  private part(b: Ball, who: 0 | 1) {
+    const each = bodiesOf(b).map((at) => ({ ...b, ...at, px: at.x, py: at.y, turn: undefined, id: ++this.ids }))
+    this.balls = this.balls.flatMap((x) => (x === b ? each : [x]))
+    this.events.push({ type: 'part', who, x: b.dir * FACE, y: b.y })
   }
 
   private take(m: Mote, b: Ball, who: 0 | 1) {
