@@ -26,8 +26,8 @@ To record the videos in [`public/media`](public/media) again, run `npm i --no-sa
 | --- | --- | --- | --- | --- |
 | Move | Move | Drag anywhere | Arrow keys or WASD | Left stick or d-pad |
 | Boost | Click | Boost button, or tap with a second finger | Space | Bottom button, or any shoulder button |
-| Pause | Button | Button | Esc or P | Right middle button |
-| Settings | Gear | Gear | | Left middle button |
+| Pause | Button | Button | Esc | Right middle button |
+| Settings | Gear | Gear | Esc on the main menu | Left middle button |
 | Details of a game’s rules | Details, at the top | Details, at the top | `I` | Top button |
 
 What moves behind the menus and on the front page skips frames on a screen that shows 120 a second or more.
