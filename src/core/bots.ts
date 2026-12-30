@@ -1,4 +1,4 @@
-import { DASH, DIM, FACE, lightOn, randoms, W, type Ball, type Input, type Match, type ShotKind } from './sim'
+import { DASH, DIM, FACE, lightOn, randoms, TICK, trace, W, type Ball, type Input, type Match, type ShotKind } from './sim'
 import { STARS, type Star } from './stars'
 
 /**
@@ -26,6 +26,9 @@ export interface Level extends Star {
   save: number
 }
 
+/** Raise this whenever an AI would play the same match differently. The database plays matches against AIs again to check them. */
+export const MINDS = 1
+
 /** One for each star, from the coolest. */
 export const LEVELS: Level[] = [
   { label: 'Newcomer', about: 'Chases the ball and wears itself out.', react: 0.65, miss: 0.185, read: 0, chase: 0.85, aim: 0, spin: 0.1, attack: 0, save: 0 },
@@ -42,8 +45,8 @@ export const [FIRST, LAST] = [LEVELS[0], LEVELS.at(-1)!].map(({ label }) => labe
 
 interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean }
 interface Landing { y: number; dy: number; t: number }
-/** What it saw of a ball, and when: where it was, where it seemed to go, and where it will land. */
-interface Sight { y: number; straight: number; land: Landing; seen: number }
+/** What it saw of a ball, and when: the ball as it was, where it will land, and what that depends on. */
+interface Sight { ball: Ball; sky: Match['sky']; land: Landing; seen: number; by: unknown[]; straight?: number }
 
 export class Bot {
   private rnd: () => number
@@ -86,11 +89,13 @@ export class Bot {
     const plan = this.plan
     if (now < plan.from) return go(me.y)
 
-    const { straight, ...sight } = this.sights.get(ball)!
+    const sight = this.sights.get(ball)!
+    /** Where it seemed to go. That is only worked out when it matters, because this takes most of a bot's time. */
+    const straight = (sight.straight ??= sight.ball.bend || sight.by[1] ? trace(sight.ball, true, undefined, null, sight.sky).y : sight.land.y)
     /** How close the ball had come when it last saw it. */
     const near = 1 - Math.min(1, sight.land.t / 1.6)
     const guess = round(straight + round(land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near))
-    if (l.chase && land.t > l.chase) return go(sight.y + plan.err)
+    if (l.chase && land.t > l.chase) return go(sight.ball.y + plan.err)
     const spot = Math.max(-lim, Math.min(lim, guess - plan.off * (half + ball.r)))
     const boosted = plan.kind === 'comet' || plan.kind === 'stall'
 
@@ -112,7 +117,15 @@ export class Bot {
     const them = g.p[1 - this.side]
     if (!g.terms.night || lightOn(g.lamps(this.side), this.side ? -FACE : FACE, them.y) > DIM) this.across = them.y
     for (const b of this.sights.keys()) if (!g.balls.includes(b)) this.sights.delete(b)
-    for (const b of g.balls) if ((b.dir > 0) === (this.side === 1) && g.shown(b, this.side) > DIM) this.sights.set(b, { y: b.y, straight: g.trace(b, true).y, land: g.trace(b), seen: now })
+    for (const b of g.balls) {
+      if ((b.dir > 0) !== (this.side === 1) || g.shown(b, this.side) <= DIM) continue
+      const last = this.sights.get(b)
+      const by = [g.terms, g.well, g.sky.snow?.cleared, b.quick, g.wait > 0]
+      // As long as none of these change, it flies on as expected until it gets there, or waits to be served.
+      const t = last?.by.every((v, i) => v === by[i]) ? (g.wait > 0 ? last.land.t : Math.round((last.land.t - now + last.seen) / TICK) * TICK) : 0
+      const land = t > 0 ? { ...last!.land, t } : g.trace(b)
+      this.sights.set(b, { ball: { ...b }, sky: g.sky, land, seen: now, by })
+    }
   }
 
   /** Once for every ball: which shot to play, and with which part of the paddle. */

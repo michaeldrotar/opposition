@@ -7,35 +7,31 @@ export const maySignedIn = () => globalThis.shared.signedIn
 export const followUser = async (on) => { globalThis.shared.tell = on; on('me') }
 export const freshPass = async () => 'pass' //`
 
-/** What the browser keeps from page to page. */
-let session: Map<string, string>
-/** Open a page, and say how often it hears that its player has signed out. */
+/** Open a page, and say who it hears is signed in. */
 async function open(signedIn: boolean) {
   vi.resetModules()
   shared.signedIn = signedIn
   const { followAccount } = await import('../src/net/account')
-  const signedOut = vi.fn()
-  await followAccount(() => {}, signedOut)
-  return signedOut
+  const who = vi.fn()
+  await followAccount(() => {}, who)
+  return who
 }
 beforeEach(() => {
-  session = new Map()
   vi.stubEnv('VITE_ACCOUNT', `data:text/javascript,${encodeURIComponent(script)}`)
   vi.stubGlobal('shared', shared)
-  vi.stubGlobal('sessionStorage', { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => session.set(key, value), removeItem: (key: string) => session.delete(key) })
 })
 
-it('tells that a player signs out while the page is open', async () => {
-  const signedOut = await open(true)
-  expect(signedOut).not.toHaveBeenCalled()
+it('tells who is signed in, and when they sign out', async () => {
+  const who = await open(true)
+  expect(who.mock.calls).toEqual([['me']])
   shared.tell(null)
-  expect(signedOut).toHaveBeenCalledOnce()
+  expect(who).toHaveBeenLastCalledWith(null)
 })
-it('tells it once when that happened on another page', async () => {
-  await open(true)
-  expect(await open(false)).toHaveBeenCalledOnce()
-  expect(await open(false)).not.toHaveBeenCalled()
+it('tells that nobody is signed in, without asking Clerk', async () => {
+  shared.tell = () => { throw new Error('Asked') }
+  expect((await open(false)).mock.calls).toEqual([[null]])
 })
-it('has nothing to tell a guest', async () => {
-  expect(await open(false)).not.toHaveBeenCalled()
+it('tells nothing if that can’t be found out', async () => {
+  vi.stubEnv('VITE_ACCOUNT', 'data:text/javascript,throw 1//')
+  expect(await open(true)).not.toHaveBeenCalled()
 })

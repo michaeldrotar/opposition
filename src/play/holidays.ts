@@ -2,6 +2,7 @@ import { sceneOf, giftOf } from '../art'
 import { COSMETICS, daysTo, lastDay, type Cosmetic, type Event } from '../core/holidays'
 import { changesOf, readOptions } from '../core/custom'
 import { holidaysOn, now } from '../net/holidays'
+import { LOCAL } from '../net/studio'
 import { opponents } from './opponents'
 import { icons } from './tags'
 import { about } from './weekly'
@@ -34,5 +35,5 @@ export function holidayScreen(back: string, event: Event, waiting: number | null
 /** With the result of the match that earned it. */
 export const prize = (cosmetic: Cosmetic) => `<p class="prize" role="status">${giftOf(cosmetic)}<span><b>You earned the ${item(cosmetic)}!</b> It’s yours to keep. Turn it on or off in the settings.</span></p>`
 
-/** What finishing a holiday’s match that begins now earns. */
-export const earns = (custom: string) => holidaysOn().find((event) => event.custom === custom)?.cosmetic
+/** What finishing a holiday’s match that begins now earns. An admin who looks at another day earns nothing, except on a local copy. */
+export const earns = (custom: string) => (LOCAL || Math.abs(now() - Date.now()) < 60_000 ? holidaysOn().find((event) => event.custom === custom)?.cosmetic : undefined)

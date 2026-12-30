@@ -5,6 +5,9 @@ import { missing, PAST, playable, WEEK, weekAt, type Week } from '../src/core/we
 import { mutation, query, type QueryCtx } from './_generated/server'
 declare const process: { env: Record<string, string | undefined> }
 
+/** This database is on this computer. Convex itself says where it is, and nobody can set that, so this is never true of one on the internet. */
+export const isLocal = () => /^http:\/\/(127\.0\.0\.1|localhost):/.test(process.env.CONVEX_CLOUD_URL ?? '')
+
 /** This week and those before it that can still be played, the newest first. */
 const recorded = (ctx: QueryCtx) =>
   ctx.db.query('weeks').withIndex('by_began', (q) => q.gte('began', weekAt(Date.now()) - PAST * WEEK)).order('desc').collect()
@@ -33,11 +36,10 @@ export const begin = mutation({
 
 /**
  * Admins have `admin` among the roles that Clerk keeps for their account and signs into their
- * pass. A database on this computer takes everybody for one. Convex itself says where a
- * database is, and nobody can set that, so this is never true of one on the internet.
+ * pass. A database on this computer takes everybody for one.
  */
 async function isAdmin(ctx: QueryCtx) {
-  if (/^http:\/\/(127\.0\.0\.1|localhost):/.test(process.env.CONVEX_CLOUD_URL ?? '')) return true
+  if (isLocal()) return true
   const roles = (await ctx.auth.getUserIdentity())?.roles
   return Array.isArray(roles) && roles.includes('admin')
 }
