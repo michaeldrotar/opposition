@@ -253,9 +253,14 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .past .pulse { --reach: 10px; width: 9px; height: 9px; margin: 0; background: var(--tint); box-shadow: none; }
 .ranks.past .taken { border-color: var(--tint); }
 .game { border: 1px solid var(--line); border-radius: 12px; background: rgba(140, 160, 230, 0.1); }
-.game:has([data-join]:hover, [data-join]:focus-visible) { border-color: var(--c); }
-.game [data-join] { width: 100%; border: 0; }
-.game [data-join]:not(:hover) { background: none; }
+.game:has(> button:is(:hover, :focus-visible)) { border-color: var(--c); }
+.game > button { width: 100%; border: 0; }
+.game > button:not(:hover) { background: none; }
+.game > p { margin: -4px 14px 9px 44px; font-size: 14px; }
+/* The player’s own lobby, above what the others have open. */
+.own { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 16%, transparent); }
+.own em { font-weight: 500; }
+.ranks:has(.own) { margin-bottom: 10px; }
 .game .icons { margin: -2px 9px 9px; }
 .ranks button:hover, .ranks button:focus-visible { border-color: var(--c); }
 .keys { display: grid; justify-content: center; gap: 2px; margin-top: 6px; text-align: left; font-size: 15px; }

@@ -65,7 +65,7 @@ The start screen asks what to play, and the next one who to play with:
 - **Versus** is the standard game: **Ranked**, **Unranked**, **Invite a friend** or **Against AI**.
 - **Weekly challenge** plays by the rules of this week or a past one: **Find a player**, **Invite a friend** or **Against AI**.
 - A **holiday** has a button of its own above these while it is on, in its colors, and the same three ways to play.
-- **Custom** has **Create a game** at the top, which changes the rules, and then **Create lobby** opens one for them. The custom games that are open to anybody are listed below it.
+- **Custom** has **Create a game** at the top, which changes the rules, and then **Create lobby** opens one for them. The custom games that are open to anybody are listed below it. The player’s own custom lobby comes first, as **Your lobby**, also while only a friend can join it, and leads back there.
 
 Everything but a match against an AI starts in a lobby. It names the kind of game and shows who is there and who is awaited:
 
@@ -223,7 +223,7 @@ Above the form are settings to use again. Pressing one fills in the form. Nothin
 
 The form keeps the last settings for as long as the session of the browser, also when the page is loaded again. They are gone once its player signs out, on whatever page that happens. **Reset all** brings back the standard rules.
 
-**Filter** above the open games leaves only those that have everything the player picks, defaults included. It has the same two parts as the form, and favorites to pick as a whole. Its button says how many games that leaves, keeps up with them, and goes back to the list, which shows what it is filtered by. If no game matches, **Set up a game like this** opens the form with what was picked. Without open games there is nothing to filter. [`src/play/filter.ts`](src/play/filter.ts) does that.
+**Filter** above the open games leaves only those that have everything the player picks, defaults included. It has the same two parts as the form, and favorites to pick as a whole. Its button says how many games that leaves, keeps up with them, and goes back to the list, which shows what it is filtered by. If no game matches, **Set up a game like this** opens the form with what was picked. Without open games there is nothing to filter. The player’s own lobby neither counts nor goes by the filter. [`src/play/filter.ts`](src/play/filter.ts) does that.
 
 `/play?custom=` with the text of some rules opens the screen with them filled in, such as [`/play?custom=stars%3Atwin%2C%20light%3Aball`](http://localhost:5292/play?custom=stars%3Atwin%2C%20light%3Aball). They join the recent settings once the player creates the lobby or plays. A custom game can’t have the `event` of a holiday: the page and the game server both leave it out. It never counts as the weekly challenge or a holiday’s match and never earns a reward, whatever its rules.
 
