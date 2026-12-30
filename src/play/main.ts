@@ -1,6 +1,8 @@
 import '../moved'
 import '@fontsource-variable/outfit'
 import '@fontsource-variable/fraunces'
+import { sharedKey } from 'stubworks/keys'
+import { openLoop } from 'stubworks/loop'
 import { Sound } from '../audio/sound'
 import { Gfx, type RGB } from '../gfx/gfx'
 import { Bot, FIRST, LAST, LEVELS, MANY } from '../core/bots'
@@ -28,7 +30,7 @@ import { earns, holidayButtons, holidayScreen, prize } from './holidays'
 import { PAUSE, PLAY } from './icons'
 import { Keeper, storage } from './keeper'
 import { Details } from './details'
-import { deviceOf, due, keepDevice, type Device } from './device'
+import { deviceOf, keepDevice, type Device } from './device'
 import { filterForm, fits, sift, siftedBy } from './filter'
 import { alike, leaves, named, opens, stands, waits, type Lobby, type Stage } from './lobbies'
 import { opponents } from './opponents'
@@ -102,7 +104,7 @@ function start() {
     document.body.dataset.mode = 'home'
     return
   }
-  const sound = new Sound()
+  const sound = new Sound(() => device.heard)
   const court = new Court(sound)
   let mode: Mode = 'home'
   let match = new Match(1)
@@ -428,6 +430,7 @@ function start() {
   /** The same for what only this device keeps. */
   function setDevice(change: Partial<Device>) {
     keepDevice(box, Object.assign(device, change))
+    sound.follow()
     paint()
   }
   function wear(cosmetic: Cosmetic, on: boolean) {
@@ -1277,10 +1280,11 @@ function start() {
   const WAYS: Record<string, Step> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' }
   const escape = () => { if (mode === 'pause' && !inSettings) does.resume(); else goBack() }
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown', ...(e.target.type === 'range' ? ['KeyI', 'KeyM'] : [])].includes(e.code))) return
-    if (e.code === 'KeyM') return void (e.repeat || $('mute').click())
+    const shared = sharedKey(e)
+    if (shared === 'mute') return $('mute').click()
+    if (shared === 'menu') return (atHome() ? does.settings : escape)()
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['ArrowUp', 'ArrowDown', ...(e.target.type === 'range' ? ['KeyI'] : [])].includes(e.code))) return
     if (e.code === 'KeyI' && mode !== 'play' && !e.repeat) return details.toggle()
-    if (e.code === 'Escape') return void (e.repeat || (atHome() ? does.settings : escape)())
     if (mode === 'play') {
       if (hands.key(e.code, true, e.repeat)) e.preventDefault()
       return
@@ -1405,7 +1409,6 @@ function start() {
 
   let last = performance.now()
   let slow = 0
-  let drawn = 0
   /** Play on to `now`. */
   function advance(now: number) {
     const dt = Math.min(online?.duel ? 0.25 : 0.1, Math.max(0, now - last) / 1000)
@@ -1438,10 +1441,7 @@ function start() {
     return dt
   }
   const going = () => mode !== 'over' && !held && !(mode === 'replay' && inSettings) && (mode !== 'pause' || !!online?.duel)
-  function frame(now: number) {
-    requestAnimationFrame(frame)
-    // Behind a menu, a fast screen can do with fewer frames: every second one of 120.
-    if (inMenu() && now - last < 9) return
+  const loop = openLoop((now, draws) => {
     pad.poll(now)
     const dt = advance(now)
     if (going()) hint()
@@ -1461,20 +1461,19 @@ function start() {
       $('boost').dataset.stored = boosts > 1 ? `${Math.floor(charge)}` : ''
     }
     // Everything but the picture goes on at the full rate.
-    if (device.limit && !document.hasFocus() && !due(now, drawn)) return
-    drawn = now
+    if (!draws) return
     shape()
     court.cursor = mode === 'play' && hands.means === 'mouse' ? hands.target : null
     gfx.begin(now / 1000)
     court.draw(gfx, before ?? match, k, held || ['over', 'pause', 'found'].includes(mode) ? 0.35 : inMenu() ? 0.85 : 1)
     gfx.end()
-  }
+    // Behind a menu, a fast screen can do with fewer frames.
+  }, { full: () => !inMenu(), limit: () => device.limit })
 
   set({})
   sound.play(3)
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true)
   const away = () => {
-    sound.leave(!device.heard)
     // An online match stops only for a pause.
     if (online?.duel) return
     if (mode === 'play' && match.winner === null) show('pause')
@@ -1486,11 +1485,9 @@ function start() {
       return away()
     }
     keeper.back()
-    sound.leave(!device.heard && !document.hasFocus())
     // The browser lets the phone lock again whenever the page is hidden.
     if (online?.duel) stayAwake(true)
   })
-  addEventListener('focus', () => sound.leave(false))
   $('view').addEventListener('webglcontextlost', (e) => e.preventDefault())
   $('view').addEventListener('webglcontextrestored', () => location.reload())
   if (new URLSearchParams(location.search).has('dev')) void mayDevelop().then((may) => may && Object.assign(window, { op: { get match() { return match }, get tape() { return tape }, get mode() { return mode }, get online() { return online }, court, gfx, begin } }))
@@ -1566,6 +1563,6 @@ function start() {
       if (!online) paint()
     })
   }
-  requestAnimationFrame(frame)
+  loop.wake()
 }
 start()

@@ -1,3 +1,4 @@
+import { openSound, type Sound as Heard } from 'stubworks/sound'
 import { Composer, MOODS, type Bar, type Tone } from './compose'
 
 /** All sound is synthesised: soft bells for events, and music that is written as it plays. */
@@ -23,7 +24,8 @@ const [NOISE, ECHO] = [0.82, 0.41]
 
 export class Sound {
   private ctx: AudioContext | null = null
-  private out!: GainNode
+  /** Whether the game may be heard, once there is a context. */
+  private heard?: Heard
   private fx!: GainNode
   private tune!: GainNode
   private wet!: GainNode
@@ -38,33 +40,27 @@ export class Sound {
   private last = new Map<string, number>()
   level = 0.7
   music = 0.5
-  /** The player is elsewhere and wants to hear nothing. */
-  private away = false
   /** Where bells are heard. */
   private bells!: GainNode
   /** For a call that is heard while the player is elsewhere. */
   private calls!: GainNode
-  /** Silent for so long that nothing is left to die away. */
-  private still = false
-  private stilling?: ReturnType<typeof setTimeout>
 
-  /** The browser is still waiting for a click or a key before it lets anything be heard. */
-  get blocked() {
-    return this.ctx?.state === 'suspended' && document.hasFocus() && this.level + this.music > 0
-  }
+  /** `background`: the player wants to hear the game while they are elsewhere. */
+  constructor(private background: () => boolean) {}
 
   /** Browsers may only allow sound after a gesture. Safe to call at any time. */
   unlock() {
-    if (this.ctx) return this.run()
+    if (this.ctx) return
     try {
       const c = (this.ctx = new AudioContext({ sampleRate: RATE }))
-      this.out = c.createGain()
+      // Old echoes die away unheard before the engine rests, or they would come back with the sound.
+      const { out } = (this.heard = openSound(c, { audible: () => this.level + this.music > 0, background: this.background, linger: () => 3 }))
       const limit = c.createDynamicsCompressor()
-      this.out.connect(limit).connect(c.destination)
+      out.connect(limit).connect(c.destination)
       this.fx = c.createGain()
-      this.fx.connect(this.out)
+      this.fx.connect(out)
       this.tune = c.createGain()
-      this.tune.connect(this.out)
+      this.tune.connect(out)
       const rev = c.createConvolver()
       const len = c.sampleRate * 3.2
       const buf = c.createBuffer(2, len, c.sampleRate)
@@ -76,7 +72,7 @@ export class Sound {
       this.hiss = buf
       this.wet = c.createGain()
       this.wet.gain.value = ECHO
-      this.fx.connect(this.wet).connect(rev).connect(this.out)
+      this.fx.connect(this.wet).connect(rev).connect(out)
       this.tune.connect(this.wet)
       this.bells = this.fx
       this.calls = c.createGain()
@@ -91,37 +87,17 @@ export class Sound {
   volume(level: number, music: number) {
     this.level = level
     this.music = music
-    this.settle()
-  }
-  /** Leave the player alone while they are elsewhere, except for a `call`. */
-  leave(yes: boolean) {
-    if (this.away === yes) return
-    this.away = yes
-    this.settle()
-  }
-  private settle() {
     if (!this.ctx) return
-    const { level, music } = this
     const now = this.ctx.currentTime
-    const on = level + music > 0 && !this.away
-    // Muting takes some 15 ms, just enough not to click, and takes the echo along. Unmuting takes about 0.1 s.
-    this.out.gain.setTargetAtTime(on ? 1 : 0, now, on ? 0.03 : 0.003)
-    if (on) {
+    if (level + music > 0) {
       this.fx.gain.setTargetAtTime(level * 0.5, now, 0.03)
       this.tune.gain.setTargetAtTime(music * 0.85, now, 0.03)
     }
     this.calls.gain.setTargetAtTime(level, now, 0.003)
-    // Old echoes die away unheard first, or they would come back with the sound.
-    this.rest(on ? Infinity : 3000)
+    this.follow()
   }
-  /** Go on for this many milliseconds, and then stop the engine. */
-  private rest(after: number) {
-    clearTimeout(this.stilling)
-    this.still = false
-    if (after < Infinity) this.stilling = setTimeout(() => { this.still = true; this.run() }, after)
-    this.run()
-  }
-  private run() { return this.still ? this.ctx?.suspend() : this.ctx?.resume() }
+  /** After a change of what the player wants to hear. */
+  follow() { this.heard?.follow() }
 
   /** Change to a phase's music, from the next bar. */
   play(phase: number) {
@@ -280,9 +256,8 @@ export class Sound {
   /** A chime that a player who is elsewhere hears as well, with an echo of its own. Everything else stays silent meanwhile. */
   async call(from = 5, n = 4, vol = 0.5) {
     const c = this.ctx
-    if (!this.away || !c || this.level <= 0) return this.chime(from, n, vol)
-    this.rest(7000)
-    await this.run()
+    if (!c || !this.heard || this.heard.open || this.level <= 0) return this.chime(from, n, vol)
+    await this.heard.stay(7)
     const near = c.createGain()
     const wet = c.createGain()
     const echo = c.createConvolver()

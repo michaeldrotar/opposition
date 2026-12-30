@@ -1,16 +1,13 @@
-import { Focus, type Way } from './focus'
+import { BUTTON, openPads, type Pad as Read } from 'stubworks/pad'
+import { Focus } from './focus'
 import type { Hands } from './hands'
 import { fromStudio } from '../net/studio'
 
-/** The buttons of the standard mapping, by where they are: the four on the right, those on the shoulders, the two in the middle and the d-pad. */
-const BOTTOM = 0, RIGHT = 1, TOP = 3, SHOULDERS = [4, 5, 6, 7], VIEW = 8, MENU = 9, DPAD: Record<Way, number> = { up: 12, down: 13, left: 14, right: 15 }
+const { bottom: BOTTOM, right: RIGHT, top: TOP, view: VIEW, menu: MENU } = BUTTON
+const SHOULDERS = [BUTTON.leftShoulder, BUTTON.rightShoulder, BUTTON.leftTrigger, BUTTON.rightTrigger]
 
 /** A stick at rest is never quite in the middle, and few reach the very end. */
 const REST = 0.18, FULL = 0.92
-/** How far a stick has to go to count as used, or to move the focus. */
-const PUSH = 0.5
-/** Milliseconds until a direction that is held moves the focus again, and from then on. */
-const FIRST = 400, AGAIN = 110
 /** Milliseconds after a match in which nothing can be selected, so that a press meant for the match does nothing else. */
 const CALM = 600
 
@@ -77,19 +74,14 @@ const load = () => (keyboard ??= fromStudio<Awaited<NonNullable<typeof keyboard>
   throw e
 }))
 
-interface State { down: boolean[]; x: number; y: number }
-
 /** A controller: it steers through the player's hands like a key does, and works the menus. */
 export class Pad {
   /** The one in use has been unplugged, and nothing was played since. */
   lost = false
   readonly focus = new Focus()
-  /** What every controller looked like a frame ago. */
-  private was = new Map<number, State>()
-  private used: Gamepad | null = null
-  private way: Way | null = null
-  /** When the direction that is held counts again. */
-  private again = 0
+  /** Only those whose buttons are known to be where they should be. */
+  private pads = openPads({ trigger: 0.5, standard: true })
+  private used?: Gamepad
   /** When something can be selected. */
   private calm = 0
   /** The keyboard has the controller. */
@@ -110,7 +102,7 @@ export class Pad {
     }
   }
   /** Some controller can vibrate, as far as the browser knows. */
-  get rumbles() { return pads().some((pad) => pad.vibrationActuator) }
+  get rumbles() { return [...(navigator.getGamepads?.() ?? [])].some((pad) => pad?.mapping === 'standard' && pad.vibrationActuator) }
   rumble() {
     if (this.hands.means === 'pad') void this.used?.vibrationActuator?.playEffect('dual-rumble', { duration: 60, strongMagnitude: 0.2, weakMagnitude: 0.45 }).catch(() => {})
   }
@@ -119,53 +111,38 @@ export class Pad {
   poll(now: number) {
     if (this.typing) return
     const { hands, game } = this
-    const all = pads()
+    const pad = this.pads.read(now)
     const seen = document.hasFocus()
     const fresh = hands.means !== 'pad'
     const playing = game.playing()
     if (playing) this.lost = false
-    let pressed: boolean[] = []
-    for (const pad of all) {
-      const state = { down: pad.buttons.map((b) => b.value > 0.5), x: pad.axes[0], y: pad.axes[1] }
-      const old = this.was.get(pad.index)
-      this.was.set(pad.index, state)
-      const edges = state.down.map((down, i) => down && !!old && !old.down[i])
-      const push = ({ x, y }: State) => Math.hypot(x, y) > PUSH
-      // Browsers show a controller only once a button is pressed. That press just says that it is there.
-      if (!seen || !(edges.includes(true) || (push(state) && !(old && push(old))) || (!old && state.down.includes(true)))) continue
-      pressed = edges
-      const other = this.used?.id !== pad.id
-      this.used = pad
+    const other = this.used?.id !== pad?.gamepad.id
+    this.used = pad?.gamepad
+    if (seen && pad?.acts) {
       this.lost = false
-      if (fresh) hands.use('pad')
-      else if (other) hands.onChange()
+      hands.use('pad')
     }
-    for (const index of this.was.keys()) if (!all.some((pad) => pad.index === index)) this.was.delete(index)
-
     if (hands.means !== 'pad') return
-    const pad = all.find(({ index }) => index === this.used?.index)
     if (!pad) {
-      this.used = null
       this.lost = playing
       hands.rely()
       return game.lost()
     }
-    this.used = pad
-    const { down, x, y } = this.was.get(pad.index)!
-    const upright = game.upright()
+    if (other && !fresh) hands.onChange()
     if (!seen) return hands.lean(0, 0)
+    // Browsers show a controller only once a button is pressed. That press just says that it is there.
+    const pressed = pad.first ? [] : pad.pressed
     if (playing) {
-      const [less, more] = upright ? [DPAD.left, DPAD.right] : [DPAD.up, DPAD.down]
-      hands.lean(Number(down[more]) - Number(down[less]), steer(upright ? x : y))
+      const [less, more] = game.upright() ? [14, 15] : [12, 13]
+      hands.lean(Number(pad.down[more]) - Number(pad.down[less]), steer(game.upright() ? pad.x : pad.y))
       if (pressed[BOTTOM] || SHOULDERS.some((b) => pressed[b])) hands.boost()
       // A direction that is still held when the match stops moves nothing.
-      this.way = wayOf(down, x, y, this.way)
-      this.again = Infinity
+      this.pads.settle()
       this.calm = now + CALM
       this.focus.forget()
     } else {
       hands.lean(0, 0)
-      this.work(now, pressed, fresh)
+      this.work(now, pad, pressed, fresh)
     }
     if (pressed[MENU]) game.pause()
     else if (pressed[VIEW]) game.settings()
@@ -180,37 +157,22 @@ export class Pad {
   }
 
   /** Work the menus. `fresh`: something else was in use so far, and the first press only shows where the focus is. */
-  private work(now: number, pressed: boolean[], fresh: boolean) {
-    const { focus, used } = this
-    const { down, x, y } = this.was.get(used!.index)!
-    const { select, back } = buttonsOf(used!.id)
+  private work(now: number, { gamepad, moved }: Read, pressed: readonly boolean[], fresh: boolean) {
+    const { focus, game } = this
+    const { select, back } = buttonsOf(gamepad.id)
     focus.keep()
-    const way = wayOf(down, x, y, this.way)
-    if (way !== this.way || now >= this.again) {
-      if (way && !fresh) focus.go(way)
-      this.again = now + (way === this.way ? AGAIN : FIRST)
-      this.way = way
+    if (!fresh) {
+      if (moved) focus.go(moved)
+      if (pressed[back]) game.back()
+      else if (pressed[select] && now >= this.calm) {
+        const el = document.activeElement
+        if (el instanceof HTMLInputElement && el.type !== 'range') void this.type(el)
+        else focus.press()
+      }
+      if (pressed[TOP]) game.details()
     }
-    if (pressed[back] && !fresh) this.game.back()
-    else if (pressed[select] && !fresh && now >= this.calm) {
-      const el = document.activeElement
-      if (el instanceof HTMLInputElement && el.type !== 'range') void this.type(el)
-      else focus.press()
-    }
-    if (pressed[TOP] && !fresh) this.game.details()
-    const scroll = steer(used!.axes[3] ?? 0)
+    const scroll = steer(gamepad.axes[3] ?? 0)
     if (scroll) document.getElementById('sheet')!.scrollTop += scroll * 16
-    if (!this.game.playing()) focus.keep()
+    if (!game.playing()) focus.keep()
   }
-}
-
-/** Only those whose buttons are known to be where they should be. */
-const pads = () => [...(navigator.getGamepads?.() ?? [])].filter((pad): pad is Gamepad => !!pad?.connected && pad.mapping === 'standard')
-
-/** Where the d-pad or the left stick points. A stick keeps its direction until it is almost back. */
-function wayOf(down: boolean[], x: number, y: number, was: Way | null): Way | null {
-  const pressed = (Object.keys(DPAD) as Way[]).find((way) => down[DPAD[way]])
-  if (pressed) return pressed
-  if (Math.hypot(x, y) < (was ? PUSH * 0.7 : PUSH)) return null
-  return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down'
 }

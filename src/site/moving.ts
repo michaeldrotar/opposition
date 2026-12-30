@@ -1,24 +1,23 @@
+import { openLoop } from 'stubworks/loop'
 import { PAUSE, PLAY } from '../play/icons'
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Calls `draw` for every frame while it is told to go, with the seconds since the last one. */
 export function film(draw: (now: number, dt: number) => void) {
-  let frame = 0
+  let on = false
   let last = 0
-  const step = (now: number) => {
-    frame = requestAnimationFrame(step)
-    // A fast screen can do with fewer frames: every second one of 120.
-    if (now - last < 9) return
-    const dt = (now - last) / 1000
+  const loop = openLoop((now) => {
+    if (!on) return Infinity
+    const dt = Math.max(0, now - last) / 1000
     last = now
     draw(now, dt)
-  }
+  })
   return (go: boolean) => {
-    if (go === !!frame) return
-    cancelAnimationFrame(frame)
+    if (go === on) return
+    on = go
     last = performance.now()
-    frame = go ? requestAnimationFrame(step) : 0
+    if (go) loop.wake()
   }
 }
 
