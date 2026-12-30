@@ -130,6 +130,7 @@ interface TextItem {
   css: string
   align: CanvasTextAlign
   weight: number
+  font: number
 }
 
 export const rgbCss = (c: RGB, a = 1) => {
@@ -381,11 +382,11 @@ export class Gfx {
     this.push(x0, y0, x1, y1, r0, th, glow, 4, 0, r1, gs, occ, c, a)
   }
 
-  /** Text, drawn above everything in world position; `size` is in CSS pixels. */
-  text(s: string, x: number, y: number, size: number, c: RGB, a = 1, align: CanvasTextAlign = 'center', weight = 400) {
+  /** Text, drawn above everything in world position; `size` is in CSS pixels. A size that moves needs a `font` size that stays, as every new one takes the browser long to set up. */
+  text(s: string, x: number, y: number, size: number, c: RGB, a = 1, align: CanvasTextAlign = 'center', weight = 400, font = size) {
     if (a * this.alpha < 0.01) return
     const p = this.toScreen(x, y)
-    this.texts.push({ s, x: p.x, y: p.y, size, css: rgbCss(c, a * this.alpha), align, weight })
+    this.texts.push({ s, x: p.x, y: p.y, size, css: rgbCss(c, a * this.alpha), align, weight, font })
   }
 
   flush() {
@@ -512,10 +513,12 @@ export class Gfx {
     c.textBaseline = 'middle'
     c.globalAlpha = this.fade
     for (const t of this.texts) {
-      c.font = `${t.weight} ${t.size}px "Outfit Variable", system-ui, sans-serif`
+      c.font = `${t.weight} ${t.font}px "Outfit Variable", system-ui, sans-serif`
       c.textAlign = t.align
       c.fillStyle = t.css
-      c.fillText(t.s, t.x, t.y)
+      const k = (d * t.size) / t.font
+      c.setTransform(k, 0, 0, k, d * t.x, d * t.y)
+      c.fillText(t.s, 0, 0)
     }
     c.globalAlpha = 1
     this.texts = []
