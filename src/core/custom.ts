@@ -22,17 +22,21 @@ const long = (length: number) => `<rect x="5" y="${12 - length / 2}" width="6" h
 /** A battery with so much in it. */
 const filled = (width: number) => `<rect x="2" y="6.500" width="17" height="11" rx="2.500"/><path d="M22 10.500v3"/><rect x="5" y="9.500" width="${width}" height="5" rx="1" fill="currentColor" stroke="none"/>`
 const BOLT = '<path d="M13 2L4.500 13.500H11L9.500 22L18 10.500H11.500z"/>'
+const STAMINA = 'Moving uses up stamina. At zero, your paddle stops for a moment.'
+const BOOST = 'A boost is a quick dash that makes your shot stronger.'
+const LIGHTS = 'Lights on the centre line help whoever sends the ball through them.'
 const RING = '<circle cx="12" cy="12" r="9.500"/><path d="M12 6.500c.6 3.700 1.800 4.900 5.500 5.500c-3.700.6-4.900 1.800-5.500 5.500c-.6-3.700-1.800-4.900-5.500-5.500c3.700-.6 4.900-1.800 5.500-5.500z"/>'
 
 /**
  * What a custom game can change. Each choice has a value, what it says on the screen
- * where the rules are set, and what the change is called and drawn as elsewhere. `normal`
- * is how the standard game is played, and is drawn as `draw`. Numbers for speeds and sizes
- * are percentages of that. The values are counted, so keep them the same.
+ * where the rules are set, and what the change is called and drawn as elsewhere, and what
+ * it means where that name doesn’t say enough. `normal` is how the standard game is played,
+ * and is drawn as `draw`. Numbers for speeds and sizes are percentages of that. The values
+ * are counted, so keep them the same.
  */
-type Choice = readonly [value: string, text: string, told?: string, icon?: Icon]
+type Choice = readonly [value: string, text: string, told?: string, icon?: Icon, about?: string]
 const points: Choice[] = Array.from({ length: 13 }, (_, i) => i + 3).map((n) => [n === 7 ? 'normal' : `${n}`, `${n}`, `First to ${n}`, count(FLAG, n, 7)])
-const anomaly = <V extends string>(value: V, { name, icon }: Anomaly) => ({ label: name, draw: icon, choices: [['normal', 'Off'], [value, 'On', name, { draw: icon, odd: true }]] }) as const
+const anomaly = <V extends string>(value: V, { name, icon, about }: Anomaly) => ({ label: name, draw: icon, choices: [['normal', 'Off'], [value, 'On', name, { draw: icon, odd: true }, about]] }) as const
 
 export const OPTIONS = {
   points: { label: 'Points to win', draw: FLAG, choices: points },
@@ -40,10 +44,10 @@ export const OPTIONS = {
   rally: anomaly('fast', ANOMALIES.runaway),
   paddle: { label: 'Paddle speed', draw: PADDLE, choices: [['70', 'Slow', 'Slow paddles', by(PADDLE, -1)], ['normal', 'Normal'], ['200', 'Fast', 'Fast paddles', by(PADDLE, 1)]] },
   size: { label: 'Paddle size', draw: long(14), choices: [['60', 'Very small', 'Very small paddles', by(long(8), -2)], ['80', 'Small', 'Small paddles', by(long(11), -1)], ['normal', 'Normal'], ['130', 'Large', 'Large paddles', by(long(17), 1)], ['160', 'Very large', 'Very large paddles', by(long(20), 2)]] },
-  stamina: { label: 'Stamina', draw: filled(8), choices: [['half', 'Half', 'Half the stamina', by(filled(5), -1)], ['normal', 'Normal'], ['double', 'Double', 'Double stamina', by(filled(11), 1)], ['off', 'Never tires', 'Paddles never tire', { draw: `${filled(11)}<path class="more" d="M32 12c-1.600-2-2.700-2.700-4-2.700a2.700 2.700 0 0 0 0 5.400c1.300 0 2.400-.7 4-2.700s2.700-2.700 4-2.700a2.700 2.700 0 0 1 0 5.400c-1.300 0-2.400-.7-4-2.700z"/>`, width: 40 }]] },
-  boosts: { label: 'Boosts', draw: BOLT, choices: [['0', 'None', 'No boosts', without(BOLT)], ['normal', 'One'], ['2', 'Two', 'Two boosts in store', count(BOLT, 2, 1)], ['3', 'Three', 'Three boosts in store', count(BOLT, 3, 1)]] },
+  stamina: { label: 'Stamina', draw: filled(8), choices: [['half', 'Half', 'Half the stamina', by(filled(5), -1), `${STAMINA} Here it runs out twice as fast.`], ['normal', 'Normal', undefined, undefined, STAMINA], ['double', 'Double', 'Double stamina', by(filled(11), 1), `${STAMINA} Here it lasts twice as long.`], ['off', 'Never tires', 'Paddles never tire', { draw: `${filled(11)}<path class="more" d="M32 12c-1.600-2-2.700-2.700-4-2.700a2.700 2.700 0 0 0 0 5.400c1.300 0 2.400-.7 4-2.700s2.700-2.700 4-2.700a2.700 2.700 0 0 1 0 5.400c-1.300 0-2.400-.7-4-2.700z"/>`, width: 40 }, 'Moving uses up no stamina, so your paddle never has to stop and rest.']] },
+  boosts: { label: 'Boosts', draw: BOLT, choices: [['0', 'None', 'No boosts', without(BOLT), 'You can’t dash to the ball or hit it extra hard.'], ['normal', 'One', undefined, undefined, BOOST], ['2', 'Two', 'Two boosts in store', count(BOLT, 2, 1), `${BOOST} You can save up two instead of one.`], ['3', 'Three', 'Three boosts in store', count(BOLT, 3, 1), `${BOOST} You can save up three instead of one.`]] },
   spin: anomaly('wild', ANOMALIES.spin),
-  powerups: { label: 'Power-ups', draw: RING, choices: [['off', 'Off', 'No power-ups', without(RING)], ['half', 'Half', 'Half the power-ups', by(RING, -1)], ['normal', 'Normal'], ['double', 'Double', 'Double power-ups', by(RING, 1)]] },
+  powerups: { label: 'Power-ups', draw: RING, choices: [['off', 'Off', 'No power-ups', without(RING), 'There are no lights on the centre line that help whoever sends the ball through them.'], ['half', 'Half', 'Half the power-ups', by(RING, -1), `${LIGHTS} Here there are half as many.`], ['normal', 'Normal', undefined, undefined, LIGHTS], ['double', 'Double', 'Double power-ups', by(RING, 1), `${LIGHTS} Here there are twice as many.`]] },
   stars: anomaly('twin', ANOMALIES.wells),
   light: anomaly('ball', ANOMALIES.night),
   walls: anomaly('off', ANOMALIES.open),
@@ -95,15 +99,15 @@ export const customOf = (text?: string) => {
 /** The same without what only a holiday has. */
 export const madeOf = (text?: string) => customOf(writeOptions({ ...readOptions(text), event: 'normal' }))
 
-export interface Change { name: string; icon: Icon }
-const ALL: Change = { name: 'Absolute chaos: every anomaly', icon: { draw: '<path d="M12 1.500l2.300 5l5.100-1.900l-1.900 5.100l5 2.300l-5 2.300l1.900 5.100l-5.100-1.900l-2.300 5l-2.300-5l-5.100 1.900l1.900-5.100l-5-2.300l5-2.300l-1.900-5.100l5.100 1.900z"/><path d="M12 12h.01"/>', odd: true } }
+export interface Change { name: string; icon: Icon; about?: string }
+const ALL: Change = { name: 'Absolute chaos', about: 'Every anomaly at once: dark stars, meteors, a twister, no walls and more.', icon: { draw: '<path d="M12 1.500l2.300 5l5.100-1.900l-1.900 5.100l5 2.300l-5 2.300l1.900 5.100l-5.100-1.900l-2.300 5l-2.300-5l-5.100 1.900l1.900-5.100l-5-2.300l5-2.300l-1.900-5.100l5.100 1.900z"/><path d="M12 12h.01"/>', odd: true } }
 /** What some choices are called and drawn as, in the order on every screen. All anomalies together are one, also without Chaos, which has nothing left to pick then. */
 export function toldOf(parts: Part[]): Change[] {
   const chosen = new Map(parts)
   const all = ODD.every((key) => chosen.has(key) || key === 'chaos')
   return [...SHOWN.filter((key) => chosen.has(key) && !(all && ODD.includes(key))).map((key) => {
-    const [, text, name = `${OPTIONS[key].label}: ${text.toLowerCase()}`, icon = { draw: OPTIONS[key].draw }] = choicesOf(key).find(([value]) => value === chosen.get(key))!
-    return { name, icon }
+    const [, text, name = `${OPTIONS[key].label}: ${text.toLowerCase()}`, icon = { draw: OPTIONS[key].draw }, about] = choicesOf(key).find(([value]) => value === chosen.get(key))!
+    return { name, icon, about }
   }), ...(all ? [ALL] : [])]
 }
 /** What a game changes about the standard one. */

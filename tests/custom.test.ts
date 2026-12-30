@@ -40,6 +40,10 @@ describe('the text of a custom game', () => {
     expect(new Set(all.map(([{ name }]) => name)).size).toBe(all.length)
     expect(new Set(all.map(([{ icon }]) => icon.draw)).size).toBe(all.length)
   })
+  it('says what every anomaly does, and all of them together', () => {
+    for (const { custom, about } of Object.values(ANOMALIES)) expect(changesOf(custom)[0].about).toBe(about)
+    expect(changesOf(Object.values(ANOMALIES).map(({ custom }) => custom).join(', '))[0].about).toContain('Every anomaly at once')
+  })
   it('has words for players', () => {
     expect(told('points:9, boosts:2, stars:twin')).toEqual(['First to 9', 'Two boosts in store', 'Twin wells'])
     expect(told()).toEqual([])
@@ -47,8 +51,8 @@ describe('the text of a custom game', () => {
   it('names the changes in one order, and all anomalies as one', () => {
     const all = Object.values(ANOMALIES)
     expect(told([...all.slice(1).map(({ custom }) => custom), 'powerups:half', 'points:9'].join(', '))).toEqual(['First to 9', 'Half the power-ups', ...all.slice(1).map(({ name }) => name)])
-    expect(told([...all.map(({ custom }) => custom), 'ball:80'].join(', '))).toEqual(['Slow ball', 'Absolute chaos: every anomaly'])
-    expect(told(all.filter(({ name }) => name !== 'Chaos').map(({ custom }) => custom).join(', '))).toEqual(['Absolute chaos: every anomaly'])
+    expect(told([...all.map(({ custom }) => custom), 'ball:80'].join(', '))).toEqual(['Slow ball', 'Absolute chaos'])
+    expect(told(all.filter(({ name }) => name !== 'Chaos').map(({ custom }) => custom).join(', '))).toEqual(['Absolute chaos'])
   })
   it('switches on every anomaly, each by itself and all at once', () => {
     const all = Object.values(ANOMALIES).map(({ custom }) => custom)
