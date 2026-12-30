@@ -1,14 +1,15 @@
 import { changesOf } from '../core/custom'
-import type { Week } from '../core/weekly'
+import { WEEK, type Week } from '../core/weekly'
 import { away, dayOf, datesOf, followWeeks, pastWeeks, thisWeek, weekOf } from '../net/weeks'
 import { fit, icons, nameIcons } from '../play/tags'
+import { glowOf } from './glow'
 
 /** This week and the past ones, as tiles. The one that somebody points at, focuses or taps shows a match by its rules behind its text. */
 function tile(week: Week) {
   const on = week === thisWeek()
   // Of all these only one is a stop for the Tab key. The arrow keys go from there to the others.
   const link = (address: string, text: string) => `<a href="${address}" data-stop tabindex="-1">${text}</a>`
-  return `<li><div class="week${on ? ' now' : ''}" data-week="${week.began}">
+  return `<li><div class="week${on ? ' now' : ''}" data-week="${week.began}">${on ? glowOf(changesOf(week.custom), week.began / WEEK) : ''}
     <time datetime="${dayOf(week)}">${on ? '<em>This week</em> ' : ''}${datesOf(week)}</time>
     <h4>${week.name}</h4>
     ${icons(changesOf(week.custom))}${week.custom.includes('chaos:on') ? '<p class="twist"></p>' : ''}
