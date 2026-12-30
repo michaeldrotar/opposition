@@ -4,7 +4,7 @@ export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 /**
  * Make a button of a picture that moves, to pause and play it. `move` is told when to, which is never while it is out of sight.
- * As on a video, an icon in the middle of `spot` shows what a press did and fades out. It stays where nobody has paused it, such as with reduced motion.
+ * As on a video, an icon in the middle of `spot` shows what a press did, and a play icon stays while it is paused. With reduced motion it starts so.
  * What this returns plays or pauses it too.
  */
 export function moving(place: HTMLElement, what: string, move: (go: boolean) => void, spot = place) {
@@ -14,7 +14,9 @@ export function moving(place: HTMLElement, what: string, move: (go: boolean) => 
   const mark = document.createElement('div')
   mark.className = 'mark'
   mark.ariaHidden = 'true'
+  mark.innerHTML = PLAY + PAUSE
   spot.append(mark)
+  const [play, pause] = mark.children
   let on = false
   /** Somebody has paused it, so only somebody plays it again. */
   let held = false
@@ -23,17 +25,19 @@ export function moving(place: HTMLElement, what: string, move: (go: boolean) => 
     on = to
     held &&= !on
     button.ariaLabel = `${on ? 'Pause' : 'Play'} ${what}`
-    place.classList.toggle('waiting', !on && !held)
-    for (const old of mark.getAnimations()) old.cancel()
-    mark.innerHTML = PLAY
+    place.classList.toggle('paused', !on)
+    for (const old of mark.getAnimations({ subtree: true })) old.cancel()
     move(on && seen)
   }
   button.onclick = () => {
     held = on
     set(!on)
-    mark.innerHTML = on ? PLAY : PAUSE
-    const [from, to] = calm.matches ? [1, 1] : [0.8, 1.3]
-    mark.animate([{ opacity: 1, scale: from }, { opacity: 1, offset: 0.3 }, { opacity: 0, scale: to }], 800)
+    const away = [{ opacity: 1, scale: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0, scale: calm.matches ? 1 : 0.35 }]
+    if (on) play.animate(away, 700)
+    else {
+      pause.animate(away, 700)
+      play.animate({ opacity: [0, 1] }, { delay: 650, duration: 250, fill: 'backwards' })
+    }
   }
   calm.addEventListener('change', () => set(!calm.matches && !held))
   new IntersectionObserver((all) => { seen = all.at(-1)!.isIntersecting; move(on && seen) }).observe(place)
