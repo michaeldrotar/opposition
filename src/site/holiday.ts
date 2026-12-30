@@ -5,6 +5,7 @@ import { moving } from './moving'
 import './scenes/valentines.css'
 import './scenes/thanksgiving.css'
 import './scenes/easter.css'
+import './scenes/first-snow.css'
 import { arched } from './scenes/st-patricks.words'
 
 /** While a holiday is on, the first screen celebrates it. */
@@ -17,12 +18,10 @@ const twist = ({ about }: Event) => `<p class="twist">${about}</p>`
 const win = ({ cosmetic }: Event) => `<p class="win">${giftOf(cosmetic)}<span>Finish one match, win or lose, and keep the <b>${COSMETICS[cosmetic].name.toLowerCase()}</b>. ${COSMETICS[cosmetic].about}</span></p>`
 const act = (event: Event) => `<div class="act">${play(event)}${until(event)}</div>`
 
-/** The ground of First snow: the edge that the name stands in, and the track of a ball. */
-const SNOW = `<svg class="drift" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22C120 4 260 6 400 20S640 36 800 20S1080 2 1220 14S1380 26 1440 16V40H0Z" fill="#fff"/></svg><svg class="track" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 34C260 60 420 240 700 262S1200 130 1460 20"/></svg>`
 /** The words of each, in its own order. Any other holiday has them like the first. */
 const bills: Record<string, (event: Event) => string> = {
   halloween: (e) => `${hail(e)}<h2>${e.name}</h2>${twist(e)}${win(e)}${play(e)}${until(e)}`,
-  christmas: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="ground">${SNOW}${twist(e)}${win(e)}${act(e)}</div>`,
+  christmas: (e) => `<div class="field"></div><div class="lights"></div><div class="words"><div>${hail(e)}<h2>${e.name}</h2></div><div class="say">${twist(e)}${win(e)}${act(e)}</div></div>`,
   'new-year': (e) => `<div class="year"></div><div class="words"><div class="sign"><p class="hail">${e.greeting} ${e.day.slice(0, 4)}</p><h2>${e.name}</h2></div><div class="about">${twist(e)}${win(e)}</div>${act(e)}</div>`,
   thanksgiving: (e) => `<div class="sign"><h2><span class="hidden">${e.greeting}. ${e.name}</span><svg viewBox="0 0 1000 356" aria-hidden="true"><path id="inner" d="M-100 396A1160 1160 0 0 1 1100 396" fill="none"/><path id="outer" d="M-100 230A1080 1080 0 0 1 1100 230" fill="none"/><text class="greet"><textPath href="#outer" startOffset="50%">${e.greeting}</textPath></text><text><textPath href="#inner" startOffset="50%">${e.name}</textPath></text></svg></h2></div><div class="words">${twist(e)}${act(e)}${win(e)}</div>`,
   perseids: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="words">${twist(e)}${win(e)}${act(e)}</div>`,
@@ -86,7 +85,7 @@ async function celebrate(event: Event) {
   if (!feast.isConnected) return
   keep(feast, canvas)
   feast.style.background = ''
-  moving(feast, 'scene', scene.play, feast.querySelector<HTMLElement>('.year, .dance, .st-patricks .sign') ?? feast)
+  moving(feast, 'scene', scene.play, feast.querySelector<HTMLElement>('.year, .dance, .field, .st-patricks .sign') ?? feast)
 }
 function update() {
   const [event] = holidaysOn()
