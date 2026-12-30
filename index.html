@@ -26,6 +26,29 @@
     <stay-put-header role="navigation" aria-label="Stay Put Games"><a href="https://www.stayputgames.com/">Stay Put Games</a></stay-put-header>
     <main>
     <section class="band" id="hero">
+      <script>
+        // While a holiday is on, it is here before anything is painted, as src/site/holiday.ts kept it, unless src/net/holidays.ts has heard that others are on now. A browser that has heard nothing yet waits a little.
+        {
+          const hero = document.getElementById('hero')
+          const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
+          const now = Date.now()
+          const known = new URLSearchParams(location.search).has('on') ? null : read('opposition-holidays')
+          let limit = 2500
+          hero.style.setProperty('--top', `${hero.offsetTop}px`)
+          if (!(now < known?.until)) hero.classList.add('wait')
+          else {
+            const on = known.events.filter(({ starts, ends }) => starts <= now && now < ends).sort((a, b) => b.starts - a.starts)
+            if (on.length) {
+              const feast = read('opposition-feast')
+              hero.classList.add('party')
+              if (feast?.key === on.map(({ id, day }) => `${id} ${day}`).join()) hero.insertAdjacentHTML('afterbegin', feast.html)
+              else { hero.classList.add('wait'); limit = 10000 }
+            }
+          }
+          // The script takes `wait` away once it knows more.
+          setTimeout(() => { if (hero.classList.contains('wait')) hero.classList.remove('wait', 'party') }, limit - performance.now())
+        }
+      </script>
       <div class="in">
         <div class="top">
           <h1>Opposition</h1>
