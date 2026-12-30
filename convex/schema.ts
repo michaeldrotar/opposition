@@ -32,8 +32,6 @@ export const saved = v.object({
   lost: v.array(v.number()),
   cosmetics: v.record(v.string(), v.boolean()),
 })
-/** Whether a holiday comes at all, and how many days before and after its day it is on. */
-export const holiday = v.object({ on: v.optional(v.boolean()), before: v.optional(v.number()), after: v.optional(v.number()) })
 const contender = v.object({
   token: v.string(),
   name: v.string(),
@@ -100,17 +98,8 @@ export default defineSchema({
   /** What the game keeps for everybody with an account. */
   saves: defineTable({
     user: v.string(),
-    /** The results and the rewards in it have all been checked. */
     saved,
-    /** Results from before they signed in, which nobody could check, and the browsers that they came from. */
-    before: v.object({ won: v.array(v.number()), lost: v.array(v.number()) }),
-    guests: v.array(v.string()),
-    /** When the latest matches began that count. None that began by `since` can count any more. */
-    counted: v.array(v.number()),
-    since: v.number(),
+    /** The last batches of changes that are in it. A browser sends one again if it got no answer. */
+    seen: v.array(v.string()),
   }).index('by_user', ['user']),
-  /** Rewards that somebody without an account has earned. The browser alone knows the `code`, and hands it in once its player signs in. */
-  vouchers: defineTable({ code: v.string(), cosmetic: v.string() }).index('by_code', ['code']),
-  /** What an admin has changed about the holidays that all Stay Put Games share, as last heard from there, and when that was asked for and answered. */
-  holidays: defineTable({ changed: v.record(v.string(), holiday), asked: v.number(), heard: v.number() }),
 })
