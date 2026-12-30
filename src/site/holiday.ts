@@ -5,6 +5,7 @@ import { moving } from './moving'
 import './scenes/valentines.css'
 import './scenes/thanksgiving.css'
 import './scenes/easter.css'
+import { arched } from './scenes/st-patricks.words'
 
 /** While a holiday is on, the first screen celebrates it. */
 const hero = document.getElementById('hero')!
@@ -27,6 +28,7 @@ const bills: Record<string, (event: Event) => string> = {
   perseids: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="words">${twist(e)}${win(e)}${act(e)}</div>`,
   valentines: (e) => `<div class="words">${hail(e)}<h2>Double <span>star</span></h2>${twist(e)}${win(e)}${act(e)}</div><div class="dance"></div>`,
   easter: (e) => `<div class="hole"></div><div class="words">${hail(e)}<h2 aria-label="${e.name}">Starl<i>ı</i>ngs</h2>${twist(e)}${win(e)}${act(e)}</div>`,
+  'st-patricks': (e) => `<div class="sign"><h2>${arched(e.name)}</h2>${hail(e)}</div><div class="lake">${twist(e)}${win(e)}${act(e)}</div>`,
 }
 
 /** Another holiday that is on. */
@@ -52,7 +54,7 @@ async function celebrate(event: Event) {
   if (!feast.isConnected) return
   const scene = draw(feast, feast.querySelector('canvas')!, event)
   stop = scene.stop
-  moving(feast, 'scene', scene.play, feast.querySelector<HTMLElement>('.year, .dance') ?? feast)
+  moving(feast, 'scene', scene.play, feast.querySelector<HTMLElement>('.year, .dance, .st-patricks .sign') ?? feast)
 }
 function update() {
   const [event] = holidaysOn()

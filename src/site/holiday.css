@@ -147,7 +147,7 @@
 .feast > .press {
   border-radius: 0;
 }
-/* The icon stays while the scene is paused, so it is below the words instead of on them. Only the number of the new year has its middle free. */
+/* The icon stays while the scene is paused, so it is below the words instead of on them. Some scenes have a free place of their own for it. */
 .feast > .mark {
   top: auto;
   font-size: clamp(84px, 8cqw, 112px);

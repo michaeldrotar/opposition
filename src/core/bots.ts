@@ -31,6 +31,11 @@ export interface Level extends Star {
 /** Raise this whenever an AI would play the same match differently. The database plays matches against AIs again to check them. */
 export const MINDS = 1
 
+/** How far from the other paddle a shot has to land to be worth as much as one that gets there a second earlier. */
+const SOON = 0.15
+/** The same for one that comes back. */
+const TRAP = 0.6
+
 /** One for each star, from the coolest. */
 export const LEVELS: Level[] = [
   { label: 'Newcomer', about: 'Chases the ball and wears itself out.', react: 0.65, miss: 0.185, read: 0, chase: 0.85, aim: 0, spin: 0.1, attack: 0, save: 0 },
@@ -85,7 +90,7 @@ export class Bot {
     let land: Landing = { y: 0, dy: 0, t: 99 }
     const mine = [...this.sights].sort(([a], [b]) => Number(a.loose) - Number(b.loose))
     for (const [b, sight] of mine) {
-      // An egg will send it back.
+      // An egg or the rainbow will send it back.
       if (sight.land.dir !== this.home) continue
       const t = { ...sight.land, t: Math.max(0, sight.land.t - (now - sight.seen)) }
       // A meteor costs nothing, so it comes first only if that leaves time to get to the ball that does.
@@ -104,7 +109,7 @@ export class Bot {
 
     const sight = this.sights.get(ball)!
     /** Where it seemed to go. That is only worked out when it matters, because this takes most of a bot's time. */
-    const straight = (sight.straight ??= sight.ball.bend || sight.by[1] ? this.seems(sight) : sight.land.y)
+    const straight = (sight.straight ??= sight.ball.bend || sight.by[1] || sight.sky.bow ? this.seems(sight) : sight.land.y)
     /** How close the ball had come when it last saw it. */
     const near = 1 - Math.min(1, sight.land.t / 1.6)
     const guess = round(straight + round(land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near))
@@ -127,7 +132,7 @@ export class Bot {
     return go(spot - plan.m * lead + (land.t < 0.06 ? plan.m * 0.05 : 0))
   }
 
-  /** Where a ball would land without its spin. If an egg would send it back then, that is no help. */
+  /** Where a ball would land without its spin. If it would be sent back then, that is no help. */
   private seems({ ball, sky, land }: Sight) {
     const { y, dir } = trace(ball, true, undefined, null, sky)
     return dir === this.home ? y : land.y
@@ -143,10 +148,10 @@ export class Bot {
     for (const b of g.balls) {
       if ((b.dir !== this.home && !far) || g.shown(b, this.side) <= DIM) continue
       const last = this.sights.get(b)
-      const by = [g.terms, g.well, g.sky.snow?.cleared, g.sky.nest?.eggs, b.quick, g.wait > 0]
+      const by = [g.terms, g.well, g.sky.snow?.cleared, g.sky.nest?.eggs, b.quick, g.wait > 0, !!b.ride]
       // As long as none of these change, it flies on as expected until it gets there, or waits to be served.
       const t = last?.by.every((v, i) => v === by[i]) ? (g.wait > 0 ? last.land.t : Math.round((last.land.t - now + last.seen) / TICK) * TICK) : 0
-      const land = t > 0 ? { ...last!.land, t } : g.trace(b)
+      const land: Landing = t > 0 ? { ...last!.land, t } : g.trace(b)
       this.sights.set(b, { ball: { ...b }, sky: g.sky, land, seen: now, by })
     }
   }
@@ -160,18 +165,28 @@ export class Bot {
     if (me.charge >= 1 && r() < l.attack) kind = r() < 0.55 ? 'comet' : 'stall'
     const along = land.dy >= 0 ? 1 : -1
     const m = kind === 'set' ? 0 : kind === 'cut' || kind === 'stall' ? -along : along
+    // The rainbow, where it will be by then.
+    const { bow } = g.sky
+    const sky = bow ? { ...g.sky, bow: { ...bow, now: bow.now + Math.round(land.t / TICK) } } : g.sky
     let off = (r() - 0.5) * 1.1
-    let far = -1
+    let far = bow ? -99 : -1
+    const worth: [off: number, d: number][] = []
     const [mine, theirs] = this.side ? [g.score[1], g.score[0]] : g.score
     const wants = g.terms.harvest ? appetite(mine, theirs, g.target, ball.load) * l.aim : 0
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
       const path: [number, number][] | undefined = wants ? [] : undefined
-      const { y: to, dir, opens } = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r), false, path)
+      const { y: to, dir, t, opens } = trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r), false, path, g.well, sky)
       // One that comes back is no danger to the other player, but one that opens an egg helps.
-      const d = ((dir === this.home ? RETURN : Math.abs(to - this.across)) + HATCH * opens) * l.aim + r() * 0.7 * (1 - l.aim) + (path ? wants * yieldOf(g.crop, g.rally + 1, ball.load, path) : 0)
-      if (d > far) { far = d; off = o }
+      const d = ((dir === this.home && !bow ? RETURN : Math.abs(to - this.across)) + HATCH * opens) * l.aim + r() * 0.7 * (1 - l.aim) + (path ? wants * yieldOf(g.crop, g.rally + 1, ball.load, path) : 0)
+      if (bow) worth.push([o, d + (dir === this.home ? -TRAP : -SOON * t) * l.aim])
+      else if (d > far) { far = d; off = o }
     }
+    // The ends are small, so a shot has to be a good one as well if it goes a bit to one side.
+    worth.forEach(([o, d], i) => {
+      const sum = 2 * d + (worth[i - 1] ?? worth[i])[1] + (worth[i + 1] ?? worth[i])[1]
+      if (sum > far) { far = sum; off = o }
+    })
     // Two dice make small mistakes common and big ones rare.
     return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save }
   }

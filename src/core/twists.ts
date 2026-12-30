@@ -9,4 +9,5 @@ export const TWISTS = {
   double: { name: 'Double star', about: 'Two balls circle each other as they fly, until a boost or a miss parts them.', custom: 'points:9, event:double' },
   harvest: { name: 'Harvest', about: 'The ball gathers any ripe fruit it hits. Win the point and you get it all.', custom: 'points:15, event:harvest' },
   starlings: { name: 'Starlings', about: 'The ball bounces off the eggs. Crack one open, and a starling makes your paddle longer.', custom: 'event:starlings' },
+  moonbow: { name: 'Moonbow', about: 'A ball that flies into one end of the rainbow rides along it and leaves at the other.', custom: 'event:moonbow' },
 } satisfies Record<string, Rule>

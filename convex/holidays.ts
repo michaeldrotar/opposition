@@ -19,6 +19,7 @@ const fourthThursday = (year: number) => 22 + ((11 - new Date(Date.UTC(year, 10,
 const USUAL: Record<string, { month: number; day: number | ((year: number) => number); before: number; after: number }> = {
   'new-year': { month: 1, day: 1, before: 2, after: 2 },
   valentines: { month: 2, day: 14, before: 2, after: 0 },
+  'st-patricks': { month: 3, day: 17, before: 2, after: 0 },
   easter: { month: 3, day: easterSunday, before: 7, after: 1 },
   perseids: { month: 8, day: 12, before: 2, after: 2 },
   halloween: { month: 10, day: 31, before: 14, after: 1 },
