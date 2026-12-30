@@ -1420,6 +1420,8 @@ function start() {
   const going = () => mode !== 'over' && !held && !(mode === 'replay' && inSettings) && (mode !== 'pause' || !!online?.duel)
   function frame(now: number) {
     requestAnimationFrame(frame)
+    // Behind a menu, a fast screen can do with fewer frames: every second one of 120.
+    if (inMenu() && now - last < 9) return
     pad.poll(now)
     const dt = advance(now)
     if (going()) hint()

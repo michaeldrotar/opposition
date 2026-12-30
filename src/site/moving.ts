@@ -8,6 +8,8 @@ export function film(draw: (now: number, dt: number) => void) {
   let last = 0
   const step = (now: number) => {
     frame = requestAnimationFrame(step)
+    // A fast screen can do with fewer frames: every second one of 120.
+    if (now - last < 9) return
     const dt = (now - last) / 1000
     last = now
     draw(now, dt)
