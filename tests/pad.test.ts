@@ -35,6 +35,30 @@ describe('a stick', () => {
   })
 })
 
+describe('a mouse that the paddle does not follow', () => {
+  /** What a player gets at the end of all this, with a mouse that points at 0.3. */
+  function played(act: (hands: Hands, mouse: (type: string) => void) => void) {
+    const heard: [string, (e: object) => void][] = []
+    const listen = (type: string, f: (e: object) => void) => void heard.push([type, f])
+    vi.stubGlobal('addEventListener', listen)
+    const hands = new Hands({ addEventListener: listen } as unknown as HTMLElement, () => 0.3, () => true)
+    vi.stubGlobal('addEventListener', () => {})
+    act(hands, (type) => { for (const [t, f] of heard) if (t === type) f({ pointerType: 'mouse', type, movementX: 9, movementY: 9, clientX: 0, clientY: 0, preventDefault() {} }) })
+    return { ...hands.read(new Match(1)), means: hands.means }
+  }
+  it('only boosts with it', () => {
+    const both = (_: Hands, mouse: (type: string) => void) => { mouse('pointermove'); mouse('pointerdown') }
+    expect(played(both)).toEqual({ to: 300, boost: true, means: 'mouse' })
+    expect(played((hands, mouse) => { hands.follow(false); both(hands, mouse) })).toEqual({ to: 0, boost: true, means: 'mouse' })
+  })
+  it.each(['keys', 'pad'] as const)('goes on with %s', (means) => {
+    expect(played((hands, mouse) => { hands.follow(false); hands.use(means); mouse('pointermove'); mouse('pointerdown') })).toEqual({ to: 0, boost: true, means })
+  })
+  it('drops where the mouse was', () => {
+    expect(played((hands, mouse) => { mouse('pointermove'); hands.follow(false) }).to).toBe(0)
+  })
+})
+
 describe('the focus', () => {
   const box = (left: number, top: number, width = 100) => ({ left, top, right: left + width, bottom: top + 40 })
   // A line of three, a wide one and a line of two.

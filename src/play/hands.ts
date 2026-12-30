@@ -15,6 +15,7 @@ export class Hands {
   means = usual()
   /** Where a pointer wants the paddle, if one steers. */
   target: number | null = null
+  private follows = true
   /** The paddle stops when the finger lifts, instead of going on to where it was. */
   stopOnLift = false
   onChange = () => {}
@@ -30,7 +31,7 @@ export class Hands {
 
   constructor(view: HTMLElement, private across: (x: number, y: number) => number, private live: () => boolean) {
     // In menus, whatever is used last counts, and anything takes over from a controller at once. A mouse that rests is not in use.
-    const other = (e: PointerEvent) => { if ((this.means === 'pad' || !this.live()) && (e.type === 'pointerdown' || e.movementX || e.movementY)) this.use(e.pointerType === 'mouse' ? 'mouse' : 'touch') }
+    const other = (e: PointerEvent) => { if (!(this.live() && this.ignores(e)) && (this.means === 'pad' || !this.live()) && (e.type === 'pointerdown' || e.movementX || e.movementY)) this.use(e.pointerType === 'mouse' ? 'mouse' : 'touch') }
     addEventListener('pointerdown', other, true)
     addEventListener('pointermove', other, true)
     addEventListener('keydown', ({ code, target }) => { if (this.means === 'pad' || (!this.live() && MENU.test(code) && !(target as Element).matches('input:not([type="range"])'))) this.use('keys') }, true)
@@ -38,7 +39,7 @@ export class Hands {
       if (!this.live()) return
       e.preventDefault()
       if (e.pointerType === 'mouse') {
-        this.aim(e, 'mouse')
+        if (!this.ignores(e)) this.aim(e, 'mouse')
         this.boost()
       } else if (this.finger === null) {
         this.finger = e.pointerId
@@ -46,7 +47,7 @@ export class Hands {
       } else this.boost()
     })
     addEventListener('pointermove', (e) => {
-      if (!this.live() || this.means === 'pad') return
+      if (!this.live() || this.means === 'pad' || this.ignores(e)) return
       if (e.pointerType === 'mouse') this.aim(e, 'mouse')
       else if (e.pointerId === this.finger) this.aim(e, 'touch')
     })
@@ -57,6 +58,13 @@ export class Hands {
     })
     addEventListener('blur', () => this.letGo())
   }
+
+  /** Whether the mouse moves the paddle. If not, all it does in a match is boost. */
+  follow(mouse: boolean) {
+    this.follows = mouse
+    if (!mouse && this.means === 'mouse') this.target = null
+  }
+  private ignores(e: PointerEvent) { return !this.follows && e.pointerType === 'mouse' }
 
   use(m: Means) {
     if (this.means === m) return

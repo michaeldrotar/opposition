@@ -12,7 +12,7 @@ html, body { font: 400 16px/1.45 'Outfit Variable', system-ui, sans-serif; color
 .entry > button:first-child:focus { outline: none; box-shadow: none; }
 /* Next to the edge there is no room around a button. */
 .pad :is(#bar, .title) :focus { outline-offset: -2px; }
-.pad, .pad * { cursor: none !important; }
+.pad:not(.unfollowed), .pad:not(.unfollowed) * { cursor: none !important; }
 #sheet { scroll-padding: 64px 0 112px; }
 /* These stay at the end of the screen, so there is no need to scroll to them. */
 .go * { scroll-margin-bottom: -112px; }

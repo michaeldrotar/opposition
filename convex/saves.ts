@@ -1,6 +1,6 @@
 /** What the game keeps for players with an account. It takes their word for all of it, as long as it makes sense. */
 import { v } from 'convex/values'
-import { blank, change, join, type Saved } from '../src/core/saved'
+import { blank, change, join, whole, type Saved } from '../src/core/saved'
 import { mutation } from './_generated/server'
 import { saved as savedFields } from './schema'
 
@@ -19,7 +19,8 @@ export const sync = mutation({
   handler: async (ctx, { user, batch }): Promise<Saved | null> => {
     if ((await ctx.auth.getUserIdentity())?.subject !== user) return null
     const known = await ctx.db.query('saves').withIndex('by_user', (q) => q.eq('user', user)).unique()
-    let { saved, seen }: { saved: Saved; seen: string[] } = known ?? { saved: blank(), seen: [] }
+    let saved = known ? whole(known.saved) : blank()
+    let seen = known?.seen ?? []
     const id = batch?.id.slice(0, 36)
     if (batch && id && !seen.includes(id)) {
       saved = (known && batch.guest ? join : change)(saved, batch.changes)
