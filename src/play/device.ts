@@ -3,6 +3,8 @@ const KEY = 'opposition-device'
 const usual = {
   /** Draw fewer frames while the player uses another window. */
   limit: false,
+  /** Keep the sound on meanwhile. */
+  heard: false,
 }
 export type Device = typeof usual
 

@@ -33,8 +33,13 @@ export class Sound {
   private last = new Map<string, number>()
   level = 0.7
   music = 0.5
+  /** The player is elsewhere and wants to hear nothing. */
   private away = false
-  /** Muted for so long that nothing is left to die away. */
+  /** Where bells are heard. */
+  private bells!: GainNode
+  /** For a call that is heard while the player is elsewhere. */
+  private calls!: GainNode
+  /** Silent for so long that nothing is left to die away. */
   private still = false
   private stilling?: ReturnType<typeof setTimeout>
 
@@ -45,7 +50,7 @@ export class Sound {
 
   /** Browsers may only allow sound after a gesture. Safe to call at any time. */
   unlock() {
-    if (this.ctx) return void (document.hasFocus() && this.suspend(false))
+    if (this.ctx) return this.run()
     try {
       const c = (this.ctx = new AudioContext())
       this.out = c.createGain()
@@ -68,6 +73,9 @@ export class Sound {
       this.wet.gain.value = 0.5
       this.fx.connect(this.wet).connect(rev).connect(this.out)
       this.tune.connect(this.wet)
+      this.bells = this.fx
+      this.calls = c.createGain()
+      this.calls.connect(limit)
       this.volume(this.level, this.music)
       this.play(this.phase)
       setInterval(() => this.write(), 100)
@@ -78,29 +86,37 @@ export class Sound {
   volume(level: number, music: number) {
     this.level = level
     this.music = music
+    this.settle()
+  }
+  /** Leave the player alone while they are elsewhere, except for a `call`. */
+  leave(yes: boolean) {
+    if (this.away === yes) return
+    this.away = yes
+    this.settle()
+  }
+  private settle() {
     if (!this.ctx) return
+    const { level, music } = this
     const now = this.ctx.currentTime
-    const on = level + music > 0
+    const on = level + music > 0 && !this.away
     // Muting takes some 15 ms, just enough not to click, and takes the echo along. Unmuting takes about 0.1 s.
     this.out.gain.setTargetAtTime(on ? 1 : 0, now, on ? 0.03 : 0.003)
     if (on) {
       this.fx.gain.setTargetAtTime(level * 0.5, now, 0.03)
       this.tune.gain.setTargetAtTime(music * 0.85, now, 0.03)
     }
+    this.calls.gain.setTargetAtTime(level, now, 0.003)
     // Old echoes die away unheard first, or they would come back with the sound.
+    this.rest(on ? Infinity : 3000)
+  }
+  /** Go on for this many milliseconds, and then stop the engine. */
+  private rest(after: number) {
     clearTimeout(this.stilling)
     this.still = false
-    if (!on) this.stilling = setTimeout(() => { this.still = true; this.run() }, 3000)
+    if (after < Infinity) this.stilling = setTimeout(() => { this.still = true; this.run() }, after)
     this.run()
   }
-  suspend(yes: boolean) {
-    this.away = yes
-    this.run()
-  }
-  private run() {
-    if (this.away || this.still) void this.ctx?.suspend()
-    else void this.ctx?.resume()
-  }
+  private run() { return this.still ? this.ctx?.suspend() : this.ctx?.resume() }
 
   /** Change to a phase's music, from the next bar. */
   play(phase: number) {
@@ -115,7 +131,8 @@ export class Sound {
     const c = this.ctx!
     if (c.state !== 'running' || !this.composer) return
     if (this.nextBar < c.currentTime) this.nextBar = c.currentTime + 0.15
-    while (this.nextBar < c.currentTime + 0.6) {
+    // On a hidden page this runs only once a second.
+    while (this.nextBar < c.currentTime + (document.hidden ? 1.6 : 0.6)) {
       this.composer.heat = this.heat
       const bar = this.composer.next()
       const beat = 60 / bar.bpm
@@ -234,7 +251,7 @@ export class Sound {
     const g = c.createGain()
     const p = c.createStereoPanner()
     p.pan.value = Math.max(-1, Math.min(1, pan))
-    g.connect(p).connect(this.fx)
+    g.connect(p).connect(this.bells)
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime(vol * 0.35, t + 0.008)
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
@@ -252,6 +269,23 @@ export class Sound {
   /** Rising arpeggio for something good. */
   chime(from = 5, n = 4, vol = 0.5) {
     for (let i = 0; i < n; i++) this.note(from + i * 2, { vol: vol * (1 - i * 0.1), dur: 2.4, delay: i * 0.09 })
+  }
+  /** A chime that a player who is elsewhere hears as well, with an echo of its own. Everything else stays silent meanwhile. */
+  async call(from = 5, n = 4, vol = 0.5) {
+    const c = this.ctx
+    if (!this.away || !c || this.level <= 0) return this.chime(from, n, vol)
+    this.rest(7000)
+    await this.run()
+    const near = c.createGain()
+    const wet = c.createGain()
+    const echo = c.createConvolver()
+    near.gain.value = wet.gain.value = 0.5
+    echo.buffer = this.hiss
+    near.connect(this.calls)
+    near.connect(wet).connect(echo).connect(this.calls)
+    this.bells = near
+    this.chime(from, n, vol)
+    this.bells = this.fx
   }
   /** Something soft that rubs or falls apart, such as snow. It gets duller, from one pitch to the other. */
   hush({ vol = 0.4, pan = 0, dur = 0.3, from = 2000, to = 500 } = {}) {

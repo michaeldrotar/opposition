@@ -394,6 +394,7 @@ function start() {
       ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Boost button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
       ${mousy() ? choice('mouse', 'Paddle follows the mouse', [['follow', 'On', saved.followMouse], ['ignore', 'Off', !saved.followMouse]]) : ''}
       ${choice('sound', 'Sound', [['loud', 'On', saved.sound], ['quiet', 'Off', !saved.sound]])}
+      ${choice('heard', 'Play sound in background', [['hear', 'On', device.heard], ['unheard', 'Off', !device.heard]], 'Keeps the sound on while you use another window.')}
       ${choice('limit', 'Limit frame rate in background', [['fewer', 'On', device.limit], ['all', 'Off', !device.limit]], 'Draws 30 frames a second while you use another window. Saves battery.')}
       ${pad.rumbles ? choice('rumble', 'Controller vibration', [['shake', 'On', saved.rumble], ['still', 'Off', !saved.rumble]]) : ''}
       ${(Object.keys(COSMETICS) as Cosmetic[]).filter((c) => c in saved.cosmetics).map((c) => choice(`wear-${c}`, `${COSMETICS[c].name}. ${COSMETICS[c].about}`, [[`${c}-on`, 'On', !!saved.cosmetics[c]], [`${c}-off`, 'Off', !saved.cosmetics[c]]])).join('')}
@@ -824,7 +825,7 @@ function start() {
           document.title = foe ? `${foe.name} is here · Opposition` : TITLE
           if (foe && !found) {
             met = performance.now()
-            sound.chime(5, 4, 0.5)
+            void sound.call()
           }
           found = !!foe
         }
@@ -1190,6 +1191,8 @@ function start() {
     right: () => set({ burstLeft: false }),
     loud: () => set({ sound: true }),
     quiet: () => set({ sound: false }),
+    hear: () => setDevice({ heard: true }),
+    unheard: () => setDevice({ heard: false }),
     fewer: () => setDevice({ limit: true }),
     all: () => setDevice({ limit: false }),
     shake: () => { set({ rumble: true }); pad.rumble() },
@@ -1471,9 +1474,9 @@ function start() {
   sound.play(3)
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true)
   const away = () => {
-    // An online match stops only for a pause. Whoever waits for one wants to hear it start.
+    sound.leave(!device.heard)
+    // An online match stops only for a pause.
     if (online?.duel) return
-    if (!online) sound.suspend(true)
     if (mode === 'play' && match.winner === null) show('pause')
   }
   addEventListener('blur', away)
@@ -1483,11 +1486,11 @@ function start() {
       return away()
     }
     keeper.back()
-    sound.suspend(false)
+    sound.leave(!device.heard && !document.hasFocus())
     // The browser lets the phone lock again whenever the page is hidden.
     if (online?.duel) stayAwake(true)
   })
-  addEventListener('focus', () => sound.suspend(false))
+  addEventListener('focus', () => sound.leave(false))
   $('view').addEventListener('webglcontextlost', (e) => e.preventDefault())
   $('view').addEventListener('webglcontextrestored', () => location.reload())
   if (new URLSearchParams(location.search).has('dev')) void mayDevelop().then((may) => may && Object.assign(window, { op: { get match() { return match }, get tape() { return tape }, get mode() { return mode }, get online() { return online }, court, gfx, begin } }))
