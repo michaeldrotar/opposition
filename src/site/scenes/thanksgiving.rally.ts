@@ -1,6 +1,6 @@
 import { chance, clamp, ease, lerp } from '../scenes'
 
-/* The rally of Harvest, by the rules of the match: fruit is ripe two hits after it began to grow, a ball takes along what it flies through, and whoever wins the point gets all of it. */
+/* The rally of Harvest, by the rules of the match: fruit is ripe two hits after it began to grow, a ball takes along what it flies through, and whoever wins the point gets all of it. It opens with a point that shows this to somebody who has never seen it. */
 
 const BEAT = 1.25
 const SERVE = 0.9
@@ -10,6 +10,10 @@ const FULL = 4
 /** How close the ball comes, of the height of the court, which is about three times as wide. */
 const REACH = 0.075
 const WIDE = 3
+/** How fast the first point goes, compared with the others. */
+const SLOW = 0.7
+/** The rally starts here, before the first serve, so that there is time to look around. */
+export const START = -2
 
 interface Spot { u: number; v: number }
 export interface Plant extends Spot { kind: number; from: number; ripe: number; taken: number }
@@ -28,12 +32,12 @@ function flight({ first, hits, seed }: Course, t: number): Spot {
   return { u: (first + i) % 2 ? 1 - k : k, v: lerp(hits[i], hits[i + 1], k) + bend * Math.sin(Math.min(1, k) * Math.PI) }
 }
 
-/** `hits` has the places of all hits, and at its end where the last shot gets past. `picks`: the shots that go through a fruit, and how far along that is. */
-function point(seed: number, from: number, first: 0 | 1, count: number, picks: [shot: number, k: number][]): Point & Course {
+/** `hits` has the places of all hits, and at its end where the last shot gets past. `picks`: the shots that go through a fruit, and how far along that is. `grown`: the fruit is ripe before the serve. */
+function point(seed: number, from: number, grown: boolean, first: 0 | 1, count: number, picks: [shot: number, k: number][]): Point & Course {
   // Each player meets the ball high and low by turns, so both have a way to go.
   const hits = Array.from({ length: count + 1 }, (_, i) => (Math.floor(i / 2) % 2 ? 1 : -1) * (seed % 2 ? 1 : -1) * (0.38 + 0.44 * chance(seed * 17 + i)))
   const course = { seed, first, hits }
-  const plants = picks.map(([shot, k], i): Plant => ({ ...flight(course, when(shot + k)), kind: (seed * 2 + i * 3) % 5, from: Math.max(-1, shot - 3), ripe: 0, taken: Infinity }))
+  const plants = picks.map(([shot, k], i): Plant => ({ ...flight(course, when(shot + k)), kind: (seed * 2 + i * 3) % 5, from: grown ? -6 : Math.max(-1, shot - 3), ripe: 0, taken: Infinity }))
   for (const p of plants) p.ripe = when(p.from + 2)
   const won: Plant[] = []
   const over = when(count) + BEAT * 0.1
@@ -46,7 +50,9 @@ function point(seed: number, from: number, first: 0 | 1, count: number, picks: [
   }
   return { ...course, from, over, long: over + REST, plants, won, who: sideOf(course, count - 1) }
 }
+/** The first one is only there at the beginning, and the others go round. */
 const PLAN: [first: 0 | 1, count: number, picks: [number, number][]][] = [
+  [1, 4, [[0, 0.5], [1, 0.72], [2, 0.72]]],
   [1, 6, [[1, 0.5], [2, 0.3], [3, 0.34], [5, 0.6]]],
   [0, 5, [[1, 0.56], [3, 0.64], [4, 0.62]]],
   [1, 7, [[1, 0.62], [3, 0.36], [4, 0.32], [6, 0.54]]],
@@ -55,7 +61,7 @@ const PLAN: [first: 0 | 1, count: number, picks: [number, number][]][] = [
 const points: (Point & Course)[] = []
 /** They are worked out once, when the first picture is drawn. */
 function all() {
-  if (!points.length) for (const [i, plan] of PLAN.entries()) { const last = points.at(-1); points.push(point(i + 3, last ? last.from + last.long : 0, ...plan)) }
+  if (!points.length) for (const [i, plan] of PLAN.entries()) { const last = points.at(-1); points.push(point(i + 2, last ? last.from + last.long : 0, !i, ...plan)) }
   return points
 }
 
@@ -75,8 +81,9 @@ function stand(p: Point & Course, side: 0 | 1, t: number): number {
 /** Everything at one moment. */
 export function rallyAt(time: number) {
   const points = all()
-  const last = points.at(-1)!
-  const t = time % (last.from + last.long)
+  const [{ long: opening }, last] = [points[0], points.at(-1)!]
+  const [slow, round] = [opening / SLOW, last.from + last.long - opening]
+  const t = time < slow ? time * SLOW : opening + ((time - slow) % round)
   const at = points.findIndex((p) => t < p.from + p.long)
   const p = points[at]
   const now = t - p.from
@@ -84,7 +91,8 @@ export function rallyAt(time: number) {
   const hit = now >= SERVE && since < p.hits.length - 1 ? { side: sideOf(p, since), ago: now - when(since), v: p.hits[since] } : null
   return {
     now, point: p, hit,
-    before: points[(at + points.length - 1) % points.length],
+    /** The point before this one, if there is any. */
+    before: at === 1 && time - slow >= round ? last : points[at - 1] as Point | undefined,
     flying: now < p.over,
     ball: (t: number) => flight(p, clamp(t, 0, p.over)),
     paddles: [stand(p, 0, now), stand(p, 1, now)] as const,

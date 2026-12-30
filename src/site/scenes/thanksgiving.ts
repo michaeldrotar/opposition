@@ -1,6 +1,6 @@
 import { chance, clamp, ease, glow, lerp, shade, sprite, type G, type Scene, type View } from '../scenes'
 import { bat, cloth, fruit, inset, leafOf, line, printOf, stitch, vine, weave, type Dot } from './thanksgiving.cloth'
-import { rallyAt } from './thanksgiving.rally'
+import { rallyAt, START } from './thanksgiving.rally'
 
 /* Harvest: a quilt of a sunset over fields, and all that is played on it is sewn on. */
 
@@ -157,7 +157,8 @@ function sewPocket(g: G, { x, y, wide }: Pocket, color: string, thread: string) 
 }
 
 export const thanksgiving: Scene = {
-  still: 7.55,
+  still: 19.44,
+  start: START,
   top: '13, 16, 40',
   back(g, v) {
     const court = courtOf(v)
@@ -248,8 +249,8 @@ export const thanksgiving: Scene = {
     const nest = (side: 0 | 1, i: number, n: number): Dot => { const { x, y, wide } = pockets[side]; return [x + (i - (n - 1) / 2) * wide * 0.2, y - wide * (0.03 + 0.05 * ((i + 1) % 2))] }
     // What was won last stays in its pocket until there is more.
     const old = r.before
-    const sinks = old.who === point.who ? size * 1.6 * ease(clamp((now - point.over) / 0.5)) : 0
-    old.won.forEach((p, i, all) => { const [x, y] = nest(old.who, i, all.length); fruit(g, x, y + sinks, size * 0.84, p.kind, 1, 1, (i - 1) * 0.2) })
+    const sinks = old?.who === point.who ? size * 1.6 * ease(clamp((now - point.over) / 0.5)) : 0
+    old?.won.forEach((p, i, all) => { const [x, y] = nest(old.who, i, all.length); fruit(g, x, y + sinks, size * 0.84, p.kind, 1, 1, (i - 1) * 0.2) })
     const lands: (() => void)[] = []
     point.won.forEach((p, i, all) => {
       if (now < p.taken) return
@@ -278,7 +279,7 @@ export const thanksgiving: Scene = {
     if (r.flying) {
       const p = r.ball(now)
       const [x, y] = on(p.u, p.v)
-      const big = long * 0.095 * clamp(now * 5)
+      const big = long * 0.095 * (old ? clamp(now * 5) : 1)
       g.globalCompositeOperation = 'lighter'
       glow(g, x, y, big * 6, '#ffe9b0', 0.8)
       g.globalCompositeOperation = 'source-over'
@@ -290,6 +291,11 @@ export const thanksgiving: Scene = {
         s.beginPath()
         s.arc(48, 48, 30, 0, 7)
         s.fill()
+        // An edge, for when it waits in front of the sun.
+        s.shadowColor = 'transparent'
+        s.strokeStyle = '#8c3a3c'
+        s.lineWidth = 3.5
+        s.stroke()
       })
       g.drawImage(pearl, x - big * 1.6, y - big * 1.6, big * 3.2, big * 3.2)
     }
