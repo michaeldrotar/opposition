@@ -150,7 +150,7 @@ The week that somebody points at, focuses or taps shows two bots playing by its 
 
 ## Holidays
 
-Four holidays come back every year, each with a match by its own rules. Finishing one, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
+Five holidays come back every year, each with a match by its own rules. Finishing one, against anybody and win or lose, earns its reward for good. It can be turned on and off in the settings, and only the player who has it sees it.
 
 | | Holiday | What happens | Earns |
 | --- | --- | --- | --- |
@@ -158,11 +158,13 @@ Four holidays come back every year, each with a match by its own rules. Finishin
 | Eclipse | `halloween` | The moon crosses the middle of the court and hides balls, their landing marks and power-ups. With a Lantern you see through it. | Corona paddle |
 | First snow | `christmas` | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
 | Midnight | `new-year` | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
+| Starlings | `easter` | Every ball bounces off the four eggs on the court. The second hit opens one, and the starling in it makes the paddle of whoever hit the ball 20% longer until the next serve, with up to three on one paddle. A long rally gets new eggs. | Starling companion |
 
 - When a holiday begins and ends is in the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays) that all Stay Put Games share. Two can be on at once. Without the schedule there is no holiday, and everything else works as usual.
 - `/play?holiday=halloween` opens the holiday’s screen while it is on, and the start screen otherwise.
 - The game server opens a holiday’s match only by exactly the rules of a holiday, whether one is on or not. A match that has begun can be finished after the holiday, and still earns the reward. [What the game keeps](#what-the-game-keeps) says how that is checked.
-- The landing marks know the dark stars, the gravity, the missing walls, the snow and whatever drifts over the court. Spin and a Well still fool them.
+- The landing marks know the dark stars, the gravity, the missing walls, the snow, the eggs and whatever drifts over the court. Spin and a Well still fool them.
+- An egg can send a ball back to whoever hit it, and missing it then costs the point as usual. The better bots know that at once, the others when it comes back.
 - Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
 - A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
 - These matches don’t count in the results against bots.
@@ -179,7 +181,9 @@ While a holiday is on, it takes the whole first screen, with its own scene and a
 
 Give it an entry in `HOLIDAYS` in [`src/core/holidays.ts`](src/core/holidays.ts), with its `id` in the schedule. Its rules are those of a custom game, and [`src/core/twists.ts`](src/core/twists.ts) has what only holidays bring. That is enough for the button, the lobby, online play and a plain first screen. Its reward goes into `COSMETICS`.
 
-[`src/art.ts`](src/art.ts) has the pictures for the button and the rewards. [`src/site/holiday.ts`](src/site/holiday.ts) has the words of each first screen, [`src/site/holiday.css`](src/site/holiday.css) its layout and [`src/site/scenes.ts`](src/site/scenes.ts) its scene. [`src/net/holidays.ts`](src/net/holidays.ts) loads the schedule. [`src/play/holidays.ts`](src/play/holidays.ts) draws the game’s screens, [`src/play/skies.ts`](src/play/skies.ts) the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames and falling snow keep still.
+[`src/art.ts`](src/art.ts) has the pictures for the button and the rewards. [`src/site/holiday.ts`](src/site/holiday.ts) has the words of each first screen, [`src/site/holiday.css`](src/site/holiday.css) its layout and [`src/site/scenes.ts`](src/site/scenes.ts) its scene. [`src/net/holidays.ts`](src/net/holidays.ts) loads the schedule. [`src/play/holidays.ts`](src/play/holidays.ts) draws the game’s screens, [`src/play/skies.ts`](src/play/skies.ts) the moon and the snow, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks, [`src/play/starlings.ts`](src/play/starlings.ts) the eggs and the birds, and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. Starlings keeps its rules in [`src/core/eggs.ts`](src/core/eggs.ts), its pictures in [`src/art/easter.ts`](src/art/easter.ts), and its scene and layout in [`src/site/scenes`](src/site/scenes). With reduced motion, fireworks, flames and falling snow keep still.
+
+The database only gives the reward of a holiday whose usual dates are in `USUAL` in [`convex/holidays.ts`](convex/holidays.ts). The `day` of one that moves is worked out from the year.
 
 ## Custom games
 
@@ -229,7 +233,7 @@ The form keeps the last settings for as long as the session of the browser, also
 
 **Absolute chaos** on the front page shows two bots playing with every anomaly but Chaos, which only picks from the others. Visitors switch them on and off in the middle of a point, and **Play this** opens the rules at `/play?custom=…`. [`src/site/chaos.ts`](src/site/chaos.ts) has the switches. The match is the one that also plays behind the weeks, from [`src/site/live.ts`](src/site/live.ts), so there is never more than one. While it is paused, it still follows the switches.
 
-The moving pictures on the front page are the video or the scene of a holiday, this match, the shots and the match between two bots. Each is a button all over that pauses and plays it. As on a video, an icon in the middle shows which of the two a press did, and quickly fades out. A picture stops while it is out of sight, and one that somebody has paused stays paused. With reduced motion, or if the browser refuses to play the video, they start paused, and a play icon stays until somebody presses the picture. On a holiday it is below the words, or in the middle of the new year’s number. [`src/site/moving.ts`](src/site/moving.ts) does this.
+The moving pictures on the front page are the video or the scene of a holiday, this match, the shots and the match between two bots. Each is a button all over that pauses and plays it. As on a video, an icon in the middle shows which of the two a press did, and quickly fades out. A picture stops while it is out of sight, and one that somebody has paused stays paused. With reduced motion, or if the browser refuses to play the video, they start paused, and a play icon stays until somebody presses the picture. On a holiday it is below the words, or in the middle of the new year’s number or of the hole in the egg. [`src/site/moving.ts`](src/site/moving.ts) does this.
 
 - Using a boost leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Boost button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger, keys and a controller. A faster one gets further before it tires. With keys or a d-pad, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.

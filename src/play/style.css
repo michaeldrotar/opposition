@@ -283,6 +283,7 @@ button .icons { margin: 0; }
 [data-holiday='christmas'] { --tint: #7ff0d2; }
 [data-holiday='new-year'] { --tint: #ffd46b; }
 [data-holiday='perseids'] { --tint: #cbbcff; }
+[data-holiday='easter'] { --tint: #8fe6ee; }
 .holiday { position: relative; isolation: isolate; overflow: hidden; border: 2px solid var(--c); border-radius: 16px; background: #0a0d1f; box-shadow: 0 0 22px color-mix(in srgb, var(--c) 38%, transparent); color: #fff; text-shadow: 0 0 3px #050816, 0 1px 10px #050816; }
 .ways .holiday { display: block; padding: 11px 16px 13px; }
 .ways .holiday:is(:hover, :focus-visible) { border-color: #fff; background: #0a0d1f; }

@@ -1,5 +1,6 @@
 import { customOf, readOptions } from './custom'
 import { ANOMALIES, type Anomaly } from './anomalies'
+import { bounce, cracked, FLOCK, GROWTH, laid, later, type Nest } from './eggs'
 import { KINDS, type MoteKind } from './powerups'
 
 /**
@@ -96,6 +97,8 @@ export interface Ball {
   r: number
   /** A meteor that nobody has hit yet. Missing it costs nothing. */
   loose: boolean
+  /** An egg has sent it back towards whoever hit it last. */
+  back: boolean
   /** Where it was a tick ago, for drawing between ticks. */
   px: number; py: number
 }
@@ -111,9 +114,9 @@ export interface Well extends Star { left: number }
 export interface Snow { cleared: number[]; now: number }
 /** Slow zones and a twister, which wander from where they are at a serve. `way` and `side` say to which side, `from` how far along they start, and `now` is in ticks of play. */
 export interface Drift { zones: boolean; twister: boolean; way: 1 | -1; side: 1 | -1; from: number; now: number }
-/** What the rules of a match do to every flight: stars that bend it, no walls, gravity to one side, snow that slows it, and whatever drifts over the court. `swift`: balls can be so fast that a paddle meets them between two ticks. A new one replaces it, it never changes. */
-export interface Sky { stars: Star[]; open: boolean; fall: number; snow: Snow | null; drift: Drift | null; swift: boolean }
-const CLEAR: Sky = { stars: [], open: false, fall: 0, snow: null, drift: null, swift: false }
+/** What the rules of a match do to every flight: stars that bend it, no walls, gravity to one side, snow that slows it, eggs that it bounces off, and whatever drifts over the court. `swift`: balls can be so fast that a paddle meets them between two ticks. A new one replaces it, it never changes. */
+export interface Sky { stars: Star[]; open: boolean; fall: number; snow: Snow | null; nest: Nest | null; drift: Drift | null; swift: boolean }
+const CLEAR: Sky = { stars: [], open: false, fall: 0, snow: null, nest: null, drift: null, swift: false }
 export interface Player {
   y: number; py: number; vel: number
   stamina: number; tired: boolean
@@ -128,6 +131,8 @@ export interface Player {
   shield: boolean
   /** Hits that Quicken still speeds up, that Veil still hides, and that Lantern still lights the way to. */
   quick: number; veil: number; lantern: number
+  /** Starlings that make the paddle longer until the next serve. */
+  flock: number
   past: number[]
 }
 /** `to` is where the paddle should go, in thousandths of the court. */
@@ -138,6 +143,7 @@ export type MatchEvent =
   | { type: 'wall'; x: number; y: number }
   | { type: 'mote'; who: 0 | 1; kind: MoteKind; x: number; y: number }
   | { type: 'shield'; who: 0 | 1; x: number; y: number }
+  | { type: 'egg'; who: 0 | 1; egg: number; open: boolean; x: number; y: number }
   | { type: 'point'; who: 0 | 1; x: number; y: number }
   | { type: 'boost'; who: 0 | 1; y: number }
   | { type: 'serve' }
@@ -179,7 +185,7 @@ export const lightOn = (lamps: Lamp[], x: number, y: number) => Math.min(1, lamp
  */
 export function shoot(x: number, y: number, dir: 1 | -1, off: number, kind: ShotKind, m: number, quick = 1): Ball {
   const a = clamp(off, -1, 1) * 0.82
-  return { id: 0, x, y, px: x, py: y, dx: cos(a) * dir, dy: sin(a), dir, kind, bend: SHOTS[kind].bend * m, quick, dark: false, r: 0, loose: false }
+  return { id: 0, x, y, px: x, py: y, dx: cos(a) * dir, dy: sin(a), dir, kind, bend: SHOTS[kind].bend * m, quick, dark: false, r: 0, loose: false, back: false }
 }
 
 /** Only ever across the court, so that no ball turns back. */
@@ -253,18 +259,21 @@ function meets(b: Ball, sky: Sky) {
   return sky.swift && past < step ? b.y - ((b.y - b.py) * past) / step : b.y
 }
 
-/** Where a ball will arrive and when. Without `well`, or with `straight`, where it only looks as if it will. What the sky does to every ball is never a surprise. */
+/** Where a ball will arrive and when, in which direction it flies then, and how many eggs it opens on the way. Without `well`, or with `straight`, where it only looks as if it will. What the sky does to every ball is never a surprise. */
 export function trace(ball: Ball, straight = false, path?: [number, number][], well: Well | null = null, sky = CLEAR) {
   const b = { ...ball }
   if (straight) b.bend = 0
+  let nest = sky.nest
   let n = 0
   while (b.x * b.dir < FACE - b.r && n < 1500) {
     path?.push([b.x, b.y])
     n++
     fly(b, !straight && well && n < well.left ? well : null, sky, n)
+    const egg = nest && bounce(b, nest, n)
+    if (nest && egg) nest = { ...nest, eggs: cracked(nest.eggs, egg) }
   }
   path?.push([b.x, b.y])
-  return { y: n ? meets(b, sky) : b.y, dy: b.dy, t: n * TICK }
+  return { y: n ? meets(b, sky) : b.y, dy: b.dy, t: n * TICK, dir: b.dir, opens: nest ? sky.nest!.eggs.length - nest.eggs.length : 0 }
 }
 
 /** Moving with the ball's drift bends it; moving against it adds backspin; a boost makes either stronger. */
@@ -315,6 +324,7 @@ function termsOf(custom: string) {
     perseids: o.event === 'perseids',
     moon: o.event === 'eclipse',
     snow: o.event === 'snow',
+    eggs: o.event === 'starlings',
     /** Every hit sets one off, which gives light for a moment. */
     fireworks: o.event === 'midnight',
     zones: o.zones === 'slow',
@@ -331,7 +341,7 @@ function termsOf(custom: string) {
 }
 export type Terms = ReturnType<typeof termsOf>
 
-const player = (charge: number): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge, dash: 0, hot: 0, lean: 1, armed: 0, held: false, shield: false, quick: 0, veil: 0, lantern: 0, past: Array(8).fill(0) })
+const player = (charge: number): Player => ({ y: 0, py: 0, vel: 0, stamina: 1, tired: false, charge, dash: 0, hot: 0, lean: 1, armed: 0, held: false, shield: false, quick: 0, veil: 0, lantern: 0, flock: 0, past: Array(8).fill(0) })
 
 /** `flip` plays the same match with the two sides swapped, so that both players of an online match are player 0 on their own screen. `wait` is the time before the first serve. `custom` is what a custom game changes. */
 export interface Setup { target?: number; flip?: boolean; wait?: number; custom?: string }
@@ -437,13 +447,13 @@ export class Match {
   /** By turns to each side, from the middle and gently. */
   private serve() {
     if (this.terms.chaos) this.stir()
-    this.sky = { ...this.sky, stars: [], drift: null }
     this.tide = this.toward
+    this.sky = { ...this.sky, stars: [], nest: this.terms.eggs ? laid(this.tide, () => this.rnd()) : null, drift: null }
     this.net = this.since = 0
     const back = this.toward === 1 ? -1 : 1
     this.balls = [{ ...this.launch(0, 0, this.toward, (this.rnd() - 0.5) * 0.5, 'set', 0, 0.7), id: ++this.ids }]
     this.lay()
-    for (const p of this.p) p.shield = this.terms.shields
+    for (const p of this.p) { p.shield = this.terms.shields; p.flock = 0 }
     if (this.terms.moon) this.rise()
     this.rainIn = 2.5
     this.toward = back
@@ -489,6 +499,10 @@ export class Match {
   }
   /** Where a ball will arrive and when, by the rules of this match. With `straight`, where it looks as if it will. */
   trace(b: Ball, straight = false, path?: [number, number][]) { return trace(b, straight, path, this.well, this.sky) }
+
+  /** Half of a player's paddle, and how far its middle can go. */
+  half(who: 0 | 1) { return this.terms.half * (1 + GROWTH * this.p[who].flock) }
+  lim(who: 0 | 1) { return this.p[who].flock ? W - 0.02 - this.half(who) : this.terms.lim }
 
   /** The moon crosses from the top to the bottom and from one end towards the other, in front of the middle. Then it comes back from the other end. */
   private rise() {
@@ -550,8 +564,9 @@ export class Match {
       return
     }
     const { motes, every, most, meteors, perseids, drifts, moon } = this.terms
-    const { snow, drift } = this.sky
+    const { snow, nest, drift } = this.sky
     this.since++
+    if (nest) this.sky = { ...this.sky, nest: later(nest, this.tide, () => this.rnd()) }
     if (drift) this.sky = { ...this.sky, drift: { ...drift, now: this.since } }
     if (snow) this.sky = { ...this.sky, snow: { ...snow, now: snow.now + 1 } }
     if (moon) this.rise()
@@ -583,7 +598,8 @@ export class Match {
 
   private move(i: 0 | 1, input: Input) {
     const p = this.p[i]
-    const { lim, walk, lag, tires, reach, boosts } = this.terms
+    const { walk, lag, tires, reach, boosts } = this.terms
+    const lim = this.lim(i)
     const to = clamp(input.to / 1000, -lim, lim)
     const d = to - p.y
     p.py = p.y
@@ -638,17 +654,18 @@ export class Match {
     if (fly(b, this.well, this.sky)) this.events.push({ type: 'wall', x: b.x, y: b.y })
     // It leaves a track, one square after the other.
     if (snow && squareOf(b) !== from) this.sky = { ...this.sky, snow: { ...snow, cleared: snow.cleared.map((t, i) => (i === from ? snow.now : t)) } }
+    if (this.sky.nest) this.peck(b, this.sky.nest)
     const by = b.dir > 0 ? 0 : 1
     for (const m of b.loose ? [] : this.motes) {
       const dx = m.x - b.x
       const dy = m.y - b.y
-      if (m.age > 0 && dx * dx + dy * dy < 0.0072) this.take(m, b, by)
+      if (m.age > 0 && dx * dx + dy * dy < 0.0072) this.take(m, b, this.hitter(b))
     }
     if (b.x * b.dir < FACE - b.r) return false
     const i = by ? 0 : 1
     const p = this.p[i]
-    const { half, deep, boosts, gain, cap } = this.terms
-    const reached = half + 0.022 + b.r
+    const { deep, boosts, gain, cap } = this.terms
+    const reached = this.half(i) + 0.022 + b.r
     const y = meets(b, this.sky)
     if (b.x * b.dir < deep - b.r && Math.abs(y - p.y) <= reached) {
       const m = this.swing(p)
@@ -693,6 +710,20 @@ export class Match {
       return true
     }
     return false
+  }
+
+  /** Who last hit a ball. */
+  hitter(b: Ball) { return b.dir > 0 !== b.back ? 0 : 1 }
+  /** Crack the egg that a ball has run into, if any. What hatches goes to whoever hit the ball. */
+  private peck(b: Ball, nest: Nest) {
+    const who = this.hitter(b)
+    const egg = bounce(b, nest)
+    if (!egg) return
+    const eggs = cracked(nest.eggs, egg)
+    const open = eggs.length < nest.eggs.length
+    this.sky = { ...this.sky, nest: { ...nest, eggs } }
+    if (open) this.p[who].flock = Math.min(FLOCK, this.p[who].flock + 1)
+    this.events.push({ type: 'egg', who, egg: egg.id, open, x: egg.x, y: egg.y })
   }
 
   private take(m: Mote, b: Ball, who: 0 | 1) {

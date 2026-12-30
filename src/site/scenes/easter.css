@@ -1,0 +1,123 @@
+/* Starlings: the screen is the shell of an egg. The words are on it, and it is open where the hole is. */
+.feast.easter {
+  --hole: 92px 3.5% 34px 47.5%;
+  --go: #ffd23f;
+  --on: #0d2f3d;
+}
+.feast.easter > .bill {
+  position: static;
+  display: grid;
+}
+.easter .hole {
+  position: absolute;
+  inset: var(--hole);
+}
+.easter .words {
+  position: relative;
+  align-self: center;
+  display: grid;
+  justify-items: start;
+  gap: clamp(12px, 2.2vh, 22px);
+  box-sizing: border-box;
+  width: 50%;
+  padding: 0 0 clamp(0px, 3vh, 30px) max(4vw, 20px);
+  color: #0d2f3d;
+}
+.easter .hail {
+  color: #a3123f;
+}
+.easter h2 {
+  margin: -0.02em 0 0.02em -0.04em;
+  font-size: clamp(72px, min(9.3vw, 24vh), 170px);
+  font-weight: 640;
+  color: #0b3442;
+}
+/* The dot of the i is an egg. */
+.easter h2 i {
+  position: relative;
+  font-style: normal;
+}
+.easter h2 i::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 73%;
+  width: 0.19em;
+  height: 0.23em;
+  translate: -50%;
+  rotate: 14deg;
+  border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  background: linear-gradient(#ff6f94 26%, #fff3d9 26% 40%, #ff6f94 40% 56%, #ffd23f 56% 72%, #ff6f94 72%);
+}
+.easter :is(.twist, .win) {
+  max-width: min(460px, 36vw);
+}
+.easter .win b {
+  color: #a3123f;
+}
+.easter .gift {
+  padding: 6px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50% 50% 50% 50% / 56% 56% 44% 44%;
+  background: #35166e;
+}
+.easter .act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  align-items: center;
+  max-width: 36vw;
+}
+.easter .play:hover {
+  background: #0d2f3d;
+  color: #fff;
+}
+/* The icon is in the middle of the hole. */
+.feast.easter:has(.hole) > .mark {
+  inset: var(--hole);
+}
+/* On an upright screen, the hole is above the words. */
+@media (max-width: 700px), (max-width: 1100px) and (orientation: portrait) {
+  .feast.easter {
+    --deep: clamp(190px, 34svh, 460px);
+    --hole: 78px 10px calc(100% - 78px - var(--deep)) 10px;
+  }
+  .easter .words {
+    align-self: start;
+    width: 100%;
+    margin-top: calc(var(--deep) + 18px);
+    padding: 0 22px 8px;
+    gap: 11px;
+  }
+  .easter h2 {
+    font-size: min(19.4vw, 170px);
+  }
+  .easter :is(.twist, .win, .act) {
+    max-width: 520px;
+  }
+}
+/* A short phone. */
+@media (max-width: 700px) and (max-height: 700px) {
+  .feast.easter {
+    --deep: 170px;
+  }
+  .easter .words {
+    margin-top: calc(var(--deep) + 10px);
+    gap: 7px;
+  }
+}
+/* A phone on its side. */
+@media (max-height: 500px) and (min-width: 701px) {
+  .easter .words {
+    padding-top: 20px;
+    gap: 8px;
+  }
+  .easter h2 {
+    font-size: 60px;
+  }
+  .easter .win {
+    order: 1;
+    font-size: 15px;
+  }
+}
