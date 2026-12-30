@@ -2,6 +2,7 @@ import { randoms } from '../core/sim'
 import type { Event } from '../core/holidays'
 import { valentines } from './scenes/valentines'
 import { thanksgiving } from './scenes/thanksgiving'
+import { easter } from './scenes/easter'
 
 /**
  * The first screen while a holiday is on, drawn behind its words: a court from edge to edge,
@@ -110,7 +111,7 @@ class Rally {
 export interface Field { x0: number; x1: number; y0: number; y1: number; up: boolean }
 export const place = ({ x0, x1, y0, y1, up }: Field, u: number, v: number): [number, number] =>
   up ? [lerp(x0, x1, (v + 1) / 2), lerp(y1, y0, u)] : [lerp(x0, x1, u), lerp(y0, y1, (v + 1) / 2)]
-function paddle(g: G, x: number, y: number, long: number, up: boolean, color: string, lit = 0) {
+export function paddle(g: G, x: number, y: number, long: number, up: boolean, color: string, lit = 0) {
   const [w, h] = up ? [long, long * 0.13] : [long * 0.13, long]
   g.globalCompositeOperation = 'lighter'
   for (const k of [-0.36, -0.12, 0.12, 0.36]) glow(g, x + (up ? k * long : 0), y + (up ? 0 : k * long), long * (0.42 + 0.2 * lit), color, 0.5 + 0.5 * lit)
@@ -720,7 +721,7 @@ const plain: Scene = {
   },
 }
 
-const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids, valentines, thanksgiving }
+const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids, valentines, thanksgiving, easter }
 
 /** Draw the holiday behind its words, in `root`. It stands still until it is told to `play`. */
 export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event) {

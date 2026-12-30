@@ -1,6 +1,7 @@
 import { randoms } from './core/sim'
 import type { Cosmetic } from './core/holidays'
 import { rose, valentine } from './art-valentines'
+import * as easter from './art/easter'
 
 /** The drawings that a holiday is known by, for the game and the front page. */
 const dice = randoms(9)
@@ -42,6 +43,7 @@ const SCENES: Record<Cosmetic, string> = {
     `<path d="M196 96Q300 10 432 46" stroke="#ffe9ad" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"/><circle cx="436" cy="48" r="7" fill="#fff"/>` +
     fruit(405, 37, 9, '#e23a34') + fruit(372, 33, 10, '#8d4bd0', '<path d="M-17 5Q0 14 17-5" stroke="#ffe2a0" stroke-width="2.200" fill="none"/>') + fruit(336, 38, 9, '#c8cf3e') + fruit(300, 48, 9, '#f0a53a', '<path d="M-9-3H9M-9.500 3H9.500" stroke="#a8551a" stroke-width="1.800"/>') +
     leaf(250, 30, 0.8, -30, '#d9632b') + leaf(462, 88, 0.9, 25, '#c23b2e') + leaf(224, 84, 0.6, 50, '#e8a93c'),
+  starling: easter.SCENE,
 }
 /** A picture of the holiday that gives this, behind some words. */
 export const sceneOf = (cosmetic: Cosmetic) => `<svg class="scene" viewBox="0 0 480 120" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${SCENES[cosmetic]}</svg>`
@@ -55,5 +57,6 @@ const GIFTS: Record<Cosmetic, string> = {
   meteor: `<path d="M4 8L48 38L40 47Z" fill="#ffb347" opacity=".55"/><path d="M14 18L47 39L41 46Z" fill="#ffe3a3"/><g fill="#ffd46b"><circle cx="12" cy="26" r="1.800"/><circle cx="24" cy="14" r="1.600"/><circle cx="22" cy="37" r="1.500"/><circle cx="35" cy="21" r="1.700"/><circle cx="33" cy="47" r="1.500"/><circle cx="5" cy="17" r="1.200"/></g><circle cx="46" cy="44" r="9.500" fill="#ffb347"/><circle cx="46" cy="44" r="6" fill="#fff"/>`,
   rose,
   leaves: `<rect x="6" y="7" width="7" height="46" rx="3.500" fill="#fff4de"/><path d="M18 47Q30 52 34 42M17 22Q24 8 38 12" stroke="#ffd98a" stroke-width="1.600" fill="none" stroke-linecap="round" opacity=".7"/>${leaf(28, 29, 0.95, 20, '#e8762c')}${leaf(46, 17, 0.75, -35, '#d93a30')}${leaf(45, 43, 0.8, 70, '#f0b23c')}`,
+  starling: easter.GIFT,
 }
 export const giftOf = (cosmetic: Cosmetic) => `<svg class="gift" viewBox="0 0 60 60" aria-hidden="true">${GIFTS[cosmetic]}</svg>`

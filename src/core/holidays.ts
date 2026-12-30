@@ -9,6 +9,7 @@ export const COSMETICS = {
   meteor: { name: 'Meteor ball', about: 'Your shots glow and throw sparks.' },
   rose: { name: 'Rose touch', about: 'A rose of light opens where you hit the ball.' },
   leaves: { name: 'Autumn gust', about: 'Leaves whirl up behind your paddle when you boost.' },
+  starling: { name: 'Starling companion', about: 'A little star with wings follows your paddle, and dances when you score.' },
 }
 export type Cosmetic = keyof typeof COSMETICS
 
@@ -23,6 +24,7 @@ export const HOLIDAYS: Holiday[] = [
   { ...TWISTS.snow, id: 'christmas', season: 'Christmas', greeting: 'Merry Christmas', cosmetic: 'aurora', color: '#7ff0d2' },
   { ...TWISTS.midnight, id: 'new-year', season: 'New Year', greeting: 'Happy New Year', cosmetic: 'firework', color: '#ffd46b' },
   { ...TWISTS.double, id: 'valentines', season: 'Valentine’s Day', greeting: 'Happy Valentine’s Day', cosmetic: 'rose', color: '#ff9db4' },
+  { ...TWISTS.starlings, id: 'easter', season: 'Easter', greeting: 'Happy Easter', cosmetic: 'starling', color: '#8fe6ee' },
 ]
 /** The holiday whose match has these rules. */
 export const holidayOf = (custom?: string) => HOLIDAYS.find((holiday) => holiday.custom === custom)

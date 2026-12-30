@@ -10,6 +10,7 @@ import { Harvest, Leaves, WHEAT } from './harvest'
 import { Hazards } from './hazards'
 import { Skies } from './skies'
 import { apart, bond, farewell, GOLD, harmony, ROSE, Roses, tint } from './valentines'
+import { Starlings } from './starlings'
 import { aurora, corona, sparks } from './wear'
 
 export const YOU: RGB = [0.42, 0.66, 1]
@@ -57,6 +58,7 @@ export class Court {
   private roses = new Roses()
   private harvest = new Harvest()
   private leaves = new Leaves()
+  private starlings = new Starlings()
   /** How dark it has become, from 0 to 1. Chaos can turn the light off and on between two points. */
   private dusk: number | null = null
   private dust = new Particles(700)
@@ -99,6 +101,7 @@ export class Court {
     this.roses.clear()
     this.harvest.clear()
     this.leaves.clear()
+    this.starlings.clear()
     this.dusk = null
   }
 
@@ -157,12 +160,16 @@ export class Court {
           s.thud(0.25)
           s.chime(3, 2, 0.3)
         }
+      } else if (e.type === 'egg') {
+        this.starlings.hear(e, (x, y) => this.X(x, y), (x, y) => this.Y(x, y), quiet ? null : s, pan)
+        if (e.open) this.say('Starling · longer paddle', e.x, e.y - 0.1, mix(e.who ? this.foe : this.you, WHITE, 0.4))
       } else {
         this.cheer[e.who] = 1
         this.harvest.win(m, e.who)
         if (e.worth > 1) this.say(`+${e.worth}`, e.who ? 0.3 : -0.3, -W + 0.12, WHEAT, 34)
         this.dust.burst(this.X(Math.sign(e.x), e.y), this.Y(Math.sign(e.x), e.y), 60, 1.1, 0.005, e.who ? this.foe : this.you, 1.2)
         if (this.wears.firework && !e.who) this.celebrate(e.x, e.y)
+        if (!e.who) this.starlings.dance()
         if (!quiet) e.who ? s.thud(0.3) : s.chime(5, 3, 0.35)
       }
     }
@@ -181,6 +188,7 @@ export class Court {
     const balls = m.balls.flatMap(apart)
     this.harvest.update(m, k, dt)
     this.leaves.update(m, dt, !!this.wears.leaves)
+    this.starlings.update(m, dt)
     const night = m.terms.night ? 1 : 0
     this.dusk = near(this.dusk ?? night, night, 4, dt)
     for (const r of this.ripples) r.t += dt
@@ -312,14 +320,18 @@ export class Court {
       }
     }
 
+    this.starlings.eggs(g, X, Y, m)
+
     // Where a ball looks as if it will land. Spin and a Well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will.
     // In a ranked match it is always blue, because some stars look like a lantern.
     const guide = lit ? MOTE.lantern : this.marked ? YOU : this.you
     if (this.marker && (!night || lit) && m.wait <= 0)
       for (const b of m.balls) {
-        if (b.dir > 0 || (!lit && (m.hides(b) || (b.dark && b.x < m.net)))) continue
+        if ((b.dir > 0 && !m.sky.nest) || (!lit && (m.hides(b) || (b.dark && b.x < m.net)))) continue
         const path: [number, number][] = []
         const l = m.trace(b, !lit, path)
+        // An egg can send it to the other side.
+        if (b.dir > 0 && l.dir > 0) continue
         // Whoever has no time for a meteor can leave it.
         if (b.loose) {
           g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.016, 0.0014, METEOR, 0.6)
@@ -327,7 +339,7 @@ export class Court {
         }
         path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), 0.0024, guide, 0.14 + 0.36 * (i / path.length)) })
         // One for each of two that circle each other.
-        for (const gap of l.turn === undefined ? [0] : [gapOf(l.turn), -gapOf(l.turn)]) g.ring(X(-FACE, l.y + gap), Y(-FACE, l.y + gap), 0.026, 0.0016, guide, 0.75)
+        if (l.dir < 0) for (const gap of l.turn === undefined ? [0] : [gapOf(l.turn), -gapOf(l.turn)]) g.ring(X(-FACE, l.y + gap), Y(-FACE, l.y + gap), 0.026, 0.0016, guide, 0.75)
       }
 
     if (m.terms.pair) bond(g, X, Y, m, k)
@@ -346,7 +358,7 @@ export class Court {
       // The moon itself hides what is behind it of a trail.
       const seen = m.hides(b) ? 1 : a
       // The player's own shots.
-      if (trail && b.dir > 0 && !b.loose && m.rally) {
+      if (trail && !m.hitter(b) && !b.loose && m.rally) {
         if (this.wears.aurora) aurora(g, trail.pts, this.tall, seen)
         if (this.wears.meteor) sparks(g, trail.pts, 0.0135 + b.r, seen, a)
       }
@@ -360,13 +372,14 @@ export class Court {
     if (m.moon) this.skies.moon(g, X(m.moon.x, m.moon.y), Y(m.moon.x, m.moon.y), lit)
 
     this.hazards.shields(g, X, Y, m, [this.you, this.foe], light)
-    if (this.wears.corona) corona(g, X, Y, m.p[0].py + (m.p[0].y - m.p[0].py) * k, m.terms.half, this.you)
+    if (this.wears.corona) corona(g, X, Y, m.p[0].py + (m.p[0].y - m.p[0].py) * k, this.starlings.half(m, 0), this.you)
     m.p.forEach((p, i) => {
       // This player can always feel where their own paddle is.
       g.alpha = dim * Math.max(light(i ? FACE : -FACE, p.y), i ? 0 : 0.3)
-      this.paddle(g, p, i, k, m.terms)
+      this.paddle(g, p, i, k, { ...m.terms, half: this.starlings.half(m, i as 0 | 1) })
     })
     g.alpha = dim
+    this.starlings.birds(g, X, Y, m, m.p.map((p) => p.py + (p.y - p.py) * k) as [number, number], !!this.wears.starling)
     if (this.marked) this.mark(g, m, k)
     if (this.cursor !== null) {
       const t = clamp(this.cursor, -W, W)
@@ -396,7 +409,7 @@ export class Court {
   private mark(g: Gfx, m: Match, k: number) {
     const [p] = m.p
     const y = p.py + (p.y - p.py) * k
-    const { half } = m.terms
+    const half = this.starlings.half(m, 0)
     const u = -FACE - 0.062
     g.line(this.X(u, y - half), this.Y(u, y - half), this.X(u, y + half), this.Y(u, y + half), 0.0022, WHITE, 0.95)
     if (m.wait > 0) g.text('You', this.X(-0.84, y), this.Y(-0.84, y), 18, WHITE, 1, 'center', 500)

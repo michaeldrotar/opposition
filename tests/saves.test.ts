@@ -130,6 +130,13 @@ describe('the database', () => {
     const short = pair(eclipse)
     expect(await sync('cy', { ...short, moves: short.moves.slice(1), theirs: short.theirs.slice(1) })).toMatchObject({ match: 'refused', saved: { cosmetics: {} } })
   })
+  it('gives one for a holiday whose day moves', async () => {
+    const eggs = HOLIDAYS.find(({ id }) => id === 'easter')!.custom
+    for (const [user, day] of [['ada', Date.UTC(2027, 2, 21)], ['bo', Date.UTC(2028, 3, 17)]] as const) {
+      vi.setSystemTime(day)
+      expect(await sync(user, solo(0, { custom: eggs }))).toMatchObject({ match: 'counted', saved: { cosmetics: { starling: true } } })
+    }
+  })
   it('gives no reward that wasn’t earned', async () => {
     const answer = await db.withIdentity({ subject: 'ada' }).mutation(api.saves.sync, { user: 'ada', changes: { cosmetics: { corona: true } }, guest: { id: '1', changes: { cosmetics: { aurora: true } }, won: [], lost: [], codes: ['made up'] } })
     expect(answer!.saved.cosmetics).toEqual({})
