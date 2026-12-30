@@ -1,37 +1,40 @@
 import { changesOf } from '../core/custom'
 import { WEEK, type Week } from '../core/weekly'
 import { away, dayOf, datesOf, followWeeks, pastWeeks, thisWeek, weekOf } from '../net/weeks'
-import { fit, icons, nameIcons } from '../play/tags'
+import { fit, folding, parts } from '../play/tags'
 import { glowOf } from './glow'
 
 /** This week and the past ones, as tiles. The one that somebody points at, focuses or taps shows a match by its rules behind its text. */
 function tile(week: Week) {
   const on = week === thisWeek()
-  // Of all these only one is a stop for the Tab key. The arrow keys go from there to the others.
+  // The arrow keys go from tile to tile.
   const link = (address: string, text: string) => `<a href="${address}" data-stop tabindex="-1">${text}</a>`
-  return `<li><div class="week${on ? ' now' : ''}" data-week="${week.began}">${on ? glowOf(changesOf(week.custom), week.began / WEEK) : ''}
+  const { rows, details } = parts(changesOf(week.custom), dayOf(week))
+  return `<div role="listitem" class="week${on ? ' now' : ''}" data-week="${week.began}"><div class="face">${on ? glowOf(changesOf(week.custom), week.began / WEEK) : ''}
     <time datetime="${dayOf(week)}">${on ? '<em>This week</em> ' : ''}${datesOf(week)}</time>
     <h4>${week.name}</h4>
-    ${icons(changesOf(week.custom))}${week.custom.includes('chaos:on') ? '<p class="twist"></p>' : ''}
-    <p class="about">${week.about}</p>
     ${on ? link('/play?weekly', 'Play it now') : link(`/play?weekly=${dayOf(week)}`, `Play it<span class="hidden">: ${week.name}</span>`)}
-  </div></li>`
+    ${week.custom ? `<div class="icons">${rows}</div>` : ''}${week.custom.includes('chaos:on') ? '<p class="twist"></p>' : ''}
+    <p class="about">${week.about}</p></div>
+    ${week.custom ? details : ''}
+  </div>`
 }
 /** In the place of this week, until it is known. */
-const unknown = () => `<li><div class="week now empty"><time><em>This week</em></time><p class="about" role="status">${away ? 'The challenge can’t be reached right now.' : 'The challenge is on its way.'}</p></div></li>`
+const unknown = () => `<div role="listitem" class="week now empty"><div class="face"><time><em>This week</em></time><p class="about" role="status">${away ? 'The challenge can’t be reached right now.' : 'The challenge is on its way.'}</p></div></div>`
 
 const list = document.getElementById('weeks')!
 let shown = ''
-/** The newest first. The past ones are in two rows that are read column by column. */
+/** The newest first. The past ones are in pairs, one above the other, so that one that gets taller moves only the one below it. */
 function fill() {
   const now = thisWeek()
-  const html = (now ? tile(now) : unknown()) + pastWeeks().map(tile).join('')
+  const past = pastWeeks().map(tile)
+  const html = (now ? tile(now) : unknown()) + past.map((one, i) => (i % 2 ? '' : `<div class="pair">${one}${past[i + 1] ?? ''}</div>`)).join('')
   if (shown === (shown = html)) return
   drop()
   list.innerHTML = html
   fit(list)
   list.scrollLeft = 0
-  stops()[0]?.setAttribute('tabindex', '0')
+  stay(stops()[0])
 }
 
 /** The week that is picked, and what stops its match. */
@@ -51,7 +54,7 @@ async function look(week: HTMLElement) {
   try {
     const live = await import('./live')
     if (picked !== week || !able) return
-    stop = live.show(week, weekOf(+week.dataset.week!)!, (name) => told(week, name), alone)
+    stop = live.show(week.querySelector('.face')!, weekOf(+week.dataset.week!)!, (name) => told(week, name), alone)
   } catch { alone() }
 }
 function pick(week: HTMLElement) {
@@ -83,10 +86,14 @@ document.addEventListener('pointerdown', (e) => { if (!weekAt(e.target)) drop() 
 /** The arrow keys go to the nearest tile on that side. */
 const WAYS: Record<string, [x: number, y: number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 const stops = () => [...list.querySelectorAll<HTMLElement>('[data-stop]')]
-const middle = (stop: HTMLElement) => { const box = weekAt(stop)!.getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2] }
+/** The Tab key stops only at this tile, at its link and at the button for its details. */
+function stay(at?: HTMLElement) {
+  if (at) for (const el of list.querySelectorAll<HTMLElement>('[data-stop], .unfold')) el.tabIndex = weekAt(el) === weekAt(at) ? 0 : -1
+}
+const middle = (stop: HTMLElement) => { const box = stop.closest('.face')!.getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2] }
 list.addEventListener('keydown', (e) => {
   const all = stops()
-  const from = all.indexOf(e.target as HTMLElement)
+  const from = all.findIndex((stop) => weekAt(stop) === weekAt(e.target))
   const way = WAYS[e.key]
   if (from < 0 || (!way && e.key !== 'Home' && e.key !== 'End')) return
   e.preventDefault()
@@ -104,7 +111,7 @@ list.addEventListener('keydown', (e) => {
   }
   to.focus()
 })
-list.addEventListener('focusin', (e) => { const all = stops(); if (all.includes(e.target as HTMLElement)) for (const stop of all) stop.tabIndex = stop === e.target ? 0 : -1 })
+list.addEventListener('focusin', (e) => stay(stops().find((stop) => weekAt(stop) === weekAt(e.target))))
 
 /** For a mouse whose wheel only goes up and down. */
 const turns = [...document.querySelectorAll<HTMLElement>('#turns button')]
@@ -116,8 +123,8 @@ const ends = () => {
 }
 list.addEventListener('scroll', ends, { passive: true })
 new ResizeObserver(() => { fit(list); ends() }).observe(list)
-nameIcons(list, '.week')
+const details = folding(list, '.week')
 
-const update = () => { fill(); ends() }
+const update = () => { fill(); ends(); details.mark() }
 update()
 void followWeeks(update)

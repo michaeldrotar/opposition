@@ -1,28 +1,38 @@
 import type { Change } from '../core/custom'
 import './icons.css'
 
-const said = (name: string, about?: string) => (about ? `${name}. ${about}` : `${name}.`)
-const icon = ({ name, about = '', icon: { draw, width = 24, odd } }: Change, i: number, id: string) =>
-  `<span data-name="${name}" data-about="${about}"${odd ? ' class="odd"' : ''} role="img" aria-label="${said(name, about)}"${id && ` id="${id}-${i}" tabindex="${i ? -1 : 0}"`}><svg viewBox="0 0 ${width} 24" style="--w:${width}" aria-hidden="true">${draw}</svg></span>`
+const said = ({ name, about }: Change) => (about ? `${name}. ${about}` : `${name}.`)
+const sign = ({ icon: { draw, width = 24, odd } }: Change, label = '') =>
+  `<span class="sign${odd ? ' odd' : ''}"${label && ` role="img" aria-label="${label}"`}><svg viewBox="0 0 ${width} 24" style="--w:${width}" aria-hidden="true">${draw}</svg></span>`
 export const namesOf = (changes: Change[]) => changes.map(({ name }) => name).join(', ')
-/** The same with what they do, for a button that has their icons in it. */
-export const saidOf = (changes: Change[]) => changes.map(({ name, about }) => said(name, about)).join(' ')
+
+/** The cards whose details are open. They stay open until somebody closes them, so that nothing moves while one goes through a list. */
+const open = new Set<string>()
 
 /**
  * Changes about the rules as icons: those of the game on one row, and the anomalies on the next.
- * `nameIcons` says what they are, and `fit` leaves out what has no room. With an `id`, which no other
- * ones on the screen have, each can have the focus. Those inside a button go without.
+ * `fit` leaves out what has no room. The button at their end opens the details, which say what
+ * each one is. `id` tells the cards on a screen apart.
  */
-export function icons(changes: Change[], id = '') {
+export function parts(changes: Change[], id: string) {
   const rows = [['Game rules', changes.filter(({ icon }) => !icon.odd)], ['Anomalies', changes.filter(({ icon }) => icon.odd)]] as const
-  return !changes.length ? '' : `<span class="icons">${rows.map(([title, some], n) => !some.length ? '' : `<span role="group" aria-label="${title}">${some.map((change, i) => icon(change, i, id && `${id}-${n}`)).join('')}<span class="rest" data-name role="img"${id && ` id="${id}-${n}-rest" tabindex="-1"`} hidden></span></span>`).join('')}</span>`
+  return {
+    rows: `<div class="rows">${rows.map(([title, some]) => !some.length ? '' : `<span role="group" aria-label="${title}">${some.map((change) => sign(change, said(change))).join('')}<span class="rest" role="img" hidden></span></span>`).join('')}</div>
+      <button class="unfold" data-fold="${id}" aria-expanded="${open.has(id)}" aria-label="Details: ${namesOf(changes)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7l7-7"/></svg></button>`,
+    details: `<ul class="told"${open.has(id) ? '' : ' hidden'}>${rows.flatMap(([, some]) => some).map((change) => `<li>${sign(change)}<span><b>${change.name}</b>${change.about ? ` <small>${change.about}</small>` : ''}</span></li>`).join('')}</ul>`,
+  }
+}
+/** The icons, whose place the details take. */
+export function icons(changes: Change[], id: string) {
+  const { rows, details } = parts(changes, id)
+  return changes.length ? `<div class="icons">${rows}${details}</div>` : ''
 }
 
 /** Show as many icons as fit on each row, and how many more there are. */
 export function fit(root: HTMLElement) {
-  for (const row of root.querySelectorAll<HTMLElement>('.icons > *')) {
+  for (const row of root.querySelectorAll<HTMLElement>('.rows > *')) {
     const rest = row.querySelector<HTMLElement>('.rest')!
-    const all = [...row.querySelectorAll<HTMLElement>('[data-name]')].filter((el) => el !== rest)
+    const all = [...row.querySelectorAll<HTMLElement>('.sign')]
     for (const el of all) el.hidden = false
     rest.hidden = true
     const end = row.getBoundingClientRect().right + 0.5
@@ -38,94 +48,73 @@ export function fit(root: HTMLElement) {
   }
 }
 
+/** What opens the details with a keyboard, for whoever uses one. */
+const key = () => (document.activeElement?.matches(':focus-visible') ? '<kbd>I</kbd>' : '')
+
 /**
- * Say what the icon is that somebody points at, focuses or taps. If something else in its `card`
- * has the focus of a keyboard or controller, that's all the icons there: with what they do as
- * long as there is room for it, or else only their names and the `hint`, which says how to `explain`.
+ * Open and close the details of the cards in `root`, with their buttons or, for the one that has
+ * the focus, with `I`. That one’s button shows the `hint`. `scroller` is what scrolls them up and down.
  */
-export function nameIcons(root: HTMLElement, card: string, hint = () => '') {
-  const tip = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tip', hidden: true, ariaHidden: 'true' }))
-  /** An icon, or the `.icons` of a card. */
-  let named: HTMLElement | null = null
-  const iconAt = (target: EventTarget | null) => (target as Element | null)?.closest<HTMLElement>('.icons [data-name]') ?? null
-  const shownIn = (el: Element | null) => [...el?.closest('.icons')?.querySelectorAll<HTMLElement>('[data-name]:not([hidden])') ?? []]
-
-  function show(el: HTMLElement | null) {
-    named?.removeAttribute('data-told')
-    named = el
-    tip.hidden = !el
-    if (!el) return
-    const whole = el.matches('.icons')
-    const parts = whole ? [...el.querySelectorAll<HTMLElement>('[data-name]:not(.rest)')] : el.matches('.rest') ? [...el.parentElement!.querySelectorAll<HTMLElement>('[data-name][hidden]')] : [el]
-    const fill = (full: boolean) => {
-      tip.className = parts.length < 2 ? 'tip' : full ? 'tip many' : 'tip many names'
-      tip.innerHTML = parts.map(({ dataset: { name, about }, className, firstElementChild }) => `<p>${parts.length < 2 ? '' : `<span class="${className}" data-name>${firstElementChild!.outerHTML}</span>`}<span><b>${name}</b>${full && about ? ` <small>${about}</small>` : ''}</span></p>`).join('') + (whole && !full ? hint() : '')
-    }
-    // Beside a card, or above or below an icon, but never on top of it.
-    const { left, right, top, bottom } = (whole ? el.closest(card)! : el).getBoundingClientRect()
-    const most = whole ? innerHeight * 0.6 : innerHeight
-    const sides = [
-      ...(whole ? [{ w: innerWidth - right - 14, h: most, x: () => right + 8, y: () => top }, { w: left - 14, h: most, x: () => left - 8 - tip.offsetWidth, y: () => top }] : []),
-      ...[{ h: top - 14, y: () => top - 8 - tip.offsetHeight }, { h: innerHeight - bottom - 14, y: () => bottom + 8 }].map(({ h, y }) => ({ w: innerWidth, h: Math.min(h, most), x: () => (left + right - tip.offsetWidth) / 2, y })),
-    ]
-    const place = () => sides.find(({ w, h }) => tip.offsetWidth <= w && tip.offsetHeight <= h)
-    fill(true)
-    let side = place()
-    if (!side && parts.length > 1) {
-      fill(false)
-      side = place()
-    }
-    const { x, y } = side ?? sides.at(-1)!
-    const inside = (at: number, room: number) => Math.max(6, Math.min(room - 6, at))
-    tip.style.translate = `${inside(x(), innerWidth - tip.offsetWidth)}px ${inside(y(), innerHeight - tip.offsetHeight)}px`
+export function folding(root: HTMLElement, cards: string, hint: () => string = key, scroller = document.documentElement) {
+  /** The button of the card that has the focus, or else of the game that the whole screen is about, if it is in sight. */
+  function here() {
+    const card = document.activeElement?.closest(cards)
+    const button = card && root.contains(card) ? card.querySelector<HTMLElement>('.unfold') : [...root.querySelectorAll<HTMLElement>('.unfold')].find((el) => !el.closest(cards))
+    if (!button?.checkVisibility()) return null
+    const { top, bottom } = button.getBoundingClientRect()
+    return card || (bottom > view().top && top < view().bottom) ? button : null
   }
-  const focused = (el: Element | null) => show(iconAt(el) ?? (el?.matches('.pad *, :focus-visible') ? el.closest(card)?.querySelector<HTMLElement>('.icons') : null) ?? null)
-  root.addEventListener('pointerover', ({ target, pointerType }) => { if (pointerType !== 'touch') show(iconAt(target)) })
-  // The click may have filled in the screen anew. One without a place is from a keyboard or controller.
-  root.addEventListener('click', ({ clientX, clientY, detail }) => { if (detail) show(iconAt(document.elementFromPoint(clientX, clientY))) })
-  root.addEventListener('focusin', ({ target }) => focused(target as Element))
-  root.addEventListener('focusout', () => show(null))
-  // The focus brings what has it into view, so its name goes along.
-  root.addEventListener('scroll', () => {
+  function view() {
+    const top = scroller === document.documentElement ? 0 : scroller.getBoundingClientRect().top
+    return { top, bottom: top + scroller.clientHeight }
+  }
+  /** The top of it comes first if there is no room for all of it. */
+  function reveal(el: Element) {
+    const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(scroller)
+    const high = view().top + (parseFloat(scrollPaddingTop) || 12)
+    const low = view().bottom - (parseFloat(scrollPaddingBottom) || 12)
+    const { top, bottom } = el.getBoundingClientRect()
+    const by = top < high ? top - high : Math.max(0, Math.min(bottom - low, top - high))
+    if (by) scroller.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  }
+  function turn(button: HTMLElement) {
+    const id = button.dataset.fold!
+    const card = button.closest(cards) ?? button.parentElement!
+    const content = scroller.firstElementChild as HTMLElement
+    const [top, start] = [card.getBoundingClientRect().top, content.offsetTop]
+    const opens = !open.delete(id)
+    if (opens) open.add(id)
+    button.setAttribute('aria-expanded', String(opens))
+    card.querySelector<HTMLElement>('.told')!.hidden = !opens
+    fit(card as HTMLElement)
+    // What is in the middle of its screen would move up as it grows.
+    if (content.offsetTop !== start) Object.assign(scroller.style, { alignItems: 'start', paddingTop: `${start}px` })
+    scroller.scrollTop += card.getBoundingClientRect().top - top
     const at = document.activeElement
-    if (named?.isConnected && (named === at || at?.closest(card)?.contains(named))) focused(at)
-    else show(null)
-  }, { capture: true, passive: true })
-
-  /** Point out one icon. */
-  function tell(el: HTMLElement) {
-    show(el)
-    el.dataset.told = ''
+    reveal(!at || card.contains(at) || at.contains(card) ? card : at)
   }
+  let hinted: HTMLElement | null = null
+  let how = ''
+  function mark() {
+    const button = here()
+    const html = button ? hint() : ''
+    if (html === how && (!html || (button === hinted && button?.querySelector('.how')))) return
+    hinted?.querySelector('.how')?.remove()
+    hinted = button
+    how = html
+    if (html) button!.insertAdjacentHTML('afterbegin', `<span class="how">${html}</span>`)
+  }
+  const toggle = () => { const button = here(); if (button) turn(button) }
+
+  root.addEventListener('click', ({ target }) => { const button = (target as Element).closest<HTMLElement>('.unfold'); if (button) turn(button) })
+  addEventListener('keydown', ({ code, target, repeat, metaKey, ctrlKey, altKey }) => {
+    if (code === 'KeyI' && !repeat && !metaKey && !ctrlKey && !altKey && !(target as Element).matches('input:not([type="range"]), select')) toggle()
+  })
+  for (const type of ['focusin', 'focusout']) document.addEventListener(type, mark)
+  root.addEventListener('scroll', mark, { passive: true })
   return {
-    /** Go through the icons of the card that has the focus, one at a time and then back to all of them, or through a row of icons if one of them has it. From elsewhere, go to the first ones on the screen. */
-    explain() {
-      const at = document.activeElement
-      const icon = iconAt(at)
-      const inside = at?.closest(card)?.querySelector<HTMLElement>('.icons')
-      if (icon) {
-        const all = shownIn(icon)
-        all[(all.indexOf(icon) + 1) % all.length].focus()
-      } else if (inside) {
-        const all = shownIn(inside)
-        const next = all[all.indexOf(named!) + 1]
-        if (next) tell(next)
-        else show(inside)
-      } else {
-        const [first] = shownIn(root.querySelector('.icons'))
-        ;(first?.closest<HTMLElement>(card)?.querySelector('button') ?? first?.closest('button') ?? first)?.focus()
-      }
-    },
-    /** Fill in the screen. If it is the `same` one as before, what is being read stays. */
-    during(fill: () => void, same: boolean) {
-      const { id = '', dataset } = named ?? {}
-      const told = !!dataset && 'told' in dataset
-      show(null)
-      fill()
-      const again = same && id && document.getElementById(id)
-      if (!again || again.hidden) return
-      if (told) tell(again)
-      else show(again)
-    },
+    toggle,
+    /** Say in the right place what opens the details. To be called after the screen was filled in. */
+    mark,
   }
 }
