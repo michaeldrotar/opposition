@@ -1,11 +1,6 @@
 import { MOON, moonAt, randoms, SUN, TICK } from '../core/sim'
 import type { Event } from '../core/holidays'
-import { valentines } from './scenes/valentines'
-import { thanksgiving } from './scenes/thanksgiving'
-import { easter } from './scenes/easter'
-import { moonbow } from './scenes/st-patricks'
-import { firstSnow } from './scenes/first-snow'
-import { calm } from './moving'
+import { calm, film } from './moving'
 
 /**
  * The first screen while a holiday is on, drawn behind its words: a court from edge to edge,
@@ -654,19 +649,17 @@ const plain: Scene = {
   },
 }
 
-const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: firstSnow, 'new-year': midnight, perseids, valentines, thanksgiving, easter, 'st-patricks': moonbow }
+const SCENES: Record<string, Scene> = { halloween: eclipse, 'new-year': midnight, perseids }
 
-/** Draw the holiday behind its words, in `root`. It stands still until it is told to `play`. */
-export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event) {
-  const scene = SCENES[event.id] ?? plain
+/** Draw the holiday behind its words, in `root`. It stands still until it is told to `play`. `own` is its scene if that has a file of its own. */
+export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event, own?: Scene) {
+  const scene = own ?? SCENES[event.id] ?? plain
   const g = canvas.getContext('2d')!
   const back = document.createElement('canvas')
   let view: View | undefined
   const { still, start = still } = scene
   let t = calm.matches ? still : start
   let waiting = start !== still
-  let last = 0
-  let frame = 0
   function size() {
     const { width: w, height: h, left, top } = root.getBoundingClientRect()
     if (!w || !h) return
@@ -698,14 +691,12 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event)
     g.fillStyle = top
     g.fillRect(0, 0, view.w, 110)
   }
-  function step(now: number) {
-    frame = requestAnimationFrame(step)
+  const play = film((_, dt) => {
     // A beginning waits for whoever is still further down.
     if (waiting) { t = start; waiting = root.getBoundingClientRect().top < root.clientHeight / -4 }
-    else t += Math.min(0.05, (now - last) / 1000)
-    last = now
+    else t += Math.min(0.05, dt)
     paint()
-  }
+  })
   const sizes = new ResizeObserver(size)
   sizes.observe(root)
   // This one gets the room that the words leave.
@@ -713,10 +704,5 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event)
   if (field) sizes.observe(field)
   size()
   void document.fonts.ready.then(size)
-  const play = (go: boolean) => {
-    cancelAnimationFrame(frame)
-    last = performance.now()
-    if (go) frame = requestAnimationFrame(step)
-  }
   return { play, stop: () => { play(false); sizes.disconnect() } }
 }

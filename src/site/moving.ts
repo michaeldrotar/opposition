@@ -2,6 +2,24 @@ import { PAUSE, PLAY } from '../play/icons'
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
+/** Calls `draw` for every frame while it is told to go, with the seconds since the last one. */
+export function film(draw: (now: number, dt: number) => void) {
+  let frame = 0
+  let last = 0
+  const step = (now: number) => {
+    frame = requestAnimationFrame(step)
+    const dt = (now - last) / 1000
+    last = now
+    draw(now, dt)
+  }
+  return (go: boolean) => {
+    if (go === !!frame) return
+    cancelAnimationFrame(frame)
+    last = performance.now()
+    frame = go ? requestAnimationFrame(step) : 0
+  }
+}
+
 /**
  * Make a button of a picture that moves, to pause and play it. `move` is told when to, which is never while it is out of sight.
  * As on a video, an icon in the middle of `spot` shows what a press did, and a play icon stays while it is paused. With reduced motion it starts so.

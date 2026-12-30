@@ -74,7 +74,7 @@ function courtOf(v: View): Court {
   return { field: { x0: x + slot / 2, x1: x + w - slot / 2, y0: y + big, y1: y + h - big, up: false }, small: v.tall ? 5 : 9, big, long: v.tall ? Math.min(h * 0.27, w * 0.32) : h * 0.25, slot }
 }
 
-/** The night under the snow, the snow itself, and what is cut out of it. Each is as large as the picture. */
+/** The night under the snow, as large as the picture, and what is cut out of the snow and the edge of that, both only as high as the court. */
 const sheet = () => document.createElement('canvas')
 const [night, cut, edge] = [sheet(), sheet(), sheet()]
 function clean(c: HTMLCanvasElement, w: number, h: number) {
@@ -301,8 +301,13 @@ export const firstSnow: Scene = {
       const shut = ease(clamp((age - OPEN) / (GONE - OPEN)))
       track.push({ x, y, r: (size(b.r) + (tall ? 3 : 7)) * (1 - shut), age, n })
     }
-    const c = clean(cut, w * sharp, h * sharp)
-    c.setTransform(sharp, 0, 0, sharp, 0, 0)
+    // The snow is pushed up a little beyond the court.
+    const over = big * 1.5 + 24
+    const top = Math.floor((field.y0 - over) * sharp)
+    const high = Math.ceil((field.y1 + over) * sharp) - top
+    const pixel = h / night.height
+    const c = clean(cut, w * sharp, high)
+    c.setTransform(sharp, 0, 0, sharp, 0, -top)
     c.lineCap = 'round'
     c.fillStyle = c.strokeStyle = '#fff'
     c.beginPath()
@@ -332,8 +337,8 @@ export const firstSnow: Scene = {
       c.fill()
     }
     // A bright edge where it is pushed up, and the shadow of that.
-    const put = (picture: HTMLCanvasElement, x = 0, y = 0) => g.drawImage(picture, x, y, w, h)
-    const e = clean(edge, w * sharp, h * sharp)
+    const put = (picture: HTMLCanvasElement, x = 0, y = 0) => g.drawImage(picture, x, y + top * pixel, w, high * pixel)
+    const e = clean(edge, w * sharp, high)
     const tint = (color: string) => { e.globalCompositeOperation = 'source-over'; e.clearRect(0, 0, edge.width, edge.height); e.drawImage(cut, 0, 0); e.globalCompositeOperation = 'source-in'; e.fillStyle = color; e.fillRect(0, 0, edge.width, edge.height) }
     const rim = tall ? 1.6 : 3.4
     g.globalCompositeOperation = 'source-over'
@@ -351,7 +356,7 @@ export const firstSnow: Scene = {
     e.globalCompositeOperation = 'destination-out'
     e.drawImage(cut, (tall ? 2 : 5) * sharp, (tall ? 2.4 : 6) * sharp)
     c.globalCompositeOperation = 'source-in'
-    c.drawImage(night, 0, 0)
+    c.drawImage(night, 0, -top)
     c.globalCompositeOperation = 'source-atop'
     c.drawImage(edge, 0, 0)
     put(cut)
