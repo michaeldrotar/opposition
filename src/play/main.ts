@@ -537,6 +537,9 @@ function start() {
       <div class="pulse"></div>
     </section>`
     const open = (games ?? []).filter((g) => g.custom && !g.mode && g.id !== online?.link.room?.id)
+    // Their own lobby is there too, but it is not one to join, so it neither counts nor goes by the filter.
+    const own = waiting() && hosted && !hostedSort
+    const closed = own && way === 'private' ? 'Only a friend with your link or code can join.' : ''
     const list = open.filter((g) => fits(g.custom, filter))
     if (filtering) return `
     <section class="card menu rules">${back}
@@ -545,15 +548,16 @@ function start() {
       ${kept('Favorites', saved.favorites, 'like', filter, false)}${filterForm(filter)}
       <div class="go"><div class="row"><button data-do="sifted" data-first class="main">${games ? `Show ${list.length} game${list.length === 1 ? '' : 's'}` : 'Show games'}</button></div></div>
     </section>`
-    const none = !reached ? 'The open games can’t be reached. Trying again…' : !games ? 'Looking for open games…' : list.length || filter ? '' : 'Nobody has a custom game open right now. Yours would be the first.'
+    const none = !reached ? 'The open games can’t be reached. Trying again…' : !games ? 'Looking for open games…' : list.length || filter ? '' : own ? 'Nobody else has a custom game open right now.' : 'Nobody has a custom game open right now. Yours would be the first.'
     const nothing = !none && !list.length
     return `
     <section class="card menu">${back}
       <h2>Custom</h2>
       <div class="ways"><button data-do="custom" data-first class="main">${ICON.add}<b>Create a game</b><small>Choose the rules, then open it to anybody or a friend</small></button></div>
       <h3 class="title games">Open games<span role="status">${filter && open.length ? `${list.length} of ${open.length}` : list.length ? `${list.length} to join` : ''}</span></h3>
+      ${own ? `<div class="ranks"><div class="game own" style="--c:${colorOf(saved.name)};--s:16px"><button data-do="lobby" aria-label="Your lobby: ${namesOf(changesOf(hosted))}. ${closed}"><i></i><b>${saved.name}</b><em>Your lobby</em></button>${closed && `<p>${closed}</p>`}${chips(hosted, undefined, undefined, 'own')}</div></div>` : ''}
       ${filter || open.length ? `<div class="sift">${filter ? '<b>Only games with</b>' : ''}${open.length ? `<button data-do="filter">${ICON.filter}${filter ? 'Change' : 'Filter'}</button>` : ''}${filter ? `${nothing ? '' : '<button data-do="clear" class="link">Clear</button>'}${icons(siftedBy(filter), 'filter')}` : ''}</div>` : ''}
-      <div role="status">${nothing ? `<div class="nothing">${ICON.filter}<b>Sorry, no games match your filter</b><div class="row"><button data-do="clear" class="main">Clear the filter</button><button data-do="make">Set up a game like this</button></div><p>It opens the form with your filter’s settings filled in.</p></div>` : `<p>${none}</p>`}</div>
+      <div role="status">${nothing ? `<div class="nothing">${ICON.filter}<b>Sorry, no ${own ? 'other ' : ''}games match your filter</b><div class="row"><button data-do="clear" class="main">Clear the filter</button><button data-do="make">Set up a game like this</button></div><p>It opens the form with your filter’s settings filled in.</p></div>` : `<p>${none}</p>`}</div>
       <div class="ranks">${list.map((g) => `<div class="game" style="--c:${colorOf(g.name)};--s:16px"><button data-join="${g.id}" aria-label="Join ${g.name}: ${namesOf(changesOf(g.custom))}"><i></i><b>${g.name}</b><em>Join</em></button>${chips(g.custom, undefined, undefined, g.id)}</div>`).join('')}</div>
     </section>`
   }
