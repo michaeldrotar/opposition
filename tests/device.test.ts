@@ -4,11 +4,11 @@ import { deviceOf, due, keepDevice } from '../src/play/device'
 it('keeps what is set on a device, and starts with everything off', () => {
   const all = new Map<string, string>()
   const box = { getItem: (k: string) => all.get(k) ?? null, setItem: (k: string, v: string) => void all.set(k, v) } as Storage
-  expect(deviceOf(box)).toEqual({ limit: false })
-  keepDevice(box, { limit: true })
-  expect(deviceOf(box)).toEqual({ limit: true })
+  expect(deviceOf(box)).toEqual({ limit: false, heard: false })
+  keepDevice(box, { limit: true, heard: true })
+  expect(deviceOf(box)).toEqual({ limit: true, heard: true })
   for (const key of all.keys()) all.set(key, 'broken')
-  expect(deviceOf(box)).toEqual({ limit: false })
+  expect(deviceOf(box)).toEqual({ limit: false, heard: false })
 })
 
 it.each([60, 120, 240])('draws about 30 frames a second on a screen that shows %i', (rate) => {

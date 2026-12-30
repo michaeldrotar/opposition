@@ -32,6 +32,8 @@ To record the videos in [`public/media`](public/media) again, run `npm i --no-sa
 
 What moves behind the menus and on the front page skips frames on a screen that shows 120 a second or more. **Limit frame rate in background**, a setting that is off by default, draws 30 frames a second while the page has no focus, in matches too. Everything else goes on at its full rate, so online matches play out the same.
 
+Without focus the game is silent, except for the chime when a player has been found. **Play sound in background**, also off by default, keeps the sound on, on a hidden page too.
+
 The gear for the settings is at the top right of every screen, and during a match the pause button is next to it. While the match is paused, it’s a play button that resumes. The pointer stays visible over the court, unless a controller is in use and the paddle follows the mouse.
 
 Opening the settings during a match pauses it, and closing them leads to the pause menu. They turn the sound and earned rewards on or off, pick another name for online play and list the controls. With a mouse they also set whether the paddle follows it, which is the default. A click on the court boosts either way. On a touch screen they also set the side of the Boost button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
