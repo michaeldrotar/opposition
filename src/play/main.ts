@@ -1253,8 +1253,8 @@ function start() {
   const WAYS: Record<string, Step> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' }
   const escape = () => { if (mode === 'pause' && !inSettings) does.resume(); else goBack() }
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown', ...(e.target.type === 'range' ? ['KeyI'] : [])].includes(e.code))) return
-    if (e.code === 'KeyM') return $('mute').click()
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown', ...(e.target.type === 'range' ? ['KeyI', 'KeyM'] : [])].includes(e.code))) return
+    if (e.code === 'KeyM') return void (e.repeat || $('mute').click())
     if (e.code === 'KeyI' && mode !== 'play' && !e.repeat) return details.toggle()
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (e.repeat) return
