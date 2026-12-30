@@ -22,20 +22,20 @@ describe('the weeks', () => {
     const began = Date.parse('2027-02-28T00:00:00Z')
     expect(await Promise.all([begin(), begin(), begin()])).toEqual([began, began, began])
     const all = await list()
-    expect(all.map(agoOf)).toEqual(Array.from({ length: 14 }, (_, ago) => ago))
+    expect(all.map(agoOf)).toEqual(Array.from({ length: 13 }, (_, ago) => ago))
     for (const { began: _, ...rule } of all) expect(CHALLENGES).toContainEqual(rule)
     vi.setSystemTime(began + WEEK - 1)
     await begin()
     expect(await list()).toEqual(all)
     vi.setSystemTime(began + WEEK)
     await begin()
-    expect(await list()).toEqual([expect.objectContaining({ began: began + WEEK }), ...all.slice(0, 13)])
+    expect(await list()).toEqual([expect.objectContaining({ began: began + WEEK }), ...all.slice(0, 12)])
   })
   it('get what is missing between them', async () => {
     const kept = [await recorded(db, 'Nebula'), await recorded(db, 'Moonwalk', 5)]
     await begin()
     const all = await list()
-    expect(all.map(agoOf)).toEqual(Array.from({ length: 14 }, (_, ago) => ago))
+    expect(all.map(agoOf)).toEqual(Array.from({ length: 13 }, (_, ago) => ago))
     expect([all[0], all[5]]).toEqual(kept)
   })
 })
@@ -44,12 +44,12 @@ const tokens = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222
 const host = (week: number, custom?: string, token = tokens[0]) => db.mutation(games.host, { token, name: 'Red Otter', rules: 1, custom, mode: 'weekly', week })
 
 describe('a weekly match', () => {
-  it.each([0, 1, 13])('can be played %i weeks later', async (ago) => {
+  it.each([0, 1, 12])('can be played %i weeks later', async (ago) => {
     const { custom, began } = await recorded(db, 'Moonwalk', ago)
     expect(await host(began)).toMatchObject({ custom, mode: 'weekly', week: began })
   })
   it('is refused for an older week, or for none', async () => {
-    const { began, custom } = await recorded(db, 'Moonwalk', 14)
+    const { began, custom } = await recorded(db, 'Moonwalk', 13)
     for (const week of [began, began + WEEK]) expect(await host(week, custom)).toEqual({ status: 'past' })
   })
   it('goes by the rules that the game still has, and by those of the week, whatever the page believes', async () => {

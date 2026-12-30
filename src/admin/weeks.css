@@ -1,101 +1,176 @@
-/* Beside the studio's own admin.css. */
+@import '../site/moving.css';
+
+/* The look of the game, whose form for rules is in play/rules.css. */
+:root {
+  --bg: #04060d;
+  --ice: var(--tint);
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.45 'Outfit Variable', system-ui, sans-serif;
+}
+main {
+  max-width: 1400px;
+  margin: auto;
+  padding: 24px max(16px, 4vw);
+}
+[hidden] {
+  display: none !important;
+}
+#list h1 {
+  margin: 14px 0 8px;
+}
+p {
+  color: var(--dim);
+}
+a {
+  color: var(--tint);
+}
+.button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(140, 160, 230, 0.1);
+  color: var(--ink);
+  text-decoration: none;
+}
+.button:hover {
+  background: rgba(140, 160, 230, 0.2);
+}
+
+#list {
+  max-width: 760px;
+  margin: auto;
+}
+#weeks {
+  margin-top: 20px;
+  list-style: none;
+}
+/* The name and the text, with the rules beside them. */
 #weeks li {
-  padding: 14px 0 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 2px 24px;
+  align-items: start;
+  margin-top: 8px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(140, 160, 230, 0.05);
+}
+#weeks li > * {
+  grid-column: 1;
+}
+#weeks time {
+  color: var(--dim);
+  font-size: 14px;
 }
 #weeks h2 {
-  margin: 0;
+  font-size: 24px;
 }
-time,
-.rules,
-small {
-  color: #b9b5ab;
+#weeks :is(.icons, .plain) {
+  grid-area: 1 / 2 / span 3;
+}
+#weeks .row {
+  grid-area: 4 / 1 / auto / span 2;
+  justify-content: start;
+  align-items: center;
+  gap: 18px;
+  margin-top: 10px;
+}
+
+/* As in the game, the form stands beside the court, or below it on an upright screen. */
+#editor {
+  display: grid;
+  grid-template-columns: minmax(340px, 480px) minmax(0, 1fr);
+  gap: 0 clamp(24px, 4vw, 64px);
+}
+#editor .rules {
+  grid-area: 1 / 1;
+}
+.beside {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  align-items: center;
+  align-self: start;
+  height: calc(100svh - 48px);
+}
+.court {
+  aspect-ratio: 1.72;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #000;
+}
+.court :is(.preview, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#which {
+  margin: 14px 0 8px;
+}
+#which:focus {
+  outline: none;
+}
+#week label {
+  display: grid;
+  gap: 5px;
+  margin-top: 16px;
+  color: var(--dim);
   font-size: 15px;
 }
-.row {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-button,
-input,
-select {
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 1px solid #6d717d;
-  border-radius: 8px;
-  background: #1f2229;
-  color: inherit;
-  font: inherit;
-}
-button {
-  padding-inline: 20px;
-  font-weight: 700;
-  cursor: pointer;
-}
-button.main {
-  border-color: #ffc83d;
-  background: #ffc83d;
-  color: #15171c;
-}
-dialog {
-  box-sizing: border-box;
-  width: min(640px, 100vw - 16px);
-  max-height: calc(100dvh - 16px);
-  padding: 24px;
-  border: 1px solid #6d717d;
-  border-radius: 14px;
-  background: #15171c;
-  color: inherit;
-}
-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.7);
-}
-#editor h2 {
-  margin: 0;
-}
-label {
-  display: grid;
-  gap: 4px;
-  margin-top: 14px;
-  font-weight: 700;
-}
-label :is(input, select) {
+#week :is(input, select) {
   width: 100%;
-  font-weight: 400;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0a0e1c;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
 }
-fieldset {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
-  gap: 0 20px;
-  margin: 24px 0 0;
-  padding: 0;
-  border: 0;
+#rules {
+  margin-top: 28px;
 }
-legend {
-  padding: 0;
-  font-size: 20px;
-  font-weight: 900;
-}
-#anomalies label {
-  grid-template-columns: auto 1fr;
-  gap: 12px;
-  align-items: start;
-}
-#anomalies input {
-  width: 22px;
-  min-height: 0;
-  height: 22px;
-  margin: 2px 0 0;
-  accent-color: #ffc83d;
-}
-#anomalies label:has(:disabled) {
-  opacity: 0.5;
-}
-small {
-  display: block;
-  font-weight: 400;
+#editor .go {
+  bottom: 0;
+  z-index: 3;
 }
 #wrong {
-  color: #ff9d8a;
+  color: #ffd9a0;
+}
+@media (max-width: 860px) {
+  #weeks li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #weeks :is(.icons, .plain, .row) {
+    grid-area: auto;
+    margin-top: 8px;
+  }
+  #editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #editor .rules {
+    grid-area: auto;
+  }
+  .beside {
+    top: 0;
+    z-index: 3;
+    height: auto;
+    margin: -24px calc(-1 * max(16px, 4vw)) 8px;
+    background: var(--bg);
+  }
+  .court {
+    width: min(100%, 38svh * 1.72);
+    margin: auto;
+    border-radius: 0;
+  }
 }
