@@ -103,7 +103,9 @@ c=pow(clamp(m,0.,1.),vec3(1./1.95)); c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.12); 
 
 const SHADE_HEAD = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform vec4 uCam, uRes; uniform float uT; uniform vec4 uP[12];
+uniform vec4 uCam, uRes; uniform float uT; uniform vec4 uP[12]; uniform sampler2D uSoft;
+/** What soften() has drawn behind this pixel. */
+vec3 soft(){ return texture(uSoft, uv).rgb; }
 /** World position of this pixel. */
 vec2 world(){ vec2 px = vec2(uv.x, 1.-uv.y) * uRes.xy; return (px - uRes.zw) / uCam.z + uCam.xy; }
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -132,7 +134,7 @@ interface TextItem {
 
 export const rgbCss = (c: RGB, a = 1) => {
   const f = (v: number) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.2))
-  return `rgba(${f(c[0])},${f(c[1])},${f(c[2])},${a})`
+  return `rgba(${f(c[0])},${f(c[1])},${f(c[2])},${+a.toFixed(2)})`
 }
 
 export class Gfx {
@@ -166,11 +168,14 @@ export class Gfx {
   private quad: WebGLVertexArrayObject
   private buf: WebGLBuffer
   private hdr!: Target
+  private haze!: Target
+  private hazy = false
   private chain: Target[] = []
   private dpr = 1
   private texts: TextItem[] = []
   private ctx: CanvasRenderingContext2D
-  private textDirty = false
+  /** The text that is on the screen. */
+  private written = ''
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -205,6 +210,8 @@ export class Gfx {
       gl.vertexAttribDivisor(i + 1, 1)
     }
     this.resize()
+    // The text that is there may have been drawn before its font had arrived.
+    document.fonts.addEventListener('loadingdone', () => { this.written = '' })
   }
 
   private link(vs: string, fs: string) {
@@ -263,12 +270,14 @@ export class Gfx {
     const od = Math.min(devicePixelRatio || 1, 2)
     this.over.width = Math.round(w * od)
     this.over.height = Math.round(h * od)
-    for (const t of [this.hdr, ...this.chain])
+    this.written = ''
+    for (const t of [this.hdr, this.haze, ...this.chain])
       if (t) {
         gl.deleteFramebuffer(t.fb)
         gl.deleteTexture(t.tex)
       }
     this.hdr = this.target(this.canvas.width, this.canvas.height)
+    this.haze = this.target(Math.ceil(w / 3), Math.ceil(h / 3))
     this.chain = []
     let cw = this.canvas.width
     let ch = this.canvas.height
@@ -308,6 +317,7 @@ export class Gfx {
     this.t = t
     this.n = 0
     this.alpha = 1
+    this.hazy = false
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr.fb)
     gl.viewport(0, 0, this.hdr.w, this.hdr.h)
     gl.clearColor(0, 0, 0, 1)
@@ -403,6 +413,28 @@ export class Gfx {
    */
   shade(body: string, params: readonly (readonly number[])[] = []) {
     this.flush()
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.haze.tex)
+    this.pass(body, params)
+  }
+
+  /**
+   * The same for clouds and other things without sharp edges, which cost the
+   * most: at a ninth of the pixels of a plain screen. The next `shade` gets
+   * what this has drawn so far from `soft()`.
+   */
+  soften(body: string, params: readonly (readonly number[])[] = []) {
+    const { gl, haze, hdr } = this
+    gl.bindFramebuffer(gl.FRAMEBUFFER, haze.fb)
+    gl.viewport(0, 0, haze.w, haze.h)
+    gl.bindTexture(gl.TEXTURE_2D, null)
+    if (!this.hazy) gl.clear(gl.COLOR_BUFFER_BIT)
+    this.hazy = true
+    this.pass(body, params)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, hdr.fb)
+    gl.viewport(0, 0, hdr.w, hdr.h)
+  }
+
+  private pass(body: string, params: readonly (readonly number[])[]) {
     const gl = this.gl
     let p = this.shades.get(body)
     if (!p) this.shades.set(body, (p = this.link(QUAD_VS, SHADE_HEAD + body)))
@@ -467,7 +499,12 @@ export class Gfx {
   }
 
   private drawText() {
-    if (!this.texts.length && !this.textDirty) return
+    // Less than a tenth of a pixel is no change.
+    const text = JSON.stringify([this.fade.toFixed(3), this.texts], (_, v) => (typeof v === 'number' ? Math.round(v * 20) : v))
+    if (text === this.written) return void (this.texts = [])
+    this.written = text
+    // An empty one still costs something to put on top.
+    this.over.style.visibility = this.texts.length ? '' : 'hidden'
     const c = this.ctx
     const d = this.over.width / this.w
     c.setTransform(d, 0, 0, d, 0, 0)
@@ -481,7 +518,6 @@ export class Gfx {
       c.fillText(t.s, t.x, t.y)
     }
     c.globalAlpha = 1
-    this.textDirty = this.texts.length > 0
     this.texts = []
   }
 }

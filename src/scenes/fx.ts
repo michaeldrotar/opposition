@@ -69,13 +69,16 @@ export class Trail {
   }
 }
 
-/** Soft starfield used behind most scenes. uP[0]: rgb tint, amount. uP[1].x: star density. */
+/** Faint clouds behind everything, for `soften`. uP[0]: rgb tint, amount. */
 export const SPACE = `void main(){
   vec2 p = vec2(uv.x * uRes.x, (1.-uv.y) * uRes.y);
   vec2 q = p / 520.;
   float n = fbm(q*1.3 + uT*.004) ; float m = fbm(q*2.1 - uT*.003 + n*1.5);
-  vec3 c = uP[0].rgb * pow(n*m, 1.6) * uP[0].a;
-  float s = dust(p/26., .10*uP[1].x) + .8*dust(p/15. + 40., .06*uP[1].x);
-  c += vec3(.75,.85,1.) * s * .55;
-  o = vec4(c, 1.);
+  o = vec4(uP[0].rgb * pow(n*m, 1.6) * uP[0].a, 1.);
+}`
+/** Stars, in front of what `soften` has drawn. uP[0].x: how dense they are. */
+export const STARS = `void main(){
+  vec2 p = vec2(uv.x * uRes.x, (1.-uv.y) * uRes.y);
+  float s = dust(p/26., .10*uP[0].x) + .8*dust(p/15. + 40., .06*uP[0].x);
+  o = vec4(soft() + vec3(.75,.85,1.) * s * .55, 1.);
 }`
