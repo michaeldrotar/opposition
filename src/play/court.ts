@@ -1,5 +1,5 @@
 import type { Gfx, RGB } from '../gfx/gfx'
-import { clamp, ease, light, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
+import { clamp, ease, light, mix, near, Particles, scale, SPACE, STARS, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
 import { FACE, lightOn, SUN, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
 import { gapOf } from '../core/pair'
@@ -270,7 +270,7 @@ export class Court {
     if (this.tall) g.fit(0.66, 1.14)
     else g.fit(1.14, 0.66)
     g.bloom = 0.6
-    g.shade(SPACE, [[0.08, 0.144, 0.32, 0.5 * dim], [0.6]])
+    g.soften(SPACE, [[0.08, 0.144, 0.32, 0.5 * dim]])
     g.alpha = dim
     const { open } = m.terms
     const dusk = this.dusk ?? (m.terms.night ? 1 : 0)
@@ -282,7 +282,8 @@ export class Court {
     const light = (x: number, y: number) => 1 - dusk + dusk * (night ? lightOn(lamps, x, y) : 0)
     // Between the flakes, only what matters should move, so the clouds are dark there and hardly show.
     const [clouds, sides] = m.terms.snow ? [[0.05, 0.1, 0.24, 0.3 * dim], 0.08] : [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], 0.25]
-    g.shade(NEBULA, [clouds, [this.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], [...this.you, (sides + this.flash[0]) * dim], [...this.foe, (sides + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
+    g.soften(NEBULA, [clouds, [this.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], [...this.you, (sides + this.flash[0]) * dim], [...this.foe, (sides + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
+    g.shade(STARS, [[0.6]])
     this.fireworks.draw(g, X, Y, m, k + this.late)
     this.skies.snow(g, X, Y)
     this.roses.draw(g, X, Y)
