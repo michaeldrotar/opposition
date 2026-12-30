@@ -30,7 +30,7 @@ To record the videos in [`public/media`](public/media) again, run `npm i --no-sa
 | Settings | Gear | Gear | Esc on the main menu | Left middle button |
 | Details of a game’s rules | Details, at the top | Details, at the top | `I` | Top button |
 
-What moves behind the menus and on the front page skips frames on a screen that shows 120 a second or more.
+What moves behind the menus and on the front page skips frames on a screen that shows 120 a second or more. **Limit frame rate in background**, a setting that is off by default, draws 30 frames a second while the page has no focus, in matches too. Everything else goes on at its full rate, so online matches play out the same.
 
 The gear for the settings is at the top right of every screen, and during a match the pause button is next to it. While the match is paused, it’s a play button that resumes. The pointer stays visible over the court, unless a controller is in use and the paddle follows the mouse.
 
@@ -296,7 +296,8 @@ A player’s name, settings, favorites, recent custom games, the lessons they ha
 - One call sends what is new and gets back how everything stands. There is one when the page opens or comes back after 10 minutes, one 30 seconds after the last change, such as the result of a match, and one when the page goes out of sight with something left to send.
 - A device sends only what was changed on it, so two devices never undo each other’s changes. For the same setting, the last one that arrives counts. Whatever got no answer is sent again under the same ID, and the database takes it once.
 - Signing in adds what somebody had as a guest to their account: favorites, recent games, lessons, results and rewards. An account that has settings already keeps them.
-- Signing out clears all of it from the browser. Whatever couldn’t be sent stays there, unseen, until the same player signs in again.
+- [`src/play/device.ts`](src/play/device.ts) keeps what is set for one device alone, whoever plays on it: what happens in the background. The database never hears of it.
+- Signing out clears the rest from the browser. Whatever couldn’t be sent stays there, unseen, until the same player signs in again.
 
 The database takes the browser’s word for all of this, and only leaves out what makes no sense. Only [ranked matches](#ranked-matches) are checked.
 

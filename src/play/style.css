@@ -313,6 +313,8 @@ body[data-mode='play'] #sheet, body[data-mode='replay']:not(.settings) #sheet { 
 .keys dt { color: var(--dim); }
 .choice ~ .ask { margin-top: 20px; }
 .choice { margin-top: 20px; font-size: 15px; color: var(--dim); }
+/* What a setting does stays on the lines below its name. */
+.choice small { display: block; font-size: 13px; }
 .choice div { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
 .choice button { flex: 0 1 150px; }
 .choice [aria-pressed='true'] { color: var(--ink); border-color: var(--tint); background: color-mix(in srgb, var(--tint) 24%, transparent); }
