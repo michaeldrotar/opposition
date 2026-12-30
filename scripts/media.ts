@@ -19,18 +19,18 @@ interface Shot { seed: number; bots: [number, number]; from: number; secs: numbe
 /** `still` is the second of the film that its picture shows. Without `crf` there is only the picture. */
 interface Film { size: { width: number; height: number }; fps: 30 | 60; crf?: number; still: number; shots: Shot[] }
 const DEMO: Shot[] = [
-  // Three curving Comets.
-  { seed: 174, bots: [5, 6], from: 2261, secs: 2.5, color: '#ff6a4a' },
+  // One curving Comet answers another.
+  { seed: 61, bots: [6, 5], from: 4662, secs: 2.4, color: '#ff6a4a' },
   // A Stall brakes in front of the other paddle.
-  { seed: 71, bots: [5, 6], from: 4075, secs: 2.6, color: '#ffd766' },
+  { seed: 208, bots: [6, 6], from: 8246, secs: 2.6, color: '#ffd766' },
   // A boost across the court to save the point.
-  { seed: 83, bots: [6, 5], from: 3310, secs: 2.1, color: '#ff8fce' },
-  // A Well bends two Comets.
-  { seed: 232, bots: [6, 5], from: 6145, secs: 2.5, color: '#5fe08a' },
+  { seed: 141, bots: [5, 6], from: 2559, secs: 2.1, color: '#ff8fce' },
+  // Two balls at once, and a Comet off the wall.
+  { seed: 70, bots: [6, 5], from: 7829, secs: 2.5, color: '#5fe08a' },
   // Split.
-  { seed: 153, bots: [6, 5], from: 877, secs: 2.3, color: '#ff9a4d' },
+  { seed: 56, bots: [5, 6], from: 6462, secs: 2.4, color: '#ff9a4d' },
   // The last point, at 6:6.
-  { seed: 109, bots: [6, 5], from: 10132, secs: 2.1, color: '#b98aff' },
+  { seed: 13, bots: [6, 5], from: 9017, secs: 2.1, color: '#b98aff' },
 ]
 const ALL = Object.values<Anomaly>(ANOMALIES).filter((m) => m !== ANOMALIES.chaos).map((m) => m.custom)
 const EVERYTHING = ALL.join(', ')
