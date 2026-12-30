@@ -206,6 +206,7 @@ function start() {
     back: () => escape(),
     pause: () => { if (mode === 'play' || mode === 'pause') escape() },
     settings: () => $('gear').click(),
+    explain: () => tips.explain(),
     lost: () => { if (mode === 'play' && ending <= 0 && (online?.duel?.canPause ?? true)) hold() },
   })
   /** The controls for what is in use, wherever they are listed. */
@@ -302,9 +303,10 @@ function start() {
     const top = sheet.scrollTop
     const typing = document.activeElement?.id === 'code'
     const typed = document.querySelector<HTMLInputElement>('#code')
-    sheet.innerHTML = html
-    fit(sheet)
-    $('tip').hidden = true
+    tips.during(() => {
+      sheet.innerHTML = html
+      fit(sheet)
+    }, !fresh)
     sheet.scrollTop = fresh ? 0 : top
     const input = document.querySelector<HTMLInputElement>('#code')
     if (typed && input && !fresh) {
@@ -1194,7 +1196,7 @@ function start() {
     else if (b.dataset.do?.includes(':')) turn(b.dataset.do)
     else if (b.dataset.do) does[b.dataset.do]()
   })
-  nameIcons($('ui'), 'button')
+  const tips = nameIcons($('ui'), '.game, .kept > div, .past > *', () => `<p class="how">${hands.means === 'pad' ? pad.controls().menu[2][1] : '<kbd>I</kbd>'} What each one does</p>`)
   new ResizeObserver(() => fit($('sheet'))).observe($('sheet'))
   $('ui').addEventListener('input', ({ target }) => {
     if (!(target instanceof HTMLInputElement) || target.type !== 'range') return
@@ -1223,6 +1225,7 @@ function start() {
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown'].includes(e.code))) return
     if (e.code === 'KeyM') return $('mute').click()
+    if (e.code === 'KeyI' && mode !== 'play') return tips.explain()
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (e.repeat) return
       if (e.code === 'Escape') escape()

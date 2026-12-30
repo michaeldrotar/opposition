@@ -2,19 +2,33 @@
 :root { --more: #63e6a0; --less: #ffd45e; --none: #ff8f80; --odd: #cda6ff; }
 .icons { --u: 1px; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(4 * var(--u)); text-align: left; }
 .icons > * { display: flex; gap: calc(3 * var(--u)); min-width: 0; }
-.icons [data-name] { flex: none; display: flex; align-items: center; height: calc(28 * var(--u)); padding: 0 calc(3 * var(--u)); border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); border-radius: calc(8 * var(--u)); background: #0c1630; color: var(--ink); }
-.icons svg { flex: none; width: calc(var(--w) * var(--u) * 5 / 6); height: calc(20 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.icons text { fill: currentColor; stroke: none; }
-.icons .more { stroke: var(--more); }
-.icons .less { stroke: var(--less); }
-.icons .none { stroke: var(--none); stroke-width: 2.2; }
-.icons text.more { fill: var(--more); stroke: none; }
-.icons text.less { fill: var(--less); stroke: none; }
-.icons .odd { border-color: color-mix(in srgb, var(--odd) 55%, transparent); }
-.icons .odd svg { color: var(--odd); }
+:is(.icons, .tip) [data-name] { flex: none; display: flex; align-items: center; height: calc(28 * var(--u)); padding: 0 calc(3 * var(--u)); border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); border-radius: calc(8 * var(--u)); background: #0c1630; color: var(--ink); }
+:is(.icons, .tip) svg { flex: none; width: calc(var(--w) * var(--u) * 5 / 6); height: calc(20 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:is(.icons, .tip) text { fill: currentColor; stroke: none; }
+:is(.icons, .tip) .more { stroke: var(--more); }
+:is(.icons, .tip) .less { stroke: var(--less); }
+:is(.icons, .tip) .none { stroke: var(--none); stroke-width: 2.2; }
+:is(.icons, .tip) text.more { fill: var(--more); stroke: none; }
+:is(.icons, .tip) text.less { fill: var(--less); stroke: none; }
+:is(.icons, .tip) .odd { border-color: color-mix(in srgb, var(--odd) 55%, transparent); }
+:is(.icons, .tip) .odd svg { color: var(--odd); }
 .icons .rest { border-color: transparent; background: none; color: var(--dim); font-size: calc(14 * var(--u)); }
-.icons [data-name]:hover { border-color: currentColor; }
+.icons :is([data-name]:hover, [data-told]) { border-color: currentColor; }
 .icons [hidden] { display: none; }
-/* The name of an icon. */
-#tip { position: fixed; z-index: 9; left: 0; top: 0; width: max-content; max-width: min(340px, 100vw - 12px); padding: 3px 10px 4px; border: 1px solid #9fc3ff; border-radius: 8px; background: #101c38; color: #dfe6ff; font-size: 14px; line-height: 1.4; text-wrap: balance; pointer-events: none; }
+.icons [data-told] { outline: 3px solid #fff; outline-offset: 1px; }
+/* What an icon means, or all of those on a card. */
+#tip { --u: 0.9px; --tint: #9fc3ff; position: fixed; z-index: 9; left: 0; top: 0; width: max-content; max-width: min(290px, 100vw - 12px); padding: 6px 11px 7px; border: 1px solid #9fc3ff; border-radius: 10px; background: #101c38; color: #dfe6ff; font-size: 15px; line-height: 1.35; pointer-events: none; }
 #tip[hidden] { display: none; }
+#tip p { display: flex; gap: 9px; margin: 0; }
+#tip :is(b, small) { display: block; }
+#tip b { font-weight: 600; color: #fff; }
+#tip small { font-size: 14px; color: #c3cef2; text-wrap: pretty; }
+#tip.many { max-width: min(350px, 100vw - 12px); padding: 10px 12px; }
+#tip.many:not(.names) p + p { margin-top: 9px; }
+#tip.many:not(.names) [data-name] { justify-content: center; width: 38px; }
+#tip.names { max-width: min(420px, 100vw - 12px); }
+#tip.names:not([hidden]) { display: flex; flex-wrap: wrap; gap: 7px 14px; }
+#tip.names p { align-items: center; }
+#tip.names b { font-weight: 500; }
+#tip .how { width: 100%; padding-top: 7px; border-top: 1px solid #2c3963; }
+#tip kbd { min-width: 24px; border: 1px solid #9fc3ff; border-radius: 6px; font: inherit; text-align: center; }

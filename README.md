@@ -28,6 +28,7 @@ To record the videos in [`public/media`](public/media) again, run `npm i --no-sa
 | Boost | Click | Boost button, or tap with a second finger | Space | Bottom button, or any shoulder button |
 | Pause | Button | Button | Esc or P | Right middle button |
 | Settings | Gear | Gear | | Left middle button |
+| What icons mean | Point | Tap | `I` | Top button |
 
 The gear for the settings is at the top right of every screen, and during a match the pause button is next to it. While the match is paused, it’s a play button that resumes. The pointer stays visible over the court, unless a controller is in use.
 
@@ -39,7 +40,7 @@ Opening the settings during a match pauses it, and closing them leads to the pau
 
 Any controller that the browser gives the [standard mapping](https://w3c.github.io/gamepad/#remapping) works, from the moment a button is pressed. [`src/play/pad.ts`](src/play/pad.ts) reads it and [`src/play/focus.ts`](src/play/focus.ts) moves the focus.
 
-- In menus the left stick or d-pad moves the focus, the bottom button selects and the right one goes back. On Nintendo controllers it’s the other way round, as on their consoles. The right stick scrolls. The game shows buttons by their place, because every brand has other names for them.
+- In menus the left stick or d-pad moves the focus, the bottom button selects and the right one goes back. On Nintendo controllers it’s the other way round, as on their consoles. The right stick scrolls. The top button explains the icons of a game’s rules, and the top of the screen says so wherever there are any. The game shows buttons by their place, because every brand has other names for them.
 - Left and right go through everything on the screen in order, and up and down from row to row, with the lobby, sound, pause and settings buttons at the top. On a slider, left and right change it.
 - The game goes by whatever was used last: controller, mouse, touch or keyboard. In a menu, the first press on a controller only shows where the focus is.
 - The further the stick leans, the faster the paddle goes, up to the speed of a key. On an upright court left and right move it.
@@ -233,12 +234,12 @@ The moving pictures on the front page are the video or the scene of a holiday, t
 
 - Using a boost leaves the others in store. They come back one after the other, 11 seconds each. The ring behind the paddle and on the Boost button has a part for each.
 - The speed of a paddle is the same for a mouse, a finger, keys and a controller. A faster one gets further before it tires. With keys or a d-pad, a fast paddle takes a quarter of a second to reach its speed, so that a tap moves it only a little.
-- Wherever a game’s rules show, on the custom and the weekly screens and on the front page, they are icons on two rows: the game rules in the order of the form, and then the anomalies. A row without any is left out. Green arrows and numbers are more than usual, yellow ones less, and a red cross is none. Anomalies are violet, and one icon stands for all of them together. Pointing at an icon, focusing or tapping it says its name. With the focus on a button that has icons in it, all of their names show. A row that is too long ends with how many more there are. [`src/play/tags.ts`](src/play/tags.ts) does that.
+- Wherever a game’s rules show, on the custom and the weekly screens and on the front page, they are icons on two rows: the game rules in the order of the form, and then the anomalies. A row without any is left out. Green arrows and numbers are more than usual, yellow ones less, and a red cross is none. Anomalies are violet, and one icon stands for all of them together. A row that is too long ends with how many more there are. Pointing at an icon, focusing or tapping it says its name and, unless that says enough, what it does. With the focus of a keyboard or controller on a game or a week, a list beside it says that about all of its icons. If that would take more than 60% of the height of the window, it has only the names. `I` or the top button of a controller then goes through the icons one at a time, and from anywhere else to the first ones on the screen. Screen readers get the same texts. [`src/play/tags.ts`](src/play/tags.ts) does that.
 - A rematch keeps the rules.
 - Custom matches don't count in the results against bots, and ranked matches are never custom.
 - Bots play by the same rules.
 
-[`src/core/custom.ts`](src/core/custom.ts) lists the choices with their names and icons and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
+[`src/core/custom.ts`](src/core/custom.ts) lists the choices with their names, texts and icons and turns them into text such as `points:9, ball:135, stars:twin`, which holds only what differs from the standard game. Anything else in it counts as standard. That text travels with a hosted game and is what gets counted. `termsOf` in [`src/core/sim.ts`](src/core/sim.ts) says what each choice does.
 
 [`src/core/powerups.ts`](src/core/powerups.ts) lists the power-ups with their names, texts, colours and icons, for the court and the front page. [`src/core/anomalies.ts`](src/core/anomalies.ts) does the same for the anomalies. A new one needs a line there, a choice in `custom.ts` and what that does in `termsOf`. Chaos then picks it too. Whatever drifts over the court goes by the time since the serve, so that landing marks and bots know where it will be. [`src/play/hazards.ts`](src/play/hazards.ts) draws slow zones, the twister, shields and the flames of Runaway. [`src/play/rules.ts`](src/play/rules.ts) draws the screen.
 

@@ -3,7 +3,7 @@ import type { Hands } from './hands'
 import { fromStudio } from '../net/studio'
 
 /** The buttons of the standard mapping, by where they are: the four on the right, those on the shoulders, the two in the middle and the d-pad. */
-const BOTTOM = 0, RIGHT = 1, SHOULDERS = [4, 5, 6, 7], VIEW = 8, MENU = 9, DPAD: Record<Way, number> = { up: 12, down: 13, left: 14, right: 15 }
+const BOTTOM = 0, RIGHT = 1, TOP = 3, SHOULDERS = [4, 5, 6, 7], VIEW = 8, MENU = 9, DPAD: Record<Way, number> = { up: 12, down: 13, left: 14, right: 15 }
 
 /** A stick at rest is never quite in the middle, and few reach the very end. */
 const REST = 0.18, FULL = 0.92
@@ -24,7 +24,7 @@ export const buttonsOf = (id: string) => (/057e|nintendo|joy-con|^pro controller
 
 const glyph = (label: string, inside: string) => `<svg class="glyph" viewBox="0 0 24 24" role="img" aria-label="${label}">${inside}</svg>`
 /** One of the four buttons on the right, by its place: every brand has other letters or shapes on them. */
-const face = (button: number) => glyph(button === BOTTOM ? 'Bottom button' : 'Right button', [[12, 19], [19, 12], [5, 12], [12, 5]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3.600"${i === button ? ' class="on"' : ''}/>`).join(''))
+const face = (button: number) => glyph(`${button === BOTTOM ? 'Bottom' : button === TOP ? 'Top' : 'Right'} button`, [[12, 19], [19, 12], [5, 12], [12, 5]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3.600"${i === button ? ' class="on"' : ''}/>`).join(''))
 /** One of the two small buttons in the middle. */
 const middle = (button: number) => glyph(button === MENU ? 'Right middle button' : 'Left middle button', [VIEW, MENU].map((b, i) => `<rect x="${2 + i * 11}" y="8.500" width="9" height="7" rx="3.500"${b === button ? ' class="on"' : ''}/>`).join(''))
 
@@ -35,6 +35,8 @@ interface Game {
   back: () => void
   pause: () => void
   settings: () => void
+  /** Say what the icons mean. */
+  explain: () => void
   /** The controller that was in use is gone. */
   lost: () => void
 }
@@ -72,7 +74,7 @@ export class Pad {
     const { select, back } = buttonsOf(this.used?.id ?? '')
     return {
       pad: [['Move', 'Left stick or d-pad'], ['Boost', `${face(BOTTOM)} or shoulder button`], ['Pause', middle(MENU)], ['Settings', middle(VIEW)]],
-      menu: [['Select', face(select)], ['Back', face(back)]],
+      menu: [['Select', face(select)], ['Back', face(back)], ['What icons mean', face(TOP)]],
     }
   }
   /** Some controller can vibrate, as far as the browser knows. */
@@ -163,6 +165,7 @@ export class Pad {
       if (el instanceof HTMLInputElement && el.type !== 'range') void this.type(el)
       else focus.press()
     }
+    if (pressed[TOP] && !fresh) this.game.explain()
     const scroll = steer(used!.axes[3] ?? 0)
     if (scroll) document.getElementById('sheet')!.scrollTop += scroll * 16
     if (!this.game.playing()) focus.keep()

@@ -6,6 +6,9 @@ html, body { font: 400 16px/1.45 'Outfit Variable', system-ui, sans-serif; color
 #ui :is(button, a, input, [data-name]) { pointer-events: auto; }
 /* The focus of a controller is all that says where one is, so it stands out more. A mouse that rests stays out of the way. */
 .pad :focus { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 3px #060a18, 0 0 22px 6px var(--tint); }
+/* Around a whole game, to leave its icons free. */
+.pad .game:has(> button:focus) { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 22px 6px var(--tint); }
+.pad .game > button:focus { outline: none; box-shadow: none; }
 /* Next to the edge there is no room around a button. */
 .pad :is(#bar, .title) :focus { outline-offset: -2px; }
 .pad, .pad * { cursor: none !important; }
@@ -73,6 +76,10 @@ body:not([data-mode='play']) #hint, body:not([data-mode='replay']) #film { displ
 @media (min-width: 1100px) { body[data-mode='play']:not(.touch, .waiting) #legend { display: flex; } }
 @media (min-width: 1400px) { body[data-mode='play']:not(.touch) #legend { display: flex; } }
 @media (min-width: 900px) { .pad:not([data-mode='play'], .waiting) #legend { display: flex; } }
+/* Above the court, with room for the lobby on its right. */
+@media (min-width: 900px) and (min-aspect-ratio: 11/10) { .lobby #legend { left: calc(clamp(340px, 38%, 540px) + 24px); translate: none; } }
+@media (min-width: 1280px) and (min-aspect-ratio: 11/10) { .lobby.pad #legend { display: flex; } }
+.pad:not([data-mode='play'], :has(#sheet .icons)) #legend div:nth-child(3) { display: none; }
 .glyph { width: 1.5em; height: 1.5em; margin-right: 2px; vertical-align: -0.4em; fill: none; stroke: var(--dim); stroke-width: 1.4; }
 .glyph .on { fill: #fff; stroke: #fff; }
 #count { position: absolute; inset: 0; display: grid; place-items: center; }

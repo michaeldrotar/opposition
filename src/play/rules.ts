@@ -1,6 +1,5 @@
 import { BASICS, choicesOf, customOf, moot, OPTIONS, partOf, readOptions, writeOptions, type Option } from '../core/custom'
 import { ANOMALIES, type Anomaly } from '../core/anomalies'
-import { about } from './weekly'
 import './rules.css'
 
 /** The screen that sets the rules of a custom game. It turns one text, such as `points:9, stars:twin`, into the next. */
@@ -48,7 +47,7 @@ export function rulesForm(text: string) {
   return part('rules', BASICS.map((key) => (key === 'points' ? slider : row)(key, o[key])).join('')) + part('anomalies', Object.entries<Anomaly>(ANOMALIES).map(([id, anomaly]) => {
     const [key, value] = partOf(anomaly)
     const lost = idle.includes(key)
-    return tile(`anomaly:${id}`, !lost && o[key] === value, lost, anomaly.icon, anomaly.name, lost ? 'Needs power-ups.' : about(anomaly))
+    return tile(`anomaly:${id}`, !lost && o[key] === value, lost, anomaly.icon, anomaly.name, lost ? 'Needs power-ups.' : anomaly.about)
   }).join(''), `<button data-do="reset:anomalies" class="usual"${off(plain)} aria-label="${plain ? 'At' : 'Back to'} the default: none">${icon(plain ? '<path d="M5 12.500l4.500 4.500L19 7.500"/>' : '<path d="M4.500 5v5h5M5 10a8 8 0 1 1-1 5"/>')}Default: none</button>`)
 }
 
