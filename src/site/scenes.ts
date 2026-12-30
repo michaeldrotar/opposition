@@ -3,6 +3,7 @@ import type { Event } from '../core/holidays'
 import { valentines } from './scenes/valentines'
 import { thanksgiving } from './scenes/thanksgiving'
 import { easter } from './scenes/easter'
+import { moonbow } from './scenes/st-patricks'
 
 /**
  * The first screen while a holiday is on, drawn behind its words: a court from edge to edge,
@@ -63,7 +64,7 @@ export function stars(g: G, { w, h }: View, n: number, color = '#ffffff', seed =
   g.globalAlpha = 1
 }
 /** Land from edge to edge. `top` says how high it is, from 0 to 1 across the picture. */
-function land(g: G, { w, h }: View, color: string | CanvasGradient, top: (k: number) => number) {
+export function land(g: G, { w, h }: View, color: string | CanvasGradient, top: (k: number) => number) {
   g.fillStyle = color
   g.beginPath()
   g.moveTo(0, h)
@@ -721,7 +722,7 @@ const plain: Scene = {
   },
 }
 
-const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids, valentines, thanksgiving, easter }
+const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids, valentines, thanksgiving, easter, 'st-patricks': moonbow }
 
 /** Draw the holiday behind its words, in `root`. It stands still until it is told to `play`. */
 export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event) {

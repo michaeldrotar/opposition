@@ -1,0 +1,126 @@
+/* Moonbow: the name bends over the rainbow, and the words are below it and on the lake. */
+.st-patricks {
+  --go: #ffce4a;
+  --on: #1d2a05;
+}
+.st-patricks .bill {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  color: #effff4;
+}
+.st-patricks .sign {
+  position: relative;
+  justify-self: center;
+  width: min(84vw, 116svh, 1240px);
+}
+.st-patricks h2 {
+  line-height: 0;
+  letter-spacing: -0.02em;
+}
+.st-patricks h2 svg {
+  width: 100%;
+  overflow: visible;
+}
+.st-patricks h2 .tall {
+  display: none;
+}
+.st-patricks h2 path {
+  fill: none;
+}
+.st-patricks h2 text {
+  fill: #fbfff2;
+  text-anchor: middle;
+  filter: drop-shadow(0 3px 0 #0b6b4c) drop-shadow(0 0 26px rgba(120, 255, 190, 0.35));
+}
+.st-patricks .hail {
+  position: absolute;
+  inset: auto 0 43%;
+  color: #ffd968;
+  font-size: clamp(24px, min(2.7vw, 4.3svh), 40px);
+  text-align: center;
+}
+/* The icon is under the rainbow. */
+.st-patricks .sign > .mark {
+  inset: auto 0 5%;
+  font-size: clamp(76px, 13svh, 112px);
+}
+.st-patricks .lake {
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  gap: 14px clamp(28px, 3.6vw, 60px);
+  padding: 84px 30px 10px;
+}
+.st-patricks .twist {
+  max-width: 340px;
+}
+.st-patricks .win {
+  max-width: 400px;
+}
+.st-patricks .win b {
+  color: #ffd968;
+}
+.st-patricks .act {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+@media (max-width: 1000px) {
+  .st-patricks .lake {
+    grid-template-columns: auto auto;
+  }
+  .st-patricks .act {
+    grid-area: 1 / 2 / span 2;
+  }
+}
+@media (max-height: 500px) {
+  .st-patricks .sign {
+    width: 500px;
+  }
+  .st-patricks .hail {
+    bottom: 34%;
+  }
+  .st-patricks .sign > .mark {
+    bottom: 1%;
+    font-size: 62px;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .st-patricks .sign {
+    width: min(100vw, 460px);
+    margin-top: 14px;
+  }
+  .st-patricks h2 .wide {
+    display: none;
+  }
+  .st-patricks h2 .tall {
+    display: inline;
+  }
+  .st-patricks .hail {
+    bottom: 22%;
+    width: 190px;
+    margin-inline: auto;
+    font-size: 25px;
+  }
+  /* Its place is taken, but the water below it is free. */
+  .st-patricks .sign > .mark {
+    inset: calc(100% + 18px) 0 auto;
+    font-size: 84px;
+  }
+  .st-patricks .lake {
+    align-self: start;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 20px;
+    padding: 118px 24px 100px;
+    text-align: center;
+  }
+  .st-patricks .act {
+    grid-area: auto;
+  }
+  .st-patricks :is(.twist, .win) {
+    max-width: 330px;
+  }
+}
