@@ -32,38 +32,77 @@ it.each(Object.values(TWISTS))('$name is the same for both players', ({ custom }
     a.step(at(a.p[0].y), at(a.p[1].y))
     b.step(at(b.p[0].y), at(b.p[1].y))
     expect(b.balls.map((o) => [mirrored(-o.x), mirrored(o.y)])).toEqual(a.balls.map((o) => [mirrored(o.x), mirrored(o.y)]))
-    if (a.moon) expect([mirrored(-b.moon!.x), b.moon!.y]).toEqual([mirrored(a.moon.x), a.moon.y])
+    expect(b.moon).toEqual(a.moon)
   }
 })
 
 describe('Eclipse', () => {
-  it('crosses the whole court, starting at the edge for every serve', () => {
+  const places = { middle: { x: 0, y: 0 }, top: { x: 0, y: -0.33 }, bottom: { x: 0, y: 0.33 }, left: { x: -0.33, y: 0 }, right: { x: 0.33, y: 0 } }
+  const covered = (m: Match) => Object.values(places).filter((at) => m.hides(at)).length
+  /** A rally behind the moon, with this ball. */
+  const behind = (ball = shoot(0, 0, 1, 0, 'set', 0)) => {
+    const m = playing(eclipse.custom, ball)
+    m.rally = 1
+    return m
+  }
+
+  it('covers the middle for ten seconds, and slides off and back in seven', () => {
     const m = playing(eclipse.custom)
-    const ys: number[] = []
-    for (let i = 0; i < 60 * 10; i++) { m.step(rest, rest); ys.push(m.moon!.y) }
-    expect([ys[0] < -0.55, Math.max(...ys) > 0.6]).toEqual([true, true])
-    m.balls = [shoot(0.9, 0.4, 1, 0, 'set', 0)]
-    pass(m, () => m.score[0] > 0)
-    expect(m.moon!.y).toBeLessThan(-0.55)
+    const all: boolean[] = []
+    for (let i = 0; i < 60 * 34; i++) { all.push(covered(m) === 5); m.step(rest, rest) }
+    const from = (at: number, secs: number) => all.slice(at * 60, (at + secs) * 60)
+    for (const round of [0, 17]) {
+      expect(from(round + 0.1, 9.8).every(Boolean)).toBe(true)
+      expect(from(round + 11, 5).some(Boolean)).toBe(false)
+    }
   })
-  it('hides what is behind the moon and nothing else', () => {
+  it('is all gone for about a second', () => {
     const m = playing(eclipse.custom)
-    for (let i = 0; i < 60 * 4; i++) m.step(rest, rest)
-    const { x, y } = m.moon!
-    expect([m.hides({ x, y }), m.hides({ x: x + 0.2, y }), m.hides({ x: x + 0.22, y }), m.hides({ x: -FACE, y: 0 })]).toEqual([true, true, false, false])
-    expect(new Match(1).hides({ x: 0, y: 0 })).toBe(false)
+    let clear = 0
+    for (let i = 0; i < 60 * 17; i++) { m.step(rest, rest); if (!covered(m)) clear++ }
+    expect(clear / 60).toBeGreaterThanOrEqual(1)
+    expect(clear / 60).toBeLessThan(2.5)
   })
-  it('keeps bots from knowing of a ball that they have never seen, unless they have a Lantern', () => {
-    const answer = (lantern: number) => {
-      const m = playing(eclipse.custom)
-      for (let i = 0; i < 60 * 4; i++) m.step(rest, rest)
-      m.balls = [shoot(m.moon!.x, m.moon!.y, 1, 0.7, 'set', 0)]
+  it('goes on through points, serves and the wait before them', () => {
+    const [quiet, busy] = [playing(eclipse.custom), new Match(9, { custom: eclipse.custom, wait: 3 })]
+    for (let i = 0; i < 60 * 20; i++) {
+      quiet.step(rest, rest)
+      busy.step(at(0.48), at(0.48))
+      expect(busy.moon).toEqual(quiet.moon)
+    }
+    expect(busy.score[0] + busy.score[1]).toBeGreaterThan(2)
+  })
+  it('never hides what is outside the middle', () => {
+    const m = playing(eclipse.custom)
+    for (let i = 0; i < 60 * 17; i++) {
+      m.step(rest, rest)
+      expect([m.hides({ x: 0.35, y: 0 }), m.hides({ x: 0, y: 0.35 }), m.hides({ x: -0.25, y: -0.25 })]).toEqual([false, false, false])
+    }
+  })
+  it('shows a ball behind the moon to nobody but the player with a Lantern, and to them only faintly', () => {
+    const m = behind()
+    m.p[1].lantern = 1
+    const seen = m.shown(m.balls[0], 1)
+    expect([m.shown(m.balls[0], 0), m.shown(m.balls[0])]).toEqual([0, 0])
+    expect([seen > 0, seen < 1]).toEqual([true, true])
+  })
+  it('shows a serve until it has flown off, and then no more', () => {
+    const m = new Match(1, { custom: eclipse.custom })
+    const [ball] = m.balls
+    expect(m.shown(ball, 0)).toBe(1)
+    while (Math.abs(m.balls[0].x) < 0.2) m.step(rest, rest)
+    expect([m.shown(m.balls[0], 0), m.shown(m.balls[0], 1)]).toEqual([0, 0])
+  })
+  it('keeps bots from knowing of a ball until it is out, unless they have a Lantern', () => {
+    const went = (lantern: number) => {
+      const m = behind(shoot(0, 0, 1, 0.7, 'set', 0))
       m.p[1].lantern = lantern
       const bot = new Bot({ ...LEVELS[6], react: 0 }, 1, 1)
-      return bot.think(m).to
+      const all: { hidden: boolean; to: number }[] = []
+      while (m.balls[0].x < 0.5) { all.push({ hidden: m.hides(m.balls[0]), to: bot.think(m).to }); m.step(rest, rest) }
+      return { behind: all.filter((w) => w.hidden).some((w) => w.to), out: all.at(-1)!.to !== 0 }
     }
-    expect(answer(0)).toBe(0)
-    expect(answer(1)).not.toBe(0)
+    expect([went(0), went(1)]).toEqual([{ behind: false, out: true }, { behind: true, out: true }])
   })
 })
 

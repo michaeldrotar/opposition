@@ -39,9 +39,13 @@ const WELL = 600
 const METEOR = { r: -0.005, fall: 0.7, back: 0.75 }
 /** The same for the Perseids, which cross the whole court. */
 const PERSEID = { r: -0.004, fall: 1.35, back: 0.8 }
-/** The moon's size, and how far it goes in a second. */
-export const MOON = 0.21
-const ORBIT = 0.15
+/** How big the sun in the middle of the court is, and the moon that slides over it. */
+export const SUN = 0.34
+export const MOON = 0.4
+/** The seconds for which the moon covers all of the sun, slides off, stays away and slides back. */
+const [COVERED, SLIDES, AWAY] = [10, 3, 1]
+/** How much of a ball behind the moon a Lantern shows. */
+const GLIMPSE = 0.4
 /** Snow lies in squares of this size. It takes this many ticks to get as deep as it gets, and then takes this much of a ball's speed. */
 export const DRIFTS = { cols: 20, rows: 12, size: 0.1 }
 const SETTLE = 60 * 20
@@ -230,6 +234,18 @@ export function whirlOf(d: Drift | null, ahead = 0): (Star & { turn: 1 | -1 }) |
 }
 const apart = (a: Star, b: Star) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y))
 
+/** How far the moon is from the middle of the court, at a tick of the match. It slides along the centre line, so that it covers as much for one player as for the other, and each time off to the other side. */
+export function moonAt(tick: number) {
+  const round = COVERED + 2 * SLIDES + AWAY
+  const rounds = Math.floor((tick * TICK) / round)
+  const t = tick * TICK - rounds * round
+  // It never quite stands still. The rest is a hair, so that not even the edge of the sun shows.
+  const rest = MOON - SUN - 0.004
+  const off = smooth(COVERED, COVERED + SLIDES, t) - smooth(round - SLIDES, round, t)
+  const y = t < COVERED ? rest * ((2 * t) / COVERED - 1) : rest + (SUN + MOON - rest) * off
+  return rounds % 2 ? -y : y
+}
+
 /** Move a ball by one tick. True if it touched a wall. `ahead`: how many ticks from now this is. */
 export function fly(b: Ball, well: Well | null = null, sky = CLEAR, ahead = 0, straight = false) {
   b.px = b.x
@@ -376,8 +392,6 @@ export class Match {
   motes: Mote[] = []
   well: Well | null = null
   sky: Sky
-  /** It hides whatever is behind it. A new one replaces it, it never changes. */
-  moon: Star | null = null
   /** The newest is the last. A new list replaces this one, it never changes. */
   shells: Shell[] = []
   /** What grows on the court. A new list replaces this one, it never changes. */
@@ -478,7 +492,6 @@ export class Match {
     if (this.terms.pair) this.balls[0].turn = this.rnd() * Math.PI
     this.lay()
     for (const p of this.p) { p.shield = this.terms.shields; p.flock = 0 }
-    if (this.terms.moon) this.rise()
     this.crop = this.terms.harvest ? grow([], 0, this.tide, () => this.rnd()) : []
     if (this.terms.bow) this.sky = { ...this.sky, bow: { way: this.toward, side: this.rnd() < 0.5 ? 1 : -1, from: this.rnd(), now: 0 } }
     // Nobody has aimed a serve.
@@ -532,19 +545,23 @@ export class Match {
   half(who: 0 | 1) { return this.terms.half * (1 + GROWTH * this.p[who].flock) }
   lim(who: 0 | 1) { return this.p[who].flock ? W - 0.02 - this.half(who) : this.terms.lim }
 
-  /** The moon crosses from the top to the bottom and from one end towards the other, in front of the middle. Then it comes back from the other end. */
-  private rise() {
-    const way = 2 * (W + MOON)
-    const gone = this.since * TICK * ORBIT + MOON
-    const y = gone % way
-    this.moon = { x: this.tide * (Math.floor(gone / way) % 2 ? -1 : 1) * 0.3 * ((2 * y) / way - 1), y: y - W - MOON }
+  /** How far across the court the moon is, and where it was a tick ago. It doesn't care about points and serves. */
+  get moon() { return this.terms.moon ? { y: moonAt(this.tick), py: moonAt(this.tick - 1) } : null }
+  /** Where the moon covers the sun, only a Lantern shows anything. */
+  hides({ x, y }: Star) {
+    if (!this.terms.moon || x * x + y * y >= SUN * SUN) return false
+    const off = y - moonAt(this.tick)
+    return x * x + off * off < MOON * MOON
   }
-  /** The moon hides this ball from both players. */
-  hides({ x, y }: Star) { return !!this.moon && (x - this.moon.x) * (x - this.moon.x) + (y - this.moon.y) * (y - this.moon.y) < MOON * MOON }
-  /** How much of a ball can be seen, from 0 to 1. `who` is the player who looks: whoever a veiled ball flies to can't see it past the net. */
+  /** How much of a ball can be seen, from 0 to 1. `who` is the player who looks. A serve waits in front of the moon and dips behind it as it flies off. */
   shown(b: Ball, who: 0 | 1 | null = null) {
+    if (!this.hides(b)) return this.unveiled(b, who)
+    const dips = this.rally || b.loose ? 0 : 1 - smooth(0.05, 0.17, Math.abs(b.x))
+    return Math.max(dips, who !== null && this.p[who].lantern > 0 ? GLIMPSE : 0)
+  }
+  /** The same without the moon: whoever a veiled ball flies to can't see it past the net. */
+  unveiled(b: Ball, who: 0 | 1 | null) {
     const lit = who !== null && this.p[who].lantern > 0
-    if (!lit && this.hides(b)) return 0
     const blind = !lit && who !== null && (b.dir > 0) === (who === 1)
     return b.dark ? 1 - (blind ? 1 : 0.7) * smooth(0, 0.12, (b.x - this.net) * b.dir) : 1
   }
@@ -591,13 +608,12 @@ export class Match {
       if (this.wait <= 0) this.events.push({ type: 'serve' })
       return
     }
-    const { motes, every, most, meteors, perseids, drifts, moon } = this.terms
+    const { motes, every, most, meteors, perseids, drifts } = this.terms
     const { snow, nest, drift, bow } = this.sky
     this.since++
     if (nest) this.sky = { ...this.sky, nest: later(nest, this.tide, () => this.rnd()) }
     if (drift) this.sky = { ...this.sky, drift: { ...drift, now: this.since } }
     if (snow) this.sky = { ...this.sky, snow: { ...snow, now: snow.now + 1 } }
-    if (moon) this.rise()
     if (bow) this.sky = { ...this.sky, bow: { ...bow, now: this.since } }
     if (drifts) {
       const q = (this.since * TICK * 4) / TIDE % 4

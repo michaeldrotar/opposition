@@ -156,7 +156,7 @@ Eight holidays come back every year, each with a match by its own rules. Finishi
 | | Holiday | What happens | Earns |
 | --- | --- | --- | --- |
 | Perseids | `perseids` | Every five seconds a meteor crosses the whole court towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other ball. First to 11. | Meteor ball |
-| Eclipse | `halloween` | The moon crosses the middle of the court and hides balls, their landing marks and power-ups. With a Lantern you see through it. | Corona paddle |
+| Eclipse | `halloween` | The moon hides the middle of the court for ten seconds at a time. Then it slides off for seven, and is all gone for only one of them. Nothing shows behind it: no ball, trail, landing mark or power-up. Only a power-up that somebody gets there flashes through. A Lantern shows its holder the balls behind the moon and their true paths. | Corona paddle |
 | Harvest | `thanksgiving` | Every hit of a rally ripens fruit on vines, and a ball takes along up to four that it flies through once they are ripe. Each makes the point worth one more, for whoever wins it. First to 15. | Autumn gust |
 | First snow | `christmas` | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
 | Double star | `valentines` | Two balls circle each other as they fly, and a paddle that meets both sends them back together. A boost parts them: one races ahead and the other follows. If the paddle meets only one, that one plays on alone. Each ball counts one point. First to 9, without Split. | Rose touch |
@@ -170,7 +170,8 @@ Eight holidays come back every year, each with a match by its own rules. Finishi
 - The landing marks know the dark stars, the gravity, the missing walls, the snow, the eggs and whatever drifts over the court. Spin and a Well still fool them.
 - An egg can send a ball back to whoever hit it, and missing it then costs the point as usual. The better bots know that at once, the others when it comes back.
 - The colour that a ball rides on says how it leaves the rainbow: red goes up, violet goes down. Until it rides, the landing marks show it straight on, and the better bots know. Its two ends go up and down on opposite sides of the court, a serve never rides, and a shot rides only once.
-- Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
+- The moon of Eclipse goes by the ticks of the match, whatever happens in it, so it is the same for both players and in a replay. A serve waits in front of it, with dots along its way as far as the edge of the sun, and dips behind it as it flies off.
+- Bots don’t see behind the moon either without a Lantern. In the dark they know where the other paddle is only while light falls on it.
 - The two of Double star line up side by side on their way to a paddle, so that both get there at once. Each has a landing mark, and together these show how much of the paddle they take up.
 - A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
 - Two fruits begin to grow at the serve and with every other hit, as far from one player as from the other, up to four at once. They are ripe two hits later. A second ball from a Split carries none.
