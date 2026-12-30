@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { api } from '../convex/_generated/api'
 import { customOf } from '../src/core/custom'
-import { daysTo, eventsOf, firstDay, HOLIDAYS, holidayOf, lastDay, onAt, soonAt, type Dated } from '../src/core/holidays'
+import { closest, daysTo, early, eventsOf, HOLIDAYS, holidayOf, lastDay, onAt, type Dated } from '../src/core/holidays'
 import { CHALLENGES } from '../src/core/weekly'
 import type { Room } from '../src/net/room'
 import { database } from './convex'
@@ -16,7 +16,6 @@ const events = eventsOf([
   dated('new-year', '2028-01-01', '2027-12-27T10:00Z', '2028-01-04T10:00Z'),
 ])
 const on = (time: string) => onAt(events, at(time)).map(({ id, day }) => `${id} ${day}`)
-const soon = (time: string) => soonAt(events, at(time))?.id
 
 describe('a holiday', () => {
   it('is on from its first moment until its last', () => {
@@ -26,20 +25,25 @@ describe('a holiday', () => {
     expect(on('2027-12-27T12:00Z')).toEqual(['christmas 2027-12-25', 'new-year 2028-01-01'])
     expect(on('2027-12-29T12:00Z')).toEqual(['new-year 2028-01-01', 'christmas 2027-12-25'])
   })
-  it('is coming up for a week', () => {
-    expect(['2027-10-10T09:59Z', '2027-10-10T10:00Z', '2027-10-17T09:59Z', '2027-10-17T10:00Z'].map(soon)).toEqual([undefined, 'halloween', 'halloween', undefined])
-    expect(soon('2027-12-24T12:00Z')).toBe('new-year')
+  it('can be on early beside another one, and only the next time it comes', () => {
+    const time = at('2027-10-31T12:00Z')
+    const later = events.filter(({ ends }) => ends > time)
+    expect(onAt(early(later, 'new-year', time), time).map(({ day }) => day)).toEqual(['2027-10-31', '2028-01-01'])
+    expect(onAt(early(later, '', time), time).map(({ day }) => day)).toEqual(['2027-10-31'])
+  })
+  it('has another one that is the closest', () => {
+    expect(closest(events)?.map(({ day }) => day)).toEqual(['2027-12-25', '2028-01-01'])
+    expect(closest(events.filter(({ id }) => id === 'new-year'))).toBeUndefined()
   })
   it('that the game doesn’t take part in is left out', () => {
-    expect([on('2027-11-25T12:00Z'), soon('2027-11-19T12:00Z')]).toEqual([[], undefined])
+    expect(on('2027-11-25T12:00Z')).toEqual([])
   })
   it('says how long it is until then', () => {
     expect([0.2, 1, 23.5, 24, 24.1, 72].map((hours) => daysTo(hours * 3_600_000, 0))).toEqual(['1 hour', '1 hour', '24 hours', '24 hours', '2 days', '3 days'])
   })
-  it('names the first and the last day of where the player is', () => {
-    // The last one is whole: it goes on until midnight there.
+  it('names the last day that is whole where the player is', () => {
     const [event] = eventsOf([{ id: 'halloween', name: '', day: '2027-10-31', starts: new Date(2027, 9, 17, 6).getTime(), ends: new Date(2027, 10, 1, 6).getTime() }])
-    expect([firstDay(event), lastDay(event)]).toEqual(['October 17', 'October 31'])
+    expect(lastDay(event)).toBe('October 31')
     expect(lastDay({ ...event, ends: new Date(2027, 10, 1).getTime() })).toBe('October 31')
   })
 })

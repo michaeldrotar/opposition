@@ -169,11 +169,13 @@ Four holidays come back every year, each with a match by its own rules. Finishin
 
 ### On the homepage
 
-While a holiday is on, it takes the whole first screen, with its own scene and a button straight into its match. If two are on, that is the one whose day is nearest, and a link leads to the other. From a week before, a line on the usual first screen says what is coming up and when.
+While a holiday is on, it takes the whole first screen, with its own scene and a button straight into its match. If two are on, that is the one whose day is nearest, and a link leads to the other.
 
 ### Look at a holiday early
 
-`?on=2027-10-31` shows [the homepage](http://localhost:5292/?on=2027-10-31) and [the game](http://localhost:5292/play?on=2027-10-31) as at noon UTC on that day, by the usual schedule without what an admin has changed in it. Links between the two keep it. It works for admins and on local copies. `VITE_ACCOUNT=http://localhost:5311/account` takes the schedule from a studio site at that address.
+[`/admin/holidays`](https://opposition.stayputgames.com/admin/holidays), which [`/admin`](https://opposition.stayputgames.com/admin) links to, shows admins each holiday with its next dates and its homepage playing, and two at once. From there they can open the homepage, the game modes and a match. [`src/admin/holidays.ts`](src/admin/holidays.ts) makes the page.
+
+Its links use `?on=`. `?on=2027-10-31` shows [the homepage](http://localhost:5292/?on=2027-10-31) and [the game](http://localhost:5292/play?on=2027-10-31) as at noon UTC on that day. `&also=christmas` has another holiday on too, by starting the next one early. `&dev` keeps an admin’s visits and matches out of the counts. Links between the two pages keep all three. This works for admins and on local copies. Two players who both open a holiday this way meet online like on the day. `VITE_ACCOUNT=http://localhost:5311/account` takes the schedule from a studio site at that address.
 
 ### Add a holiday
 

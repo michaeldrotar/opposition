@@ -1,11 +1,10 @@
 import { giftOf } from '../art'
-import { COSMETICS, daysTo, firstDay, lastDay, type Event } from '../core/holidays'
-import { followHolidays, holidaysOn, holidaySoon, now } from '../net/holidays'
+import { COSMETICS, daysTo, lastDay, type Event } from '../core/holidays'
+import { followHolidays, holidaysOn, now } from '../net/holidays'
 import { moving } from './moving'
 
-/** While a holiday is on, the first screen celebrates it. Before that, one line on the usual one says when it starts. */
+/** While a holiday is on, the first screen celebrates it. */
 const hero = document.getElementById('hero')!
-const usual = hero.querySelector<HTMLElement>('.in')!
 
 const play = ({ id, name }: Event) => `<a class="play" href="/play?holiday=${id}">Play ${name}</a>`
 const until = (event: Event) => `<p class="until">Until ${lastDay(event)} · ${daysTo(event.ends, now())} left</p>`
@@ -24,13 +23,10 @@ const bills: Record<string, (event: Event) => string> = {
   perseids: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="words">${twist(e)}${win(e)}${act(e)}</div>`,
 }
 
-/** Another holiday that is on, or the one that starts next. */
-function next(celebrated?: Event) {
-  const other = holidaysOn().find((event) => event.id !== celebrated?.id)
-  const soon = holidaySoon()
-  if (other) return `<a class="next" href="/play?holiday=${other.id}" style="--c:${other.color}">Also on: <b>${other.name}</b>, until ${lastDay(other)}</a>`
-  if (soon) return `<p class="next" style="--c:${soon.color}">Coming up${soon.name === soon.season ? '' : ` for ${soon.season}`}: <b>${soon.name}</b>, in ${daysTo(soon.starts, now())}<span>, on ${firstDay(soon)}</span></p>`
-  return ''
+/** Another holiday that is on. */
+function also(celebrated: Event) {
+  const other = holidaysOn().find(({ id }) => id !== celebrated.id)
+  return other ? `<a class="also" href="/play?holiday=${other.id}" style="--c:${other.color}">Also on: <b>${other.name}</b>, until ${lastDay(other)}</a>` : ''
 }
 
 let shown = ''
@@ -44,7 +40,7 @@ async function celebrate(event: Event) {
   feast.innerHTML = `<canvas aria-hidden="true"></canvas>
     <div class="game"><h1>Opposition</h1><p>A paddle duel with a friend, anybody online or an AI. Free in your browser.</p><a href="/play">Play the usual game</a></div>
     <div class="bill">${(bills[event.id] ?? bills.halloween)(event)}</div>
-    <div class="foot">${next(event)}</div>`
+    <div class="foot">${also(event)}</div>`
   hero.append(feast)
   const { draw } = await import('./scenes')
   if (!feast.isConnected) return
@@ -55,13 +51,13 @@ async function celebrate(event: Event) {
 function update() {
   const [event] = holidaysOn()
   const old = shown
-  if (event && shown === (shown = `${event.id} ${event.day}`)) {
+  if (old === (shown = event ? `${event.id} ${event.day}` : '')) {
+    if (!event) return
     // Only what the words say about the time can be different.
     hero.querySelector('.until')!.outerHTML = until(event)
-    hero.querySelector('.feast .foot')!.innerHTML = next(event)
+    hero.querySelector('.feast .foot')!.innerHTML = also(event)
     return
   }
-  if (!event && old === (shown = next())) return
   // Whoever has scrolled on stays where they are.
   const mark = hero.nextElementSibling!
   const root = document.documentElement
@@ -69,12 +65,9 @@ function update() {
   root.style.overflowAnchor = 'none'
   stop()
   stop = () => {}
-  hero.querySelectorAll('.feast, .in .next').forEach((old) => old.remove())
+  hero.querySelector('.feast')?.remove()
   if (event) void celebrate(event)
-  else {
-    hero.classList.remove('party')
-    usual.querySelector('.cta')!.insertAdjacentHTML('beforeend', next())
-  }
+  else hero.classList.remove('party')
   if (scrollY && top < innerHeight / 2) scrollBy({ top: mark.getBoundingClientRect().top - top, behavior: 'instant' })
   root.style.overflowAnchor = ''
 }
