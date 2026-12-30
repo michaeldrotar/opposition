@@ -35,7 +35,6 @@ export const titleOf = ({ name, season }: Holiday) => (name === season ? name : 
 export interface Dated { id: string; name: string; day: string; starts: number; ends: number }
 export type Event = Holiday & Pick<Dated, 'day' | 'starts' | 'ends'>
 
-const DAY = 86_400_000
 /** Those that this game takes part in. */
 export const eventsOf = (schedule: Dated[]): Event[] =>
   schedule.flatMap(({ id, day, starts, ends }) => HOLIDAYS.filter((holiday) => holiday.id === id).map((holiday) => ({ ...holiday, day, starts, ends })))
@@ -44,17 +43,25 @@ export function onAt(events: Event[], time: number) {
   const far = ({ day }: Event) => Math.abs(Date.parse(`${day}T12:00Z`) - time)
   return events.filter(({ starts, ends }) => starts <= time && time < ends).sort((a, b) => far(a) - far(b))
 }
-/** The next one, if it starts within a week. */
-export const soonAt = (events: Event[], time: number) =>
-  events.filter(({ starts }) => time < starts && starts <= time + 7 * DAY).sort((a, b) => a.starts - b.starts)[0] as Event | undefined
+/** The same, with the next time that this holiday comes on already. */
+export function early(events: Event[], id: string, time: number) {
+  const next = events.filter((event) => event.id === id).sort((a, b) => a.starts - b.starts)[0]
+  return events.map((event) => (event === next ? { ...event, starts: Math.min(event.starts, time) } : event))
+}
+/** The two different holidays whose days are the fewest apart, the earlier one first. */
+export function closest(events: Event[]): [Event, Event] | undefined {
+  const days = events.toSorted((a, b) => a.day.localeCompare(b.day))
+  const pairs = days.slice(1).map((event, i): [Event, Event] => [days[i], event]).filter(([a, b]) => a.id !== b.id)
+  const apart = ([a, b]: [Event, Event]) => Date.parse(b.day) - Date.parse(a.day)
+  return pairs.sort((a, b) => apart(a) - apart(b))[0]
+}
 /** How long it is until then, such as `3 days` or `5 hours`. */
 export function daysTo(then: number, time: number) {
   const hours = Math.max(1, Math.ceil((then - time) / 3_600_000))
   const [n, what] = hours > 24 ? [Math.ceil(hours / 24), 'day'] : [hours, 'hour']
   return `${n} ${what}${n === 1 ? '' : 's'}`
 }
-const date = (time: number | Date) => new Date(time).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
-/** The day on which it starts where the player is. */
-export const firstDay = ({ starts }: Event) => date(starts)
-/** The last day that belongs to it from morning to midnight where the player is. */
-export const lastDay = ({ ends }: Event) => date(new Date(ends).setHours(0, 0, 0, 0) - 1)
+/** The end of the last day that belongs to it from morning to midnight where the player is. */
+export const lastMoment = ({ ends }: Event) => new Date(ends).setHours(0, 0, 0, 0) - 1
+/** That day. */
+export const lastDay = (event: Event) => new Date(lastMoment(event)).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })

@@ -728,12 +728,13 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event)
   const scene = SCENES[event.id] ?? plain
   const g = canvas.getContext('2d')!
   const back = document.createElement('canvas')
-  let view: View
+  let view: View | undefined
   let t = scene.still
   let last = 0
   let frame = 0
   function size() {
     const { width: w, height: h, left, top } = root.getBoundingClientRect()
+    if (!w || !h) return
     const sharp = Math.min(w < 700 ? 2 : 1.5, devicePixelRatio || 1)
     for (const c of [canvas, back]) Object.assign(c, { width: Math.round(w * sharp), height: Math.round(h * sharp) })
     const boxes = new Map<string, Box>()
@@ -748,6 +749,7 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event)
     paint()
   }
   function paint() {
+    if (!view) return
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.globalCompositeOperation = 'source-over'
     g.globalAlpha = 1
