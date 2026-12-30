@@ -4,7 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { RULES } from '../core/sim'
 import type { Week } from '../core/weekly'
-import type { Server } from '../play/keeper'
+import type { Sync } from '../play/keeper'
 import type { Invitation, Kind, OpenGame, RoomResponse, Way } from './room'
 import { newKeys, publicKey, type Proof } from './witness'
 
@@ -57,10 +57,7 @@ export const beginWeek = () => client().mutation(weeks.begin, {})
 export const editWeek = (week: Week) => client().mutation(weeks.edit, week)
 
 /** What the database keeps for players. */
-export const keeping: Server = {
-  sync: (what) => client().mutation(saves.sync, what),
-  vouch: (match) => client().mutation(saves.vouch, { match }),
-}
+export const syncSaves: Sync = (what) => client().mutation(saves.sync, what)
 
 /** Which game a code leads to. `null` if none does. */
 export const findGame = (code: string) => client().query(games.invitation, { code })

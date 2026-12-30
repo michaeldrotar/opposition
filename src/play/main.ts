@@ -7,7 +7,6 @@ import { Bot, FIRST, LAST, LEVELS, MANY } from '../core/bots'
 import { changesOf, customOf, madeOf, type Option } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
-import { seedOf, toMoves, VERSION, type Played } from '../core/referee'
 import type { Saved } from '../core/saved'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
 import { COSMETICS, HOLIDAYS, holidayOf, titleOf, type Cosmetic } from '../core/holidays'
@@ -15,7 +14,7 @@ import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, followAccount, signIn } from '../net/account'
 import { followHolidays, holidaysOn } from '../net/holidays'
-import { canMeet, dropCode, findGame, followGames, followInvitation, keeping } from '../net/lobby'
+import { canMeet, dropCode, findGame, followGames, followInvitation, syncSaves } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
 import { star } from '../star'
 import { CODE_LETTERS, toCode, type GameMode, type Invitation, type Kind, type OpenGame, type Way } from '../net/room'
@@ -50,7 +49,7 @@ const TITLE = 'Opposition · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 /** The things of the player, and what the page does when they change without it. */
 const news = { on: () => {}, left: () => {} }
-const keeper = new Keeper(storage(), keeping, () => news.on(), () => news.left())
+const keeper = new Keeper(storage(), syncSaves, () => news.on(), () => news.left())
 const { saved } = keeper
 const save = () => keeper.save()
 /** The renderer works in linear light. */
@@ -102,8 +101,6 @@ function start() {
   let match = new Match(1)
   let tape = new Tape(1)
   let bots: Bot[] = []
-  /** When this match against an AI began, which decides about its chances. */
-  let began = 0
   /** How far a replay has got. */
   let at = 0
   let speed = 1
@@ -858,11 +855,10 @@ function start() {
     rematch = again
     saved.level = facing = level
     save()
-    began = keeper.now()
-    const s = seedOf(began)
+    const s = seed()
     tape = new Tape(s, { custom })
     match = tape.start()
-    bots = [new Bot(LEVELS[level], 1, s)]
+    bots = [new Bot(LEVELS[level], 1, seed())]
     court.dress(YOU, hue(level))
     ready()
   }
@@ -1320,14 +1316,6 @@ function start() {
     } else return
     heed(match.events.splice(0))
   }
-  /** The whole match, to be checked. */
-  function filmed(): Played {
-    const [mine, theirs] = [0, 1].map((i) => toMoves(tape.inputs.map((both) => both[i])))
-    const { custom } = match
-    if (!online?.duel) return { version: VERSION, custom, level: facing, began, moves: mine }
-    const { flip } = tape.setup
-    return { version: VERSION, custom, seed: tape.seed, moves: flip ? theirs : mine, theirs: flip ? mine : theirs }
-  }
   function heed(events: MatchEvent[]) {
     if (!events.length) return
     if (mode === 'play' || mode === 'pause') note(events)
@@ -1343,10 +1331,9 @@ function start() {
       if (e.type === 'mote') seen = true
       if (e.type === 'over') {
         if (online?.duel) online.wins[e.who]++
-        if (reward && !(reward in saved.cosmetics)) earned = reward
-        const counts = !online?.duel && !match.custom && !sort
-        if (counts || earned) keeper.finished(filmed(), { ...(counts && { won: !e.who }), ...(earned && { reward: earned }) })
-        court.wears = saved.cosmetics
+        else if (!match.custom && !sort) (e.who ? saved.lost : saved.won)[facing]++
+        if (reward && !(reward in saved.cosmetics)) wear((earned = reward), true)
+        save()
         const { score, tick, best } = online?.duel?.live ?? match
         report('match_over', { ...kind(), won: !e.who, score: score[0], score_against: score[1], seconds: Math.round(tick * TICK), longest_rally: best, bursts: boosts, ...Object.fromEntries(Object.entries(shots).map(([shot, n]) => [`shots_${shot}`, n])) })
         ending = 1.1

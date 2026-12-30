@@ -1,40 +1,26 @@
-import type { Cosmetic } from '../core/holidays'
-import type { Played } from '../core/referee'
 import { blank, change, changesFrom, type Changes, type Saved } from '../core/saved'
 import { isName, randomName } from '../net/names'
 import { shelfOf } from './shelf'
 
-/** What somebody had before they signed in, to be taken along. */
-interface Guest { id: string; changes: Changes; won: number[]; lost: number[]; codes: string[] }
-/** What a browser keeps for a player with an account. `base`: how things stood when the database last said so, or when they signed in. */
-interface Kept { saved: Saved; base: Saved; guests: Guest[] }
-/** A finished match that hasn’t been checked yet, and what it brings. */
-interface Waiting { match: Played; won?: boolean; reward?: Cosmetic; tries?: number }
-/** How to reach the database. It answers `null` if somebody else is signed in by now. */
-export interface Server {
-  sync(what: { user: string; changes?: Changes; guest?: Guest; match?: Played; wears?: boolean }): Promise<{ saved: Saved; now: number; match?: 'counted' | 'refused' | 'later' } | null>
-  vouch(match: Played): Promise<{ code: string } | 'refused' | 'later'>
-}
+/** What goes to the database at once. It counts once, however often it is sent. `guest`: what somebody had before they signed in. */
+interface Batch { id: string; changes: Changes; guest?: true }
+/** What a browser keeps for a player with an account. `queue` has gone out, or should have, without an answer so far. `base`: how things stood when the database last said so, with the queue on top. */
+interface Kept { saved: Saved; base: Saved; queue: Batch[] }
+/** Tell the database, and hear how everything stands. `null` if somebody else is signed in by now. */
+export type Sync = (what: { user: string; batch?: Batch }) => Promise<Saved | null>
 
 /** The things of guests are under the first name alone. Those of a player with an account have its ID behind it. */
 const KEY = 'opposition'
 const WHO = 'opposition-player'
-const MATCH = 'opposition-match:'
-const AHEAD = 'opposition-clock'
 const keyOf = (user: string | null) => (user ? `${KEY}:${user}` : KEY)
 
-/** Settings go out this long after the last change, and whatever only matters elsewhere with the next match. */
-const PAUSE = 10_000
-const QUIET = ['level', 'taught', 'recent']
+/** Changes go out together, this long after the last one. */
+const PAUSE = 30_000
 /** How old news from the database may be when the player comes back to the page. */
 const STALE = 10 * 60_000
-const AGAIN = 60_000
-/** A match that the database can’t check after so many tries is given up. */
-const TRIES = 3
-/** So many matches fit into what a browser keeps for a page. */
-const MOST = 100
 
 const parse = (text: string | null) => { try { return JSON.parse(text ?? 'null') } catch { return null } }
+const batchOf = (changes: Changes): Batch => ({ id: crypto.randomUUID().slice(0, 8), changes })
 /** What was saved, in the way it is kept now. */
 function readSaved(kept: Record<string, unknown> | null): Saved {
   const { custom, ...known } = kept ?? {}
@@ -63,18 +49,16 @@ export function storage(): Storage {
 
 /**
  * Keeps a player's things. Everything is in the browser at once, so that playing never waits.
- * With an account, the database has them too: it hears of every change and every match, and
- * its answer replaces what is here, apart from whatever it hasn't heard yet. Without an
- * account, they stay in the browser until somebody signs in there, and then go along.
+ * With an account, the database has them too: it hears of every change, and its answer
+ * replaces what is here, apart from whatever it hasn't heard yet. Without an account, they
+ * stay in the browser until somebody signs in there, and then go along.
  */
 export class Keeper {
   /** Always the same object. Call `save` after a change. */
   readonly saved = blank()
   user: string | null = null
   private base: Saved | null = null
-  private guests: Guest[] = []
-  /** For the rewards of somebody without an account. */
-  private codes: string[] = []
+  private queue: Batch[] = []
   /** The database can be asked, as this player. */
   private open = false
   private busy = false
@@ -83,7 +67,7 @@ export class Keeper {
   private timer: ReturnType<typeof setTimeout> | undefined
 
   /** `on`: something changed that the page didn't change itself. `left`: the things of the last player have gone. */
-  constructor(private box: Storage, private server: Server, private on = () => {}, private left = () => {}) {
+  constructor(private box: Storage, private ask: Sync, private on = () => {}, private left = () => {}) {
     this.user = box.getItem(WHO)
     this.load()
   }
@@ -93,85 +77,49 @@ export class Keeper {
     Object.assign(this.saved, readSaved(this.user ? kept?.saved : kept))
     // Whatever they change from here on is news to the database.
     this.base = this.user ? kept?.base ?? structuredClone(this.saved) : null
-    this.guests = kept?.guests ?? []
-    this.codes = kept?.codes ?? []
+    this.queue = kept?.queue ?? []
   }
   private write() {
-    const { saved, base, guests, codes } = this
-    this.put(keyOf(this.user), JSON.stringify(this.user ? { saved, base, guests } : { ...saved, codes }))
+    const { saved, base, queue } = this
+    this.put(keyOf(this.user), JSON.stringify(base ? { saved, base, queue } satisfies Kept : saved))
   }
   private put(key: string, text: string) {
-    try {
-      this.box.setItem(key, text)
-      return true
-    } catch { return false /* A private window forgets, or it is full. */ }
-  }
-
-  /** The matches that haven’t been checked, the oldest first. */
-  private waiting(user = this.user) {
-    const head = `${MATCH}${user ?? ''}:`
-    const keys = Array.from({ length: this.box.length }, (_, i) => this.box.key(i)!).filter((key) => key.startsWith(head))
-    return keys.sort((a, b) => Number(a.slice(head.length)) - Number(b.slice(head.length))).map((key): [string, Waiting] => [key, parse(this.box.getItem(key))]).filter(([, one]) => one)
+    try { this.box.setItem(key, text) } catch { /* A private window forgets, or it is full. */ }
   }
   private get news() { return this.base ? changesFrom(this.base, this.saved) : {} }
-
-  /** The time by the database’s clock, as far as it is known. This player’s may be wrong. */
-  now() { return Date.now() + (Number(this.box.getItem(AHEAD)) || 0) }
+  private get fresh() { return Object.keys(this.news).length > 0 }
 
   save() {
     this.write()
-    if (!Object.keys(this.news).some((key) => !QUIET.includes(key))) return
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => void this.sync(), PAUSE)
-  }
-
-  /** A match against an AI by the standard rules counts, and a holiday’s match can earn its reward. */
-  finished(match: Played, { won, reward }: Omit<Waiting, 'match'>) {
-    if (won !== undefined && 'level' in match) this.saved[won ? 'won' : 'lost'][match.level]++
-    if (reward) this.saved.cosmetics = { ...this.saved.cosmetics, [reward]: true }
-    this.write()
-    // What a guest wins can’t be told from what somebody made up, so there is no use in checking it.
-    if (!reward && (!this.user || this.waiting().length >= MOST)) return
-    this.put(`${MATCH}${this.user ?? ''}:${this.now()}`, JSON.stringify({ match, won, reward } satisfies Waiting))
-    void this.sync()
+    if (this.fresh) this.timer = setTimeout(() => void this.sync(), PAUSE)
   }
 
   /** Who is signed in, once that is known. Nobody's things are ever mixed with somebody else's. */
   as(user: string | null) {
-    if (user === this.user) return
+    const { user: last } = this
+    if (user === last) return
     clearTimeout(this.timer)
     this.open = false
     this.heard = -Infinity
-    if (this.user) {
-      const { user: last } = this
-      // What the database hasn’t heard stays until they are back.
-      if (!this.guests.length && !Object.keys(this.news).length && !this.waiting().length) this.box.removeItem(keyOf(last))
-      this.enter(user)
-      this.left()
-    } else this.bring(user!)
-    this.on()
-  }
-  private enter(user: string | null) {
-    this.user = user
+    // What the database hasn’t heard stays until they are back.
+    if (!last) this.bring(user!)
+    else if (!this.queue.length && !this.fresh) this.box.removeItem(keyOf(last))
     if (user) this.put(WHO, user)
     else this.box.removeItem(WHO)
+    this.user = user
     this.load()
     this.write()
+    if (last) this.left()
+    this.on()
   }
   /** Take a guest's things along to their account. */
   private bring(user: string) {
-    const { won, lost } = this.saved
     const own = structuredClone(this.saved)
-    const guest: Guest = { id: crypto.randomUUID(), changes: { ...changesFrom({ ...blank(), name: '', level: -1 }, own), cosmetics: own.cosmetics }, won, lost, codes: this.codes }
+    const guest: Batch = { ...batchOf(changesFrom({ ...blank(), name: '' }, own)), guest: true }
     const known: Kept | null = parse(this.box.getItem(keyOf(user)))
-    const waiting = this.waiting()
-    this.put(keyOf(user), JSON.stringify({ saved: known?.saved ?? own, base: known?.base ?? own, guests: [...(known?.guests ?? []), guest] } satisfies Kept))
-    for (const [key, one] of waiting) {
-      this.box.removeItem(key)
-      this.put(key.replace(MATCH, MATCH + user), JSON.stringify(one))
-    }
+    this.put(keyOf(user), JSON.stringify({ saved: own, base: own, ...known, queue: [...(known?.queue ?? []), guest] } satisfies Kept))
     this.box.removeItem(KEY)
-    this.enter(user)
   }
 
   /** The database can be asked from now on, or no longer. */
@@ -179,10 +127,10 @@ export class Keeper {
     this.open = open
     if (open) void this.sync()
   }
-  /** The page has been opened or is back in sight. */
+  /** The page is back in sight. */
   back() { if (this.user && Date.now() - this.heard > STALE) void this.sync() }
   /** The page goes out of sight, and may not come back. */
-  away() { if (Object.keys(this.news).length) void this.sync() }
+  away() { if (this.fresh) void this.sync() }
   /** Another page of the game has changed something here. */
   changed(key: string | null) {
     if (key !== WHO && key !== keyOf(this.user)) return
@@ -199,81 +147,36 @@ export class Keeper {
     this.more = true
     if (this.busy) return
     this.busy = true
-    clearTimeout(this.timer)
     try {
       while (this.more) {
         this.more = false
-        if (await (this.user ? this.tell(this.user) : this.ask())) this.more = true
+        if (await this.tell()) this.more = true
       }
     } catch { /* It stays here until the next time. */ } finally {
       this.busy = false
     }
   }
-  private later() { this.timer = setTimeout(() => void this.sync(), AGAIN) }
-
   /** True if there is more to send. */
-  private async tell(user: string) {
-    if (!this.open) return false
-    const sent = structuredClone(this.saved)
-    const { base, guests: [guest] } = this
-    const changes = base ? changesFrom(base, sent) : {}
-    const [next] = this.waiting()
-    const reward = next?.[1].reward
-    const answer = await this.server.sync({
-      user,
-      ...(Object.keys(changes).length && { changes }),
-      ...(guest && { guest }),
-      ...(next && { match: next[1].match, ...(reward && { wears: sent.cosmetics[reward] }) }),
-    }).catch((e) => { this.failed(next); throw e })
+  private async tell() {
+    const { user } = this
+    if (!user || !this.open) return false
+    if (!this.queue.length && this.fresh) {
+      this.queue = [batchOf(this.news)]
+      this.base = structuredClone(this.saved)
+      this.save()
+    }
+    const [batch] = this.queue
+    const answer = await this.ask({ user, ...(batch && { batch }) })
     if (this.user !== user) return true
     if (!answer) return false
     this.heard = Date.now()
-    this.put(AHEAD, String(Math.abs(answer.now - this.heard) > 5000 ? answer.now - this.heard : 0))
-    if (next && answer.match !== 'later') this.box.removeItem(next[0])
-    if (guest) this.guests = this.guests.filter(({ id }) => id !== guest.id)
-    // Whatever changed since then comes on top, and what hasn’t been checked still counts here.
-    const since = changesFrom(sent, this.saved)
-    this.base = answer.saved
-    const now = change(answer.saved, since)
-    for (const [, { match, won, reward }] of this.waiting()) {
-      if (won !== undefined && 'level' in match) {
-        const list = won ? 'won' : 'lost'
-        now[list] = now[list].map((n, i) => n + Number(i === match.level))
-      }
-      if (reward) now.cosmetics = { [reward]: this.saved.cosmetics[reward] ?? true, ...now.cosmetics }
-    }
+    this.queue = this.queue.filter(({ id }) => id !== batch?.id)
+    // Whatever has changed here since then comes on top.
     const before = JSON.stringify(this.saved)
-    Object.assign(this.saved, now)
-    this.write()
+    Object.assign(this.saved, change(answer, this.news))
+    this.base = answer
+    this.save()
     if (before !== JSON.stringify(this.saved)) this.on()
-    if (answer.match === 'later') {
-      this.later()
-      return false
-    }
-    return !!this.guests.length || !!this.waiting().length
-  }
-
-  /** Have a guest's holiday match checked while its holiday is on. */
-  private async ask() {
-    const [next] = this.waiting()
-    if (!next) return false
-    const answer = await this.server.vouch(next[1].match).catch((e) => { this.failed(next); throw e })
-    if (answer === 'later') {
-      this.later()
-      return false
-    }
-    // They may have signed in meanwhile. Then the match is sent again as theirs.
-    if (this.user) return true
-    this.box.removeItem(next[0])
-    if (answer !== 'refused') this.codes = [...this.codes, answer.code]
-    this.write()
-    return true
-  }
-  private failed(next?: [string, Waiting]) {
-    if (!next) return
-    const [key, one] = next
-    const tries = (one.tries ?? 0) + 1
-    if (tries >= TRIES) this.box.removeItem(key)
-    else this.put(key, JSON.stringify({ ...one, tries }))
+    return this.queue.length > 0
   }
 }
