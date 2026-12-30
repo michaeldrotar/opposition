@@ -149,12 +149,10 @@ a.next:hover {
 .feast > .press {
   border-radius: 0;
 }
-/* While it stays, it is below the words instead of on them. Only the number of the new year has its middle free. */
-.feast.waiting > .mark {
+/* The icon stays while the scene is paused, so it is below the words instead of on them. Only the number of the new year has its middle free. */
+.feast > .mark {
   top: auto;
-  bottom: 10px;
-  width: clamp(60px, 6cqw, 72px);
-  padding: 15px;
+  font-size: clamp(84px, 8cqw, 112px);
 }
 
 /* Eclipse: everything is on the moon. */
@@ -377,15 +375,20 @@ a.next:hover {
 
 /* Next to the link to another holiday. */
 @media (max-width: 1100px) and (min-height: 501px) {
-  .feast.waiting:has(.next) > .mark {
-    right: 8px;
+  .feast:has(.next) > .mark {
     left: auto;
+  }
+}
+/* The end of First snow can be out of sight on a phone. The sky beside its name is free. */
+@media (max-width: 600px) {
+  .feast.christmas > .mark {
+    inset: 100px calc(22% - 42px) auto auto;
   }
 }
 /* On a phone on its side, the end of the scene is out of sight, but the line at the top has room. */
 @media (max-height: 500px) and (min-width: 701px) and (max-width: 1000px) {
-  .feast.waiting > .mark {
-    inset: 10px auto auto 27%;
+  .feast > .mark {
+    inset: 0 auto auto 26%;
   }
 }
 @media (max-width: 1000px) {
