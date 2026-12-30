@@ -1,3 +1,4 @@
+import { gapOf, PAIR } from './pair'
 import { DASH, DIM, FACE, lightOn, randoms, TICK, trace, W, type Ball, type Input, type Match, type ShotKind } from './sim'
 import { STARS, type Star } from './stars'
 
@@ -44,7 +45,7 @@ export const MANY = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'
 export const [FIRST, LAST] = [LEVELS[0], LEVELS.at(-1)!].map(({ label }) => label.toLowerCase())
 
 interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean }
-interface Landing { y: number; dy: number; t: number }
+interface Landing { y: number; dy: number; t: number; turn?: number }
 /** What it saw of a ball, and when: the ball as it was, where it will land, and what that depends on. */
 interface Sight { ball: Ball; sky: Match['sky']; land: Landing; seen: number; by: unknown[]; straight?: number }
 
@@ -96,10 +97,12 @@ export class Bot {
     const near = 1 - Math.min(1, sight.land.t / 1.6)
     const guess = round(straight + round(land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near))
     if (l.chase && land.t > l.chase) return go(sight.ball.y + plan.err)
-    const spot = Math.max(-lim, Math.min(lim, guess - plan.off * (half + ball.r)))
+    // Two balls at once leave less room on the paddle.
+    const room = half + ball.r - Math.abs(gapOf(land.turn))
+    const spot = Math.max(-lim, Math.min(lim, guess - plan.off * room))
     const boosted = plan.kind === 'comet' || plan.kind === 'stall'
 
-    const gap = Math.abs(spot - me.y) - (half + ball.r) * 0.8
+    const gap = Math.abs(spot - me.y) - room * 0.8
     // The shield stops this one.
     if (plan.save && !me.shield && me.charge >= 1 && land.t < 0.5 && gap > (me.tired ? 0 : walk * land.t)) {
       this.pressed = 3

@@ -1,24 +1,25 @@
 import { randoms } from '../core/sim'
 import type { Event } from '../core/holidays'
+import { valentines } from './scenes/valentines'
 
 /**
  * The first screen while a holiday is on, drawn behind its words: a court from edge to edge,
  * on which a rally goes on by the rules of the holiday, with its reward on. Each frame depends
  * only on the time, so that any of them can also stand still.
  */
-type G = CanvasRenderingContext2D
-interface Box { x: number; y: number; w: number; h: number }
+export type G = CanvasRenderingContext2D
+export interface Box { x: number; y: number; w: number; h: number }
 /** `box` is where some words of the page are. `tall`: a phone, held upright. */
 export interface View { w: number; h: number; tall: boolean; box: (of: string) => Box; event: Event }
-/** `back` doesn’t move and is drawn once. `still` is the moment to show if nothing may move. */
-interface Scene { still: number; back: (g: G, v: View) => void; front: (g: G, v: View, t: number) => void }
+/** `back` doesn’t move and is drawn once. `still` is the moment to show if nothing may move. `top` is the red, green and blue behind the line at the top, if it isn’t almost black. */
+export interface Scene { still: number; top?: string; back: (g: G, v: View) => void; front: (g: G, v: View, t: number) => void }
 
-const TAU = Math.PI * 2
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
-const ease = (k: number) => k * k * (3 - 2 * k)
-const lerp = (a: number, b: number, k: number) => a + (b - a) * k
+export const TAU = Math.PI * 2
+export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
+export const ease = (k: number) => k * k * (3 - 2 * k)
+export const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 /** A number from 0 to 1 that is always the same for `n`. */
-const chance = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v) }
+export const chance = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v) }
 
 const sprites = new Map<string, HTMLCanvasElement>()
 function sprite(name: string, w: number, h: number, draw: (g: G) => void) {
@@ -31,7 +32,7 @@ function sprite(name: string, w: number, h: number, draw: (g: G) => void) {
   return made
 }
 /** A soft light in a colour such as `#ff9a4d`. */
-function glow(g: G, x: number, y: number, r: number, color: string, a = 1) {
+export function glow(g: G, x: number, y: number, r: number, color: string, a = 1) {
   const light = sprite(color, 128, 128, (s) => {
     const fill = s.createRadialGradient(64, 64, 0, 64, 64, 64)
     for (const [at, alpha] of [[0, 'ff'], [0.12, 'cc'], [0.3, '55'], [0.6, '18'], [1, '00']] as const) fill.addColorStop(at, color + alpha)
@@ -42,13 +43,13 @@ function glow(g: G, x: number, y: number, r: number, color: string, a = 1) {
   g.drawImage(light, x - r, y - r, r * 2, r * 2)
   g.globalAlpha = 1
 }
-function fill(g: G, { w, h }: View, stops: [at: number, color: string][]) {
+export function fill(g: G, { w, h }: View, stops: [at: number, color: string][]) {
   const sky = g.createLinearGradient(0, 0, 0, h)
   for (const [at, color] of stops) sky.addColorStop(at, color)
   g.fillStyle = sky
   g.fillRect(0, 0, w, h)
 }
-function stars(g: G, { w, h }: View, n: number, color = '#ffffff', seed = 3) {
+export function stars(g: G, { w, h }: View, n: number, color = '#ffffff', seed = 3) {
   const dice = randoms(seed)
   g.fillStyle = color
   for (let i = 0; i < n; i++) {
@@ -69,7 +70,7 @@ function land(g: G, { w, h }: View, color: string | CanvasGradient, top: (k: num
   g.fill()
 }
 /** Darkens what is behind some words, so that they can be read whatever happens there. It fades out over `soft` pixels around them. */
-function shade(g: G, { x, y, w, h }: Box, color: string, a: number, soft = 60) {
+export function shade(g: G, { x, y, w, h }: Box, color: string, a: number, soft = 60) {
   const n = 24
   const dark = sprite(`shade ${color}`, n * 3, n * 3, (s) => {
     s.fillStyle = color
@@ -105,8 +106,8 @@ class Rally {
   }
 }
 /** Where a court is on the screen, and which way it runs. */
-interface Field { x0: number; x1: number; y0: number; y1: number; up: boolean }
-const place = ({ x0, x1, y0, y1, up }: Field, u: number, v: number): [number, number] =>
+export interface Field { x0: number; x1: number; y0: number; y1: number; up: boolean }
+export const place = ({ x0, x1, y0, y1, up }: Field, u: number, v: number): [number, number] =>
   up ? [lerp(x0, x1, (v + 1) / 2), lerp(y1, y0, u)] : [lerp(x0, x1, u), lerp(y0, y1, (v + 1) / 2)]
 function paddle(g: G, x: number, y: number, long: number, up: boolean, color: string, lit = 0) {
   const [w, h] = up ? [long, long * 0.13] : [long * 0.13, long]
@@ -718,7 +719,7 @@ const plain: Scene = {
   },
 }
 
-const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids }
+const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids, valentines }
 
 /** Draw the holiday behind its words, in `root`. It stands still until it is told to `play`. */
 export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event) {
@@ -753,7 +754,7 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event)
     scene.front(g, view, t)
     // The line at the top stays easy to read.
     const top = g.createLinearGradient(0, 0, 0, 110)
-    for (const [at, a] of [[0, 0.7], [0.6, 0.62], [1, 0]]) top.addColorStop(at, `rgba(4, 4, 14, ${a})`)
+    for (const [at, a] of [[0, 0.7], [0.6, 0.62], [1, 0]]) top.addColorStop(at, `rgba(${scene.top ?? '4, 4, 14'}, ${a})`)
     g.globalCompositeOperation = 'source-over'
     g.fillStyle = top
     g.fillRect(0, 0, view.w, 110)

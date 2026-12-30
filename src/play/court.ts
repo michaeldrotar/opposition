@@ -2,11 +2,13 @@ import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, light, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
 import { FACE, lightOn, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
+import { gapOf } from '../core/pair'
 import { KINDS, POWERUPS, type MoteKind } from '../core/powerups'
 import type { Cosmetic } from '../core/holidays'
 import { Fireworks } from './fireworks'
 import { Hazards } from './hazards'
 import { Skies } from './skies'
+import { apart, bond, farewell, GOLD, harmony, ROSE, Roses, tint } from './valentines'
 import { aurora, corona, sparks } from './wear'
 
 export const YOU: RGB = [0.42, 0.66, 1]
@@ -51,6 +53,7 @@ export class Court {
   private fireworks = new Fireworks()
   private skies = new Skies()
   private hazards = new Hazards()
+  private roses = new Roses()
   /** How dark it has become, from 0 to 1. Chaos can turn the light off and on between two points. */
   private dusk: number | null = null
   private dust = new Particles(700)
@@ -90,6 +93,7 @@ export class Court {
     this.fireworks.clear()
     this.skies.clear()
     this.hazards.clear()
+    this.roses.clear()
     this.dusk = null
   }
 
@@ -113,7 +117,9 @@ export class Court {
         this.dust.burst(wx, wy, strong ? 46 : 16, strong ? 0.9 : 0.5, 0.004, c, 0.9, away - 1.1, 2.2)
         this.flash[e.who] = strong ? 1.8 : 1
         this.say(SHOTS[e.kind].name, x * 0.84, e.y - 0.05, mix(SHOT[e.kind], WHITE, 0.25), strong ? 22 : 16)
+        if (this.wears.rose && !e.who) this.roses.open(e.x * 0.97, e.y)
         if (quiet) continue
+        if (m.terms.pair && m.balls.some((b) => b.turn !== undefined)) harmony(s, pan)
         if (m.terms.fireworks) this.fireworks.boom(s, e.rally, pan)
         s.reply(e.who === 0, Math.min(4, Math.floor(e.rally / 6)), { vol: e.who ? 0.32 : 0.5, pan })
         if (strong) {
@@ -131,6 +137,9 @@ export class Court {
       } else if (e.type === 'boost') {
         this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
         if (!quiet) s.note(-5, { vol: 0.3, dur: 0.5, type: 'triangle' })
+      } else if (e.type === 'part') {
+        for (const c of [ROSE, GOLD]) this.dust.burst(wx, wy, 16, 0.6, 0.004, c, 0.9)
+        if (!quiet) farewell(s, pan)
       } else if (e.type === 'shield') {
         const c = e.who ? this.foe : this.you
         this.hazards.shatter(Math.sign(e.x), e.y, c)
@@ -158,6 +167,8 @@ export class Court {
     this.late = m.winner === null ? 0 : this.late + dt / TICK
     this.skies.update(m, dt)
     this.hazards.update(dt)
+    this.roses.update(dt)
+    const balls = m.balls.flatMap(apart)
     const night = m.terms.night ? 1 : 0
     this.dusk = near(this.dusk ?? night, night, 4, dt)
     for (const r of this.ripples) r.t += dt
@@ -169,12 +180,12 @@ export class Court {
       this.cheer[i] = near(this.cheer[i], 0, 1.5, dt)
     }
     this.heat = near(this.heat, 0.16 + 0.75 * clamp(m.rally / 16), 1.2, dt)
-    for (const id of this.trails.keys()) if (!m.balls.some((b) => b.id === id)) this.trails.delete(id)
+    for (const id of this.trails.keys()) if (!balls.some((b) => b.id === id)) this.trails.delete(id)
     if (!dt) return
     for (const { trail } of this.ends) trail.pts.shift()
     this.ends = this.ends.filter(({ trail }) => trail.pts.length)
     if (m.wait > 0) return
-    for (const b of m.balls) {
+    for (const b of balls) {
       const x = b.px + (b.x - b.px) * k
       const y = b.py + (b.y - b.py) * k
       let t = this.trails.get(b.id)
@@ -224,6 +235,7 @@ export class Court {
     g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
     this.fireworks.draw(g, X, Y, m, k + this.late)
     this.skies.snow(g, X, Y)
+    this.roses.draw(g, X, Y)
     this.hazards.draw(g, X, Y, m, k, light)
 
     const N = 56
@@ -300,14 +312,16 @@ export class Court {
           continue
         }
         path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), 0.0024, guide, 0.14 + 0.36 * (i / path.length)) })
-        g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.026, 0.0016, guide, 0.75)
+        // One for each of two that circle each other.
+        for (const gap of l.turn === undefined ? [0] : [gapOf(l.turn), -gapOf(l.turn)]) g.ring(X(-FACE, l.y + gap), Y(-FACE, l.y + gap), 0.026, 0.0016, guide, 0.75)
       }
 
-    for (const b of m.balls) {
+    if (m.terms.pair) bond(g, X, Y, m, k)
+    for (const b of m.balls.flatMap(apart)) {
       const x = b.px + (b.x - b.px) * k
       const y = b.py + (b.y - b.py) * k
-      const c = b.loose ? METEOR : SHOT[b.kind]
-      if (m.wait > 0) {
+      const c = tint(b, b.loose ? METEOR : SHOT[b.kind])
+      if (m.wait > 0 && b.turn === undefined) {
         g.ring(X(x, y), Y(x, y), 0.02 + 0.07 * clamp(m.wait), 0.0016, WALL, 0.8 * (1 - clamp(m.wait)))
         // Which way it is about to go.
         for (let i = 1; i <= 3; i++) g.disc(X(b.dir * (0.03 + i * 0.03), 0), Y(b.dir * (0.03 + i * 0.03), 0), 0.004, WALL, 0.7 - i * 0.15)
