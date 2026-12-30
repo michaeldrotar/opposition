@@ -13,7 +13,7 @@ import { COSMETICS, HOLIDAYS, holidayOf, titleOf, type Cosmetic } from '../core/
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, followAccount, signIn } from '../net/account'
-import { followHolidays, holidaysOn } from '../net/holidays'
+import { followHolidays, holidaysOn, holidaysPending } from '../net/holidays'
 import { canMeet, dropCode, findGame, followGames, followInvitation, syncSaves } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
 import { star } from '../star'
@@ -396,7 +396,8 @@ function start() {
   function wear(cosmetic: Cosmetic, on: boolean) {
     set({ cosmetics: { ...saved.cosmetics, [cosmetic]: on } })
   }
-  const home = () => `
+  /** It waits for the holidays, so that no button jumps. */
+  const home = () => holidaysPending() ? '' : `
     <section class="card menu">
       <h1>Opposition</h1>
       <p>One ball, two paddles, first to 7.</p>
@@ -1482,11 +1483,11 @@ function start() {
     if (mode === 'weekly' && (week !== found?.began || custom !== (found?.custom ?? ''))) openWeek(past)
     else paint()
   })
-  /** The holiday that the address asks for. The start screen is there until the schedule has said whether it is on. */
+  /** The holiday that the address asks for, until the schedule has said whether it is on. */
   let hoped = new URLSearchParams(asked).get('holiday')
-  void followHolidays(() => {
+  void followHolidays((sure) => {
     const event = holidaysOn().find(({ id }) => id === hoped)
-    hoped = null
+    if (event || sure) hoped = null
     if (event && mode === 'home') openHoliday(event.custom)
     else if (mode === 'holiday' && !holidaysOn().some((one) => one.custom === custom)) does.home()
     else paint()

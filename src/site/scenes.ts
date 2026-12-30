@@ -4,6 +4,7 @@ import { valentines } from './scenes/valentines'
 import { thanksgiving } from './scenes/thanksgiving'
 import { easter } from './scenes/easter'
 import { moonbow } from './scenes/st-patricks'
+import { firstSnow } from './scenes/first-snow'
 
 /**
  * The first screen while a holiday is on, drawn behind its words: a court from edge to edge,
@@ -346,105 +347,6 @@ const eclipse: Scene = {
   },
 }
 
-/* First snow: the ball draws the northern lights over a white field, on which the words are. */
-
-const glide = new Rally(2.6, 8, 0.75, 0.9)
-function fir(g: G, x: number, y: number, s: number, seed: number) {
-  g.fillStyle = '#2a1a14'
-  g.fillRect(x - s * 0.05, y - s * 0.12, s * 0.1, s * 0.14)
-  for (let i = 0; i < 4; i++) {
-    const [top, low, wide] = [y - s * (1 - i * 0.17), y - s * (0.62 - i * 0.18), s * (0.17 + i * 0.075)]
-    g.fillStyle = i % 2 ? '#0d3a38' : '#0a302f'
-    g.beginPath()
-    g.moveTo(x, top)
-    g.quadraticCurveTo(x + wide * 0.4, lerp(top, low, 0.7), x + wide, low)
-    g.quadraticCurveTo(x, low + s * 0.05, x - wide, low)
-    g.quadraticCurveTo(x - wide * 0.4, lerp(top, low, 0.7), x, top)
-    g.fill()
-    g.strokeStyle = 'rgba(235, 247, 255, .85)'
-    g.lineWidth = s * 0.018
-    g.lineCap = 'round'
-    g.beginPath()
-    g.moveTo(x - wide, low)
-    g.quadraticCurveTo(x - wide * 0.4, lerp(top, low, 0.7), x - wide * 0.08, lerp(top, low, 0.25))
-    g.stroke()
-  }
-  const colors = ['#ff5a5a', '#ffd766', '#6bd6ff', '#ff9ce0']
-  g.globalCompositeOperation = 'lighter'
-  for (let i = 0; i < 16; i++) {
-    const k = chance(seed + i)
-    const wide = s * (0.05 + 0.32 * k)
-    glow(g, x + (chance(seed + i * 5) * 2 - 1) * wide * 0.8, y - s * (0.95 - 0.8 * k), s * 0.045, colors[i % 4], 1)
-  }
-  g.globalCompositeOperation = 'source-over'
-}
-const snow: Scene = {
-  still: 7.1,
-  back(g, v) {
-    const { w, h, tall } = v
-    const at = clamp(v.box('.ground').y / h, 0.1, 1)
-    fill(g, v, [[0, '#04102b'], [at * 0.6, '#0c2c57'], [at, '#3f7fa6'], [1, '#3f7fa6']])
-    stars(g, { ...v, h: h * at * 0.8 }, tall ? 70 : 190)
-    const ground = h * at
-    const m = tall ? 0.55 : 1
-    land(g, v, '#28587f', (k) => ground - m * (70 + 46 * Math.sin(k * 6 + 2) + 24 * Math.sin(k * 14)))
-    land(g, v, '#7fb0cf', (k) => ground - m * (26 + 24 * Math.sin(k * 5 + 0.3) + 8 * Math.sin(k * 19)))
-    const trees = tall ? [[0.9, 92], [0.76, 58], [0.07, 66]] : [[0.955, 250], [0.885, 176], [0.83, 124], [0.035, 176]]
-    for (const [k, s] of trees) fir(g, k * w, ground + 8 * m, s * (tall ? 1 : clamp(h / 850, 0.7, 1.15)), k * 100)
-  },
-  front(g, v, t) {
-    const { w, h, tall } = v
-    const ground = v.box('.ground').y
-    const words = v.box('.hail')
-    const top = tall ? 92 : 100
-    const field: Field = { x0: tall ? 18 : 34, x1: w - (tall ? 18 : 34), y0: top + (tall ? 24 : 40), y1: Math.max(top + 70, words.y - (tall ? 22 : 34)), up: false }
-    const long = tall ? 62 : clamp(h * 0.15, 80, 140)
-    // The reward: its light hangs where the ball has been, and sways.
-    const curtain = sprite('curtain', 32, 128, (s) => {
-      const c = s.createLinearGradient(0, 0, 0, 128)
-      for (const [at, color] of [[0, 'rgba(150,80,255,0)'], [0.35, 'rgba(130,100,255,.5)'], [0.72, 'rgba(60,240,190,.8)'], [0.93, 'rgba(140,255,205,1)'], [1, 'rgba(140,255,205,0)']] as const) c.addColorStop(at, color)
-      s.fillStyle = c
-      // Soft to both sides, so that one goes over into the next.
-      for (let i = 0; i < 32; i++) {
-        s.globalAlpha = Math.sin(((i + 0.5) / 32) * Math.PI) ** 2
-        s.fillRect(i, 0, 1, 128)
-      }
-    })
-    g.globalCompositeOperation = 'lighter'
-    const [n, secs] = [230, 7]
-    for (let i = 0; i < n; i++) {
-      const k = i / (n - 1)
-      const at = t - secs * (1 - k)
-      const { u, v: across } = glide.ball(at)
-      const [x, y] = place(field, u, across)
-      const long = (tall ? 90 : 190) * (0.65 + 0.35 * Math.sin(x * 0.012 + t * 0.35 + Math.floor(at / 2.6) * 2)) * Math.min(1, (1 - k) * 5 + 0.12)
-      g.globalAlpha = 0.36 * Math.min(1, k * 2.4) * (0.72 + 0.28 * Math.sin(x * 0.055 + t * 0.9))
-      g.drawImage(curtain, x - w / 36 + 10 * Math.sin(y * 0.03 + t * 0.4) * (1 - k), y - long * 0.93 + 7 * Math.sin(x * 0.014 + t * 0.6), w / 18, long)
-    }
-    g.globalAlpha = 1
-    const color = '#7dffd8'
-    trail(g, flown(glide, field, t, 0.8), long * 0.11, color, 0.95)
-    const { u, v: across } = glide.ball(t)
-    ball(g, ...place(field, u, across), long * 0.066, color)
-    g.globalCompositeOperation = 'source-over'
-    shade(g, words, '#0a2648', 0.7, tall ? 26 : 44)
-    const since = glide.last(t)
-    for (const side of [0, 1] as const) paddle(g, ...place(field, side, glide.paddle(side, t)), long, false, side ? '#ffb27a' : '#9fd0ff', since.side === side ? Math.exp(-since.ago * 5) : 0)
-    g.globalCompositeOperation = 'source-over'
-    for (let i = 0; i < (tall ? 60 : 150); i++) {
-      const near = chance(i + 50) ** 2
-      const y = ((chance(i) + t * (0.03 + 0.05 * near)) % 1) * (ground + 30)
-      const x = (((chance(i + 200) + 0.012 * Math.sin(t * (0.5 + near) + i)) % 1) + 1) % 1
-      g.globalAlpha = 0.45 + 0.5 * near
-      g.fillStyle = '#fff'
-      g.beginPath()
-      g.arc(x * w, y, 0.9 + 2.6 * near, 0, TAU)
-      g.fill()
-    }
-    g.globalAlpha = 1
-  },
-}
-
 /* Midnight: the new year in lights. Every hit sets off a firework, which lights it up. */
 
 const HUES = ['#ffd46b', '#ff6fb5', '#5ce8ff', '#b28cff', '#7dffb0']
@@ -751,7 +653,7 @@ const plain: Scene = {
   },
 }
 
-const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids, valentines, thanksgiving, easter, 'st-patricks': moonbow }
+const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: firstSnow, 'new-year': midnight, perseids, valentines, thanksgiving, easter, 'st-patricks': moonbow }
 
 /** Draw the holiday behind its words, in `root`. It stands still until it is told to `play`. */
 export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event) {
@@ -801,6 +703,9 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event)
   }
   const sizes = new ResizeObserver(size)
   sizes.observe(root)
+  // This one gets the room that the words leave.
+  const field = root.querySelector('.field')
+  if (field) sizes.observe(field)
   size()
   void document.fonts.ready.then(size)
   const play = (go: boolean) => {
