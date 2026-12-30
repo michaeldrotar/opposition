@@ -1,4 +1,4 @@
-import { randoms } from '../core/sim'
+import { MOON, moonAt, randoms, SUN, TICK } from '../core/sim'
 import type { Event } from '../core/holidays'
 import { valentines } from './scenes/valentines'
 import { thanksgiving } from './scenes/thanksgiving'
@@ -161,14 +161,6 @@ const sunOf = ({ w, h, tall, box }: View) => {
   const words = box('.bill')
   return { x: w / 2, y: words.y + words.h / 2, r: tall ? Math.max(w * 0.6, words.h * 0.57) : Math.min(Math.hypot(words.w * 0.4, words.h / 2) + 8, h * 0.5) }
 }
-/** How big the moon is, as a part of the sun. */
-const MOON = 1.12
-/** How far the moon is from the middle of the sun, as a part of it. It goes to and fro, and is slowest in the middle. */
-function moonAt(t: number) {
-  const passes = 0.625 + (t - eclipse.still) / 12
-  const u = 2 * (passes - Math.floor(passes)) - 1
-  return (Math.floor(passes) % 2 ? 1 : -1) * 2.2 * u * (0.3 + 0.7 * u * u)
-}
 function branch(g: G, x: number, y: number, angle: number, long: number, thick: number, seed: number) {
   const [x1, y1] = [x + Math.cos(angle) * long, y + Math.sin(angle) * long]
   g.lineWidth = thick
@@ -224,7 +216,7 @@ function bat(g: G, x: number, y: number, s: number, flap: number) {
 }
 const duel = new Rally(1.7, 4, 0.8, 0.7)
 const eclipse: Scene = {
-  still: 4.35,
+  still: 3.65,
   back(g, v) {
     const { w, h, tall } = v
     const { x, y, r } = sunOf(v)
@@ -258,8 +250,10 @@ const eclipse: Scene = {
     const { x, y, r } = sunOf(v)
     // It slides along a slant. Where it leaves a bit of the sun, that is the brightest.
     const slant = tall ? -1.15 : -0.72
-    const off = moonAt(t)
-    const cover = 1 - clamp((Math.abs(off) - MOON + 1) / 2)
+    // The rhythm of the game, from the moment at which the moon has just covered all of it.
+    const off = moonAt((t - eclipse.still) / TICK) / SUN
+    const size = MOON / SUN
+    const cover = 1 - clamp((Math.abs(off) - size + 1) / 2)
     const [mx, my] = [x + Math.cos(slant) * off * r, y + Math.sin(slant) * off * r]
     const field: Field = tall ? { x0: w * 0.12, x1: w * 0.88, y0: 78, y1: h - 84, up: true } : { x0: w * 0.055, x1: w * 0.955, y0: h * 0.2, y1: h * 0.72, up: false }
     const long = tall ? w * 0.24 : clamp(h * 0.2, 90, 190)
@@ -285,13 +279,10 @@ const eclipse: Scene = {
     trail(g, flown(duel, field, t, 0.55), long * 0.13, color, 0.9)
     const { u, v: across } = duel.ball(t)
     const [bx, by] = place(field, u, across)
-    if (Math.hypot(bx - x, by - y) > r || Math.hypot(bx - mx, by - my) > r * MOON) ball(g, bx, by, long * 0.062, color)
+    if (Math.hypot(bx - x, by - y) > r || Math.hypot(bx - mx, by - my) > r * size) ball(g, bx, by, long * 0.062, color)
     // The moon hides whatever is behind it.
     g.globalCompositeOperation = 'source-over'
-    const dark = g.createRadialGradient(x, y, 0, x, y, r)
-    dark.addColorStop(0, '#0d0403')
-    dark.addColorStop(1, '#050100')
-    g.fillStyle = dark
+    g.fillStyle = '#090201'
     g.strokeStyle = '#ffe2ac'
     g.lineWidth = Math.max(2, r * 0.008)
     g.save()
@@ -299,7 +290,7 @@ const eclipse: Scene = {
     g.arc(x, y, r, 0, TAU)
     g.clip()
     g.beginPath()
-    g.arc(mx, my, r * MOON, 0, TAU)
+    g.arc(mx, my, r * size, 0, TAU)
     g.fill()
     g.stroke()
     g.restore()
@@ -307,8 +298,8 @@ const eclipse: Scene = {
     g.arc(x, y, r, 0, TAU)
     g.stroke()
     // The last bit of the sun, or the first.
-    const bit = Math.abs(off) - MOON + 1
-    const shine = clamp(bit / 0.05) * (1 - 0.8 * clamp((bit - 0.1) / 0.5))
+    const bit = Math.abs(off) - size + 1
+    const shine = clamp(1 + bit / 0.07) * (1 - 0.8 * clamp((bit - 0.1) / 0.5))
     if (shine) {
       const [ax, ay] = [x - Math.cos(slant) * Math.sign(off) * r, y - Math.sin(slant) * Math.sign(off) * r]
       g.globalCompositeOperation = 'lighter'

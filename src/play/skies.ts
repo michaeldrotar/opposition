@@ -64,7 +64,7 @@ export class Skies {
   /** Something happened behind the moon, so bright that it shines through. */
   flare(x: number, y: number, c: RGB) { this.flares.push({ x, y, c, t: 0 }) }
 
-  /** In front of the balls and power-ups: the sun, which they are seen through, and the moon where it covers the sun. The more it covers, the longer the sun's flames are. */
+  /** In front of whatever it hides: the sun, which that is seen through, and the moon where it covers the sun. The more it covers, the longer the sun's flames are. */
   eclipse(g: Gfx, X: Place, Y: Place, moon: number) {
     const t = calm?.matches ? 0 : g.t
     const cover = 1 - clamp((Math.abs(moon) - MOON + SUN) / (2 * SUN))
@@ -77,7 +77,11 @@ export class Skies {
     }
     const [x, y] = [X(0, moon), Y(0, moon)]
     if (cover) {
+      // Nothing shows through it, however dim the court is drawn.
+      const { alpha } = g
+      g.alpha = 1
       g.lens(0, 0, SUN, x, y, MOON, [0, 0, 0], 1, 0, 0, 0, 1)
+      g.alpha = alpha
       g.lens(0, 0, SUN, x, y, MOON, PALE, 0.75, 0.0018)
     }
     for (const { x, y, c, t } of this.flares) {

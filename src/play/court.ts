@@ -1,7 +1,7 @@
 import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, light, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
-import { FACE, lightOn, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
+import { FACE, lightOn, SUN, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
 import { gapOf } from '../core/pair'
 import { BOW, END } from '../core/moonbow'
 import { KINDS, POWERUPS, type MoteKind } from '../core/powerups'
@@ -119,6 +119,9 @@ export class Court {
     this.says.push({ text, x: clamp(x, -0.8, 0.8), y: clamp(y, -0.5, 0.5), c, t: 0, size })
   }
 
+  /** No words in front of the moon: they stand below the sun instead. */
+  private beside(m: Match, x: number, y: number): [number, number] { return !m.moon ? [x, y] : this.tall ? [-SUN - 0.13, 0] : [0, SUN + 0.13] }
+
   /** React to what happened in the last ticks. */
   hear(m: Match, events: MatchEvent[], quiet = false) {
     const s = this.sound
@@ -156,7 +159,7 @@ export class Court {
         if (m.hides(e)) this.skies.flare(e.x, e.y, MOTE[e.kind])
         const { name } = POWERUPS[e.kind]
         const told = (m.balls.some((b) => b.load) && LADEN[e.kind]) || POWERUPS[e.kind].told
-        this.say(`${name} · ${e.kind === 'charge' && !m.terms.boosts ? 'stamina full' : told}`, e.x, e.y - 0.08, m.hides(e) ? mix(MOTE[e.kind], WHITE, 0.7) : MOTE[e.kind])
+        this.say(`${name} · ${e.kind === 'charge' && !m.terms.boosts ? 'stamina full' : told}`, ...this.beside(m, e.x, e.y - 0.08), MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
       } else if (e.type === 'gather') {
         this.dust.burst(wx, wy, 26, 0.5, 0.004, WHEAT, 0.8)
@@ -351,42 +354,26 @@ export class Court {
 
     this.starlings.eggs(g, X, Y, m)
 
-    // Where a ball looks as if it will land. Spin and a Well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will.
-    // In a ranked match it is always blue, because some stars look like a lantern.
-    const guide = lit ? MOTE.lantern : this.marked ? YOU : this.you
-    if (this.marker && (!night || lit) && m.wait <= 0)
-      for (const b of m.balls) {
-        if ((b.dir > 0 && !m.sky.nest) || m.hides(b) || (!lit && b.dark && b.x < m.net)) continue
-        const path: [number, number][] = []
-        const l = m.trace(b, !lit, path)
-        // An egg can send it to the other side.
-        if (b.dir > 0 && l.dir > 0) continue
-        // Whoever has no time for a meteor can leave it.
-        if (b.loose) {
-          g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.016, 0.0014, METEOR, 0.6)
-          continue
-        }
-        path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), 0.0024, guide, 0.14 + 0.36 * (i / path.length)) })
-        // One for each of two that circle each other.
-        if (l.dir < 0) for (const gap of l.turn === undefined ? [0] : [gapOf(l.turn), -gapOf(l.turn)]) g.ring(X(-FACE, l.y + gap), Y(-FACE, l.y + gap), 0.026 + Math.max(0, l.r), 0.0016, guide, 0.75)
-      }
+    const guided = this.marker && (dusk <= 0.01 || lit) && m.wait <= 0
+    // A Lantern shines through the moon.
+    const through = lit && !!m.moon
+    if (guided && !through) this.guides(g, m)
 
     if (m.terms.pair) bond(g, X, Y, m, k)
     for (const b of m.balls.flatMap(apart)) {
       const x = b.px + (b.x - b.px) * k
       const y = b.py + (b.y - b.py) * k
       const c = tint(b, b.loose ? METEOR : SHOT[b.kind])
-      if (m.wait > 0 && b.turn === undefined) {
-        g.ring(X(x, y), Y(x, y), 0.02 + 0.07 * clamp(m.wait), 0.0016, WALL, 0.8 * (1 - clamp(m.wait)))
-        // Which way it is about to go.
-        for (let i = 1; i <= 3; i++) g.disc(X(b.dir * (0.03 + i * 0.03), 0), Y(b.dir * (0.03 + i * 0.03), 0), 0.004, WALL, 0.7 - i * 0.15)
-      }
+      if (m.wait > 0 && b.turn === undefined && !m.moon) this.waits(g, m, b)
       const a = m.shown(b, who)
       const strong = b.kind === 'comet' || b.kind === 'stall'
       const trail = this.trails.get(b.id)
+      const spot = (p: { x: number; y: number }) => (this.tall ? { x: -p.y, y: p.x } : p)
       // The moon itself hides what is behind it of a trail, but not what reaches past its edge.
-      const seen = m.unveiled(b, who)
-      const clear = m.moon ? trail?.pts.filter((p) => !m.hides(this.tall ? { x: -p.y, y: p.x } : p)) : trail?.pts
+      const clear = m.moon ? trail?.pts.filter((p) => !m.hides(spot(p))) : trail?.pts
+      // What is left outside doesn't tell when a veiled ball passes the net behind the moon.
+      const into = m.hides(b) && clear?.at(-1)
+      const seen = m.unveiled(into ? { ...b, x: spot(into).x } : b, who)
       // The player's own shots.
       if (clear && !m.hitter(b) && !b.loose && m.rally) {
         if (this.wears.aurora) aurora(g, clear, this.tall, seen)
@@ -401,7 +388,18 @@ export class Court {
       if (b.ride && m.rally) ridden(g, (trail?.pts ?? []).filter((p) => (this.tall ? -p.y : p.x) * b.dir > -END - BOW), X(x, y), Y(x, y), 0.0135 + b.r, laneOf(b.ride.lane), a)
     }
     for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
-    if (m.moon) this.skies.eclipse(g, X, Y, m.moon.py + (m.moon.y - m.moon.py) * k)
+    if (m.moon) {
+      this.dust.draw(g)
+      this.skies.eclipse(g, X, Y, m.moon.py + (m.moon.y - m.moon.py) * k)
+      if (guided && through) this.guides(g, m)
+      for (const b of m.balls) {
+        if (m.wait > 0) this.waits(g, m, b)
+        const a = m.hides(b) ? m.shown(b, who) : 0
+        const [x, y] = [b.px + (b.x - b.px) * k, b.py + (b.y - b.py) * k]
+        const serve = !m.rally && !b.loose
+        if (a) g.disc(X(x, y), Y(x, y), 0.0135 + b.r, scale(serve ? mix(SHOT.set, WHITE, 0.55) : MOTE.lantern, 1.5), a, serve ? 0.1 : 0.05, 0.5)
+      }
+    }
 
     this.hazards.shields(g, X, Y, m, [this.you, this.foe], light)
     if (this.wears.corona) corona(g, X, Y, m.p[0].py + (m.p[0].y - m.p[0].py) * k, this.starlings.half(m, 0), this.you)
@@ -417,11 +415,46 @@ export class Court {
       const t = clamp(this.cursor, -W, W)
       g.line(X(-FACE - 0.05, t - 0.012), Y(-FACE - 0.05, t - 0.012), X(-FACE - 0.05, t + 0.012), Y(-FACE - 0.05, t + 0.012), 0.002, this.you, 0.7)
     }
-    this.dust.draw(g)
+    if (!m.moon) this.dust.draw(g)
     this.snowball.dust(g)
     if (m.twist && m.wait > 0) this.announce(g, m)
     for (const s of this.says) g.text(s.text, X(s.x, s.y), Y(s.x, s.y) - s.t * 0.05, s.size, s.c, 1 - ease(clamp((s.t - 0.6) / 0.5)), 'center', 500)
     g.alpha = 1
+  }
+
+  /** Where a ball looks as if it will land. Spin and a Well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will. */
+  private guides(g: Gfx, m: Match) {
+    const X = (x: number, y: number) => this.X(x, y)
+    const Y = (x: number, y: number) => this.Y(x, y)
+    const lit = m.p[0].lantern > 0
+    // In a ranked match it is always blue, because some stars look like a lantern.
+    const guide = lit ? MOTE.lantern : this.marked ? YOU : this.you
+    for (const b of m.balls) {
+      if ((b.dir > 0 && !m.sky.nest) || (!lit && (m.hides(b) || (b.dark && b.x < m.net)))) continue
+      const path: [number, number][] = []
+      const l = m.trace(b, !lit, path)
+      // An egg can send it to the other side.
+      if (b.dir > 0 && l.dir > 0) continue
+      // Whoever has no time for a meteor can leave it.
+      if (b.loose) {
+        g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.016, 0.0014, METEOR, 0.6)
+        continue
+      }
+      // Bolder where it shines through the moon.
+      path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), m.hides({ x, y }) ? 0.0042 : 0.0024, guide, (m.hides({ x, y }) ? 0.4 : 0.14) + 0.36 * (i / path.length)) })
+      // One for each of two that circle each other.
+      if (l.dir < 0) for (const gap of l.turn === undefined ? [0] : [gapOf(l.turn), -gapOf(l.turn)]) g.ring(X(-FACE, l.y + gap), Y(-FACE, l.y + gap), 0.026 + Math.max(0, l.r), 0.0016, guide, 0.75)
+    }
+  }
+
+  /** A ball that is about to be served, and which way it will go: all the way to the edge of the sun if it will vanish on the way. */
+  private waits(g: Gfx, { wait, moon }: Match, b: Ball) {
+    g.ring(this.X(b.x, b.y), this.Y(b.x, b.y), 0.02 + 0.07 * clamp(wait), 0.0016, WALL, 0.8 * (1 - clamp(wait)))
+    const [n, slope] = moon ? [12, b.dy / Math.abs(b.dx)] : [3, 0]
+    for (let i = 1; i <= n; i++) {
+      const far = 0.03 + i * 0.03
+      g.disc(this.X(b.dir * far, far * slope), this.Y(b.dir * far, far * slope), 0.004, WALL, 0.7 - (i * 0.45) / n)
+    }
   }
 
   /** What Chaos has picked for the next point. */
