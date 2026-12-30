@@ -1,0 +1,138 @@
+/* First snow: the whole screen is snow. The court is dug into it above the words, and the name is cut out of it. */
+.feast.christmas {
+  /* Where the court is. */
+  --field: 104px 36px max(44svh, 360px);
+  --go: #b80f2c;
+  --on: #fff;
+}
+.feast.christmas > .bill {
+  position: static;
+  display: grid;
+}
+.christmas .field {
+  position: absolute;
+  inset: var(--field);
+}
+.christmas .words {
+  position: relative;
+  align-self: end;
+  display: grid;
+  grid-template-columns: auto min(470px, 34vw);
+  justify-content: space-between;
+  gap: 12px clamp(28px, 5vw, 90px);
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(44svh - 160px);
+  padding: 0 max(5vw, 26px) 0 max(4vw, 22px);
+  color: #0c2148;
+}
+.christmas .hail {
+  color: #a30d28;
+}
+.christmas h2 {
+  margin: 0 0 0 -0.04em;
+  padding: 0.04em 0.04em 0.1em 0;
+  font-size: clamp(64px, min(10.2vw, 23svh), 210px);
+  font-weight: 700;
+  line-height: 0.9;
+  white-space: nowrap;
+  /* The night shows through it. */
+  background:
+    radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 1.7px) 0 0 / 61px 53px,
+    radial-gradient(circle at 70% 60%, #cfe0ff 0 0.8px, transparent 1.5px) 0 0 / 37px 43px,
+    radial-gradient(circle at 45% 80%, #ffe2a8 0 1.2px, transparent 2px) 0 0 / 97px 89px,
+    linear-gradient(100deg, #0b1440, #2b1f63 45%, #101a4e);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 -1.5px 0 #7b9ed6) drop-shadow(0 2px 0 #fff);
+}
+.christmas .say {
+  display: grid;
+  gap: clamp(9px, 1.6vh, 16px);
+}
+.christmas .twist {
+  font-weight: 500;
+}
+.christmas .win b {
+  color: #a30d28;
+}
+.christmas .gift {
+  padding: 7px;
+  border-radius: 16px;
+  background: #0c1a45;
+  width: 60px;
+  height: 60px;
+}
+.christmas .act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+}
+.christmas .play:hover {
+  background: #0c2148;
+  color: #fff;
+}
+/* The icon is in the middle of the court. */
+.feast.christmas > .mark {
+  inset: var(--field);
+}
+@media (max-width: 1100px) and (orientation: portrait) {
+  .christmas .words {
+    grid-template-columns: 1fr;
+    align-content: center;
+    justify-content: start;
+  }
+  .christmas h2 {
+    font-size: min(17vw, 17svh, 150px);
+  }
+}
+@media (max-width: 700px) {
+  .feast.christmas {
+    --deep: clamp(170px, 31svh, 320px);
+    --field: 84px 8px calc(100% - 84px - var(--deep));
+  }
+  .christmas .words {
+    align-self: start;
+    min-height: 0;
+    margin-top: calc(var(--deep) + 56px);
+    padding: 0 22px 8px;
+    gap: 10px;
+  }
+  .christmas h2 {
+    font-size: 17.8vw;
+  }
+}
+/* A phone on its side: the words are next to the court. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .feast.christmas {
+    --field: 84px 12px 14px 52%;
+  }
+  .christmas .words {
+    grid-template-columns: 1fr;
+    align-self: center;
+    width: 50%;
+    min-height: 0;
+    margin: 0;
+    padding: 0 0 0 max(4vw, 22px);
+    gap: 4px;
+  }
+  .christmas h2 {
+    font-size: min(8.4vw, 15svh);
+  }
+  .christmas .say {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .christmas .twist,
+  .christmas .win {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .christmas .gift {
+    width: 44px;
+    height: 44px;
+  }
+}

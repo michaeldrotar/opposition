@@ -233,6 +233,25 @@ export class Sound {
   chime(from = 5, n = 4, vol = 0.5) {
     for (let i = 0; i < n; i++) this.note(from + i * 2, { vol: vol * (1 - i * 0.1), dur: 2.4, delay: i * 0.09 })
   }
+  /** Something soft that rubs or falls apart, such as snow. It gets duller, from one pitch to the other. */
+  hush({ vol = 0.4, pan = 0, dur = 0.3, from = 2000, to = 500 } = {}) {
+    const c = this.ctx
+    if (!c || c.state !== 'running' || this.level <= 0 || this.near <= 0) return
+    const n = c.createBufferSource()
+    const low = c.createBiquadFilter()
+    const g = c.createGain()
+    const p = c.createStereoPanner()
+    n.buffer = this.hiss
+    low.type = 'lowpass'
+    low.frequency.setValueAtTime(from, c.currentTime)
+    low.frequency.exponentialRampToValueAtTime(to, c.currentTime + dur)
+    p.pan.value = Math.max(-1, Math.min(1, pan))
+    g.gain.setValueAtTime(0, c.currentTime)
+    g.gain.linearRampToValueAtTime(vol * 0.6 * this.near, c.currentTime + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur)
+    n.connect(low).connect(g).connect(p).connect(this.fx)
+    n.start(c.currentTime, Math.random() * 0.2, dur)
+  }
   /** Soft low thud. */
   thud(vol = 0.5) {
     const c = this.ctx
