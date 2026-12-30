@@ -217,11 +217,13 @@ function start() {
   const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? Object.values(pad.controls()).flat() : touch ? CONTROLS.touch : [...CONTROLS.desk, ['Details', 'I']])
   /** Whether the focus is what the player goes by, instead of a pointer. */
   const focused = () => hands.means === 'keys' || hands.means === 'pad'
+  /** On the main menu, with nothing to go back to. */
+  const atHome = () => mode === 'home' && !inSettings && !leaving
   function legend() {
     const on = hands.means === 'pad'
     document.body.classList.toggle('pad', on)
     const [select, goes, more] = on ? pad.controls().menu : KEYS
-    $('legend').innerHTML = list(mode === 'play' ? (on ? pad.controls().pad : CONTROLS.desk) : !focused() ? [] : mode === 'home' && !inSettings ? [select] : [select, goes])
+    $('legend').innerHTML = list(mode === 'play' ? (on ? pad.controls().pad : CONTROLS.desk) : !focused() ? [] : !atHome() ? [select, goes] : on ? [select] : [select, ['Settings', '<kbd>Esc</kbd>']])
     $('details').innerHTML = `Details${hands.means === 'touch' ? '' : more[1]}<i></i>`
     // Nothing else on the screen changes, because a finger may be on it.
     const keys = document.querySelector('.keys')
@@ -307,6 +309,7 @@ function start() {
     const html = (leaving ? parting : inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
+    if (fresh) legend()
     const at = fresh ? null : spotOf(document.activeElement)
     // The entry that had the focus, by its place in the list.
     const entries = () => [...sheet.querySelectorAll('.entry')]
@@ -1256,13 +1259,7 @@ function start() {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown', ...(e.target.type === 'range' ? ['KeyI', 'KeyM'] : [])].includes(e.code))) return
     if (e.code === 'KeyM') return void (e.repeat || $('mute').click())
     if (e.code === 'KeyI' && mode !== 'play' && !e.repeat) return details.toggle()
-    if (e.code === 'Escape' || e.code === 'KeyP') {
-      if (e.repeat) return
-      if (e.code === 'Escape') escape()
-      else if (mode === 'pause') does.resume()
-      else if (mode === 'play') goBack()
-      return
-    }
+    if (e.code === 'Escape') return void (e.repeat || (atHome() ? does.settings : escape)())
     if (mode === 'play') {
       if (hands.key(e.code, true, e.repeat)) e.preventDefault()
       return
