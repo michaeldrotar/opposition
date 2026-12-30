@@ -39,7 +39,7 @@ export function glow(face: HTMLElement, changes: Change[], seed: number) {
   const at = face.getBoundingClientRect()
   if (!place || !at.width || !changes.length) return
   const inside = ({ x, y, width, height }: DOMRect): Box => ({ x: x - at.x, y: y - at.y, w: width, h: height })
-  const free = [...face.querySelectorAll('a, .unfold')].map((el) => inside(el.getBoundingClientRect()))
+  const free = [...face.querySelectorAll('a')].map((el) => inside(el.getBoundingClientRect()))
   // Behind words they are dim.
   const words = [...face.querySelectorAll('time, h4, .about')].flatMap((el) => { const range = document.createRange(); range.selectNodeContents(el); return [...range.getClientRects()].map(inside) })
   const icons = scatter(at.width, at.height, seed, free).map(({ x, y, size, turn }, i) => {

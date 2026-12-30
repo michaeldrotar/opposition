@@ -73,7 +73,7 @@ a {
 #weeks h2 {
   font-size: 24px;
 }
-#weeks :is(.icons, .plain) {
+#weeks :is(.rows, .plain) {
   grid-area: 1 / 2 / span 3;
 }
 #weeks .row {
@@ -151,7 +151,7 @@ a {
   #weeks li {
     grid-template-columns: minmax(0, 1fr);
   }
-  #weeks :is(.icons, .plain, .row) {
+  #weeks :is(.rows, .plain, .row) {
     grid-area: auto;
     margin-top: 8px;
   }
