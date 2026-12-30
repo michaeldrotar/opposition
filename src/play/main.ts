@@ -172,7 +172,9 @@ function start() {
   /** The bot to play against, or the last one. `saved.level` can change with what the player does on another device. */
   let facing = saved.level
   const bot = () => LEVELS[facing]
-  let stopClock = () => {}
+  /** Keeps an online game going, also while the page is hidden: a match at full speed, and a lobby or a finished match with a few looks a second. */
+  let ticker: ReturnType<typeof clock> | undefined
+  const pace = () => (online?.duel?.sure.winner === null ? 16 : 100)
   /** The kind of match, for the counts. Never who the other player is. */
   const kind = () => ({ ...(rival ? { against: 'player', way: typeof way === 'string' ? way : 'join' } : { against: 'ai', rival: bot().name }), ...(tape.setup.custom && { rules: tape.setup.custom }), ...counted(playing(), tape.setup.custom ?? '', older), ...(searching && { searching }) })
   const counted = (mode: GameMode | undefined, rules: string, past: boolean) => ({ ...(mode && { mode }), ...(mode === 'holiday' && { holiday: holidayOf(rules)?.id }), ...(past && { past }) })
@@ -279,6 +281,7 @@ function start() {
     shape()
     hint()
     legend()
+    ticker?.every(pace())
   }
   /** Fill in the screen. An update keeps the button in focus, and leaves alone what has not changed. */
   let painted = ''
@@ -769,8 +772,8 @@ function start() {
     stayAwake(false)
     online?.leave()
     online = null
-    stopClock()
-    stopClock = () => {}
+    ticker?.stop()
+    ticker = undefined
   }
   /** Keep a phone from locking itself while nobody touches it, such as in a pause. That would end the match. */
   let awake: Promise<WakeLockSentinel | null> | undefined
@@ -847,11 +850,11 @@ function start() {
     }, kind)
     online = session
     paint()
-    stopClock = clock(() => {
+    ticker = clock(() => {
       session.beat()
       // Frames stop while the page is hidden. The match does not.
       if (performance.now() - last > 60) advance(performance.now())
-    })
+    }, pace())
   }
 
   /** Whoever waits for somebody to play such a game with, besides this player. */
