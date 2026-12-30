@@ -1,17 +1,14 @@
 /** The game's menu leads to these pages. A controller scrolls them with a stick, and the button that goes back in the game leads back to it. */
+import { openPads } from 'stubworks/pad'
 import { buttonsOf, steer } from '../play/pad'
 
 const fromGame = document.referrer.startsWith(`${location.origin}/play`)
-let held = false
-function frame() {
+const pads = openPads({ standard: true })
+function frame(now: number) {
   requestAnimationFrame(frame)
-  let back = false
-  for (const pad of navigator.getGamepads()) {
-    if (pad?.mapping !== 'standard' || !document.hasFocus()) continue
-    scrollBy({ top: (steer(pad.axes[1]) + steer(pad.axes[3] ?? 0)) * 24, behavior: 'instant' })
-    back ||= pad.buttons[buttonsOf(pad.id).back].pressed
-  }
-  if (back && !held && fromGame) location.assign('/play')
-  held = back
+  const pad = pads.read(now)
+  if (!pad || !document.hasFocus()) return
+  scrollBy({ top: (steer(pad.y) + steer(pad.gamepad.axes[3] ?? 0)) * 24, behavior: 'instant' })
+  if (pad.pressed[buttonsOf(pad.gamepad.id).back] && fromGame) location.assign('/play')
 }
-addEventListener('gamepadconnected', frame, { once: true })
+addEventListener('gamepadconnected', () => requestAnimationFrame(frame), { once: true })

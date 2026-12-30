@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Match, TICK, WALK } from '../src/core/sim'
 import { next, type Way } from '../src/play/focus'
 import { Hands } from '../src/play/hands'
-import { buttonsOf, lookOf, steer } from '../src/play/pad'
+import { buttonsOf, lookOf, Pad, steer } from '../src/play/pad'
 
 vi.stubGlobal('matchMedia', () => ({ matches: false }))
 vi.stubGlobal('addEventListener', () => {})
@@ -56,6 +56,69 @@ describe('a mouse that the paddle does not follow', () => {
   })
   it('drops where the mouse was', () => {
     expect(played((hands, mouse) => { mouse('pointermove'); hands.follow(false) }).to).toBe(0)
+  })
+})
+
+describe('a controller', () => {
+  const NINTENDO = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)'
+  /** Connects one with its bottom button held, lets go of it, and then shows what each step does. */
+  function plugged({ id = '', mapping = 'standard', playing = false } = {}) {
+    const did: string[] = []
+    const heard: (() => void)[] = []
+    const state = { focused: true }
+    const gamepad = { id, mapping, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }
+    vi.stubGlobal('window', { addEventListener: (type: string, f: () => void) => { if (type === 'gamepadconnected') heard.push(f) } })
+    vi.stubGlobal('navigator', { getGamepads: () => (heard.length ? [gamepad] : []) })
+    vi.stubGlobal('HTMLInputElement', class {})
+    vi.stubGlobal('document', { activeElement: null, hasFocus: () => state.focused })
+    const hands = new Hands({ addEventListener() {} } as unknown as HTMLElement, () => 0, () => playing)
+    hands.boost = () => void did.push('boost')
+    const say = (what: string) => () => void did.push(what)
+    const pad = new Pad(hands, { playing: () => playing, upright: () => false, back: say('back'), pause: say('pause'), settings: say('settings'), details: say('details'), lost: say('lost') })
+    Object.assign(pad.focus, { keep() {}, forget() {}, press: say('select'), go: (way: Way) => void did.push(way) })
+    let now = 0
+    const step = (held: Record<number, number> = {}) => {
+      gamepad.buttons = gamepad.buttons.map((_, i) => ({ pressed: (held[i] ?? 0) > 0.1, value: held[i] ?? 0 }))
+      pad.poll((now += 1000))
+      return did.splice(0)
+    }
+    for (const connect of heard) connect()
+    const woke = step({ 0: 1 })
+    step()
+    return { step, woke, state, hands, gamepad }
+  }
+  it('only wakes at its first press', () => {
+    const { step, woke, hands } = plugged()
+    expect(woke).toEqual([])
+    expect(hands.means).toBe('pad')
+    expect(step({ 0: 1 })).toEqual(['select'])
+  })
+  it('does nothing while another window has the focus', () => {
+    const { step, state } = plugged({ playing: true })
+    state.focused = false
+    expect(step({ 0: 1 })).toEqual([])
+    state.focused = true
+    expect(step({ 0: 1 })).toEqual([])
+    step()
+    expect(step({ 0: 1 })).toEqual(['boost'])
+  })
+  it('boosts once a trigger is pulled halfway', () => {
+    const { step } = plugged({ playing: true })
+    expect(step({ 7: 0.4 })).toEqual([])
+    expect(step({ 7: 0.6 })).toEqual(['boost'])
+  })
+  it.each([['', 'select', 'back'], [NINTENDO, 'back', 'select']])('%s confirms and goes back with the usual buttons', (id, bottom, right) => {
+    const { step } = plugged({ id })
+    expect(step({ 0: 1 })).toEqual([bottom])
+    expect(step({ 1: 1 })).toEqual([right])
+  })
+  it('is left out if its buttons may be elsewhere', () => {
+    expect(plugged({ mapping: '' }).hands.means).toBe('mouse')
+  })
+  it('pauses the match when it is gone', () => {
+    const { step, gamepad } = plugged({ playing: true })
+    gamepad.connected = false
+    expect(step()).toEqual(['lost'])
   })
 })
 
