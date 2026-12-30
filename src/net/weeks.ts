@@ -12,10 +12,11 @@ export let away = false
 
 /** Nothing if it isn’t known: the browser has never heard of it, or it is just being picked. */
 export const thisWeek = () => weeks.slice(0, 1).find(({ began }) => began === sure || Date.now() < began + WEEK)
+/** When the oldest week began that can still be played. */
+export const firstBegan = () => (thisWeek()?.began ?? weekAt(Date.now())) - PAST * WEEK
 /** The newest first. */
 export const pastWeeks = () => {
-  const now = thisWeek()
-  const first = (now?.began ?? weekAt(Date.now())) - PAST * WEEK
+  const [now, first] = [thisWeek(), firstBegan()]
   return weeks.filter((week) => week !== now && week.began >= first)
 }
 /** The week that began then, if it can be played. */

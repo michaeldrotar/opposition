@@ -2,6 +2,7 @@
 import { v } from 'convex/values'
 import { madeOf } from '../src/core/custom'
 import { missing, PAST, playable, WEEK, weekAt, type Week } from '../src/core/weekly'
+import type { Doc } from './_generated/dataModel'
 import { mutation, query, type QueryCtx } from './_generated/server'
 declare const process: { env: Record<string, string | undefined> }
 
@@ -17,11 +18,12 @@ export const rulesOf = async (ctx: QueryCtx, began?: number) => {
   return week && playable(week).custom
 }
 
+const plain = ({ _id, _creationTime, ...week }: Doc<'weeks'>): Week => week
 /** This doesn’t ask for the time, because the answer only changes when a week does. */
 export const list = query({
   args: {},
   handler: async (ctx): Promise<Week[]> =>
-    (await ctx.db.query('weeks').withIndex('by_began').order('desc').take(PAST + 1)).map(({ _id, _creationTime, ...week }) => week),
+    (await ctx.db.query('weeks').withIndex('by_began').order('desc').take(PAST + 1)).map(plain),
 })
 
 /** Pick a challenge for this week and for every past one that has none, and say when this week began. It runs on time by itself, and whenever somebody finds that one is missing. */
@@ -43,6 +45,17 @@ async function isAdmin(ctx: QueryCtx) {
   const roles = (await ctx.auth.getUserIdentity())?.roles
   return Array.isArray(roles) && roles.includes('admin')
 }
+/** How many weeks an admin gets at once. */
+const PORTION = 26
+/** The weeks that began before this one, the newest first, and whether there are even older ones. No week is ever deleted. */
+export const earlier = query({
+  args: { before: v.number() },
+  handler: async (ctx, { before }): Promise<{ weeks: Week[]; more: boolean }> => {
+    if (!(await isAdmin(ctx))) throw new Error('Only an admin can see earlier weeks')
+    const found = await ctx.db.query('weeks').withIndex('by_began', (q) => q.lt('began', before)).order('desc').take(PORTION + 1)
+    return { weeks: found.slice(0, PORTION).map(plain), more: found.length > PORTION }
+  },
+})
 /** The pages show these as they are. */
 const isText = (text: string, most: number) => !!text && text.length <= most && !text.includes('<')
 /** Change what a week is. Matches that have begun go on by the old rules, and whoever still waits for a player gets the new ones. */

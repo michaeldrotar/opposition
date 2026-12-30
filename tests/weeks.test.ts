@@ -63,6 +63,24 @@ describe('a weekly match', () => {
   })
 })
 
+describe('the earlier weeks', () => {
+  const admin = () => db.withIdentity({ subject: 'boss', roles: ['admin'] })
+
+  it('are only for admins', async () => {
+    const { began } = await recorded(db, 'Nebula', 13)
+    for (const other of [db, db.withIdentity({ subject: 'guest' }), db.withIdentity({ subject: 'other', roles: ['member'] })])
+      await expect(other.query(weeks.earlier, { before: began + WEEK })).rejects.toThrow('Only an admin')
+  })
+  it('come in portions, the newest first, while players get none of them', async () => {
+    const all: Week[] = []
+    for (let ago = 0; ago < 45; ago++) all.push(await recorded(db, 'Nebula', ago, ago === 20 ? 'zones:gone' : undefined))
+    const first = await admin().query(weeks.earlier, { before: all[12].began })
+    expect(first).toEqual({ weeks: all.slice(13, 39), more: true })
+    expect(await admin().query(weeks.earlier, { before: first.weeks.at(-1)!.began })).toEqual({ weeks: all.slice(39), more: false })
+    expect(await list()).toEqual(all.slice(0, 13))
+  })
+})
+
 describe('an edit', () => {
   const rule = { name: 'Snail race', about: 'Everything is slow.', custom: 'ball:60' }
   const admin = () => db.withIdentity({ subject: 'boss', roles: ['admin'] })

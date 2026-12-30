@@ -14,9 +14,16 @@
 <section id="list">
 <p><a href="/admin">Opposition</a></p>
 <h1>Weekly challenges</h1>
-<p>Each week begins on Sunday at 0:00 UTC and gets its challenge by itself. You can change this one and the past ones, and players see it at once.</p>
+<p>Each week begins on Sunday at 0:00 UTC and gets its challenge by itself. You can change this one and the 12 before it, and players see it at once.</p>
 <p id="state" role="status">Loading…</p>
 <ul id="weeks"></ul>
+<section id="earlier" aria-labelledby="before" hidden>
+<h2 id="before">Earlier weeks</h2>
+<p>Nobody can play these any more, but any week above can start from one.</p>
+<ul id="older"></ul>
+<p id="missed" role="status"></p>
+<button id="more"></button>
+</section>
 </section>
 <section id="editor" aria-labelledby="which" hidden>
 <div class="beside"><div class="court moving" id="court"></div></div>
@@ -26,6 +33,7 @@
 <p>Whoever waits for a player gets the new rules. Matches that have begun go on by the old ones.</p>
 <form id="week">
 <label>Start from<select id="from"></select></label>
+<button type="button" class="link" id="further"></button>
 <label>Name<input id="name" required maxlength="30" pattern="[^&lt;]*"></label>
 <label>Text<input id="about" required maxlength="120" pattern="[^&lt;]*"></label>
 <label>Text on upright screens, if it says top or bottom<input id="tall" maxlength="120" pattern="[^&lt;]*"></label>

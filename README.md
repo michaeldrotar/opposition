@@ -124,6 +124,8 @@ The challenge is any of these 24, mostly of one or two [anomalies](#custom-games
 
 The 12 weeks before this one can still be played, against anybody, a friend or an AI. The weekly screen lists them below this week, those where somebody waits for an opponent first. `/play?weekly=2027-01-04` opens the week that began on that day. The game server only opens a weekly match of this week or one of these, by the rules that it has recorded.
 
+The database keeps every week for good. The older ones can’t be played or changed any more, and only [the page for admins](#edit-a-week) still shows them.
+
 When a part of a week’s rules is gone from [`src/core/custom.ts`](src/core/custom.ts), the week is shown and played without it. If nothing is left, that is the standard game. A choice that stays but comes to mean something else should get another name in the text, so that past weeks don’t change with it.
 
 The browser keeps the weeks it has seen. Without a connection, they can be played against AIs.
@@ -136,11 +138,13 @@ Every challenge is a custom game. To add one, give it a line in `CHALLENGES`, wi
 
 ### Edit a week
 
-[`/admin/weeks`](https://opposition.stayputgames.com/admin/weeks), which [`/admin`](https://opposition.stayputgames.com/admin) links to, changes the name, the texts and the rules of this week or a past one. It can start from any of the challenges above. The rules are set with the form that **Create a game** has, from [`src/play/rules.ts`](src/play/rules.ts), and two bots play by them beside it. [`src/admin/weeks.ts`](src/admin/weeks.ts) makes the page.
+[`/admin/weeks`](https://opposition.stayputgames.com/admin/weeks), which [`/admin`](https://opposition.stayputgames.com/admin) links to, changes the name, the texts and the rules of this week or a past one. It can start from any of the challenges above or from an earlier week. The rules are set with the form that **Create a game** has, from [`src/play/rules.ts`](src/play/rules.ts), and two bots play by them beside it. [`src/admin/weeks.ts`](src/admin/weeks.ts) makes the page.
 
 Open pages show the change within a second. Whoever waits for a player then waits by the new rules. A match that has begun goes on by the old ones, and so does its rematch.
 
-`weeks:edit` in [`convex/weeks.ts`](convex/weeks.ts) only takes this from [admins](https://github.com/michaeldrotar/stay-put-games#admin-pages), whose pass has `admin` among its `roles`. A database on your own computer takes it from anybody: Convex tells every database its own address in `CONVEX_CLOUD_URL`, and there that is `http://127.0.0.1`. Nobody can set that variable, so it can’t happen to one on the internet.
+Below them the page lists the earlier weeks, 26 at a time. Pages for players never load those.
+
+`weeks:edit` in [`convex/weeks.ts`](convex/weeks.ts) only takes a change from [admins](https://github.com/michaeldrotar/stay-put-games#admin-pages), whose pass has `admin` among its `roles`, and `weeks:earlier` only answers them. A database on your own computer takes everybody for one: Convex tells every database its own address in `CONVEX_CLOUD_URL`, and there that is `http://127.0.0.1`. Nobody can set that variable, so it can’t happen to one on the internet.
 
 ### On the front page
 

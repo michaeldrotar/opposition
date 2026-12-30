@@ -53,6 +53,8 @@ export const followGames = (on: (games: OpenGame[] | null) => void) => followLis
 export const followWeeks = (on: (weeks: Week[] | null) => void) => followList(weeks.list, on)
 /** Have a challenge picked for this week and for past ones without one. Says when this week began. */
 export const beginWeek = () => client().mutation(weeks.begin, {})
+/** The next weeks that began before this moment, the newest first. Only an admin gets them. */
+export const earlierWeeks = (before: number) => client().query(weeks.earlier, { before })
 /** Change what a week is. Only an admin can. */
 export const editWeek = (week: Week) => client().mutation(weeks.edit, week)
 

@@ -47,12 +47,12 @@ a {
   max-width: 760px;
   margin: auto;
 }
-#weeks {
+#list ul {
   margin-top: 20px;
   list-style: none;
 }
 /* The name and the text, with the rules beside them. */
-#weeks li {
+#list li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 250px;
   gap: 2px 24px;
@@ -63,25 +63,43 @@ a {
   border-radius: 16px;
   background: rgba(140, 160, 230, 0.05);
 }
-#weeks li > * {
+#list li > * {
   grid-column: 1;
 }
-#weeks time {
+#list time {
   color: var(--dim);
   font-size: 14px;
 }
-#weeks h2 {
-  font-size: 24px;
+#list li :is(h2, h3) {
+  margin: 0;
+  color: var(--ink);
+  font: 500 24px/1.1 var(--serif);
 }
-#weeks :is(.icons, .plain) {
+#list :is(h2, h3):focus {
+  outline: none;
+}
+#list :is(.icons, .plain) {
   grid-area: 1 / 2 / span 3;
 }
-#weeks .row {
+#list .row {
   grid-area: 4 / 1 / auto / span 2;
   justify-content: start;
   align-items: center;
   gap: 18px;
   margin-top: 10px;
+}
+
+#earlier {
+  margin: 48px 0 24px;
+}
+#earlier > h2 {
+  font-size: 28px;
+}
+#earlier > p {
+  margin-top: 8px;
+}
+#earlier > button {
+  margin-top: 16px;
 }
 
 /* As in the game, the form stands beside the court, or below it on an upright screen. */
@@ -137,6 +155,10 @@ a {
   font: inherit;
   font-size: 16px;
 }
+#further {
+  margin-top: 8px;
+  font-size: 15px;
+}
 #rules {
   margin-top: 28px;
 }
@@ -148,10 +170,10 @@ a {
   color: #ffd9a0;
 }
 @media (max-width: 860px) {
-  #weeks li {
+  #list li {
     grid-template-columns: minmax(0, 1fr);
   }
-  #weeks :is(.icons, .plain, .row) {
+  #list :is(.icons, .plain, .row) {
     grid-area: auto;
     margin-top: 8px;
   }
