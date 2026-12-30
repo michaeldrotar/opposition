@@ -142,6 +142,22 @@ describe('somebody with an account', () => {
     await phone.sync()
     expect(phone.saved).toMatchObject({ favorites: [], cosmetics: { corona: false, rose: true } })
   })
+  it('has the usual way of a setting that is newer than what was kept, without undoing it elsewhere', async () => {
+    const [old, desk] = [open(), open()]
+    await old.signIn('ada')
+    const [key, kept] = ['opposition:ada', JSON.parse(old.browser.getItem('opposition:ada')!)]
+    for (const saved of [kept.saved, kept.base]) delete saved.followMouse
+    old.browser.setItem(key, JSON.stringify(kept))
+    await db.run(async (ctx) => { const { _id, saved: { followMouse, ...saved } } = (await ctx.db.query('saves').first())!; await ctx.db.patch(_id, { saved }) })
+    await desk.signIn('ada')
+    expect(desk.saved.followMouse).toBe(true)
+    desk.set({ followMouse: false })
+    await desk.sync()
+    const back = open(old.browser)
+    expect(back.saved.followMouse).toBe(true)
+    await back.signIn('ada')
+    expect(back.saved.followMouse).toBe(false)
+  })
   it('sends changes together after a pause', async () => {
     const page = open()
     await page.signIn('ada')

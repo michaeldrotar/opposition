@@ -213,8 +213,9 @@ function start() {
     lost: () => { if (mode === 'play' && ending <= 0 && (online?.duel?.canPause ?? true)) hold() },
   })
   const details = new Details($('sheet'), $('details'))
+  const desk = () => (saved.followMouse ? CONTROLS.desk : [['Move', 'Arrow keys'], ...CONTROLS.desk.slice(1)]) as typeof CONTROLS.desk
   /** The controls for what is in use, wherever they are listed. */
-  const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? Object.values(pad.controls()).flat() : touch ? CONTROLS.touch : [...CONTROLS.desk, ['Details', 'I']])
+  const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? Object.values(pad.controls()).flat() : touch ? CONTROLS.touch : [...desk(), ['Details', 'I']])
   /** Whether the focus is what the player goes by, instead of a pointer. */
   const focused = () => hands.means === 'keys' || hands.means === 'pad'
   /** On the main menu, with nothing to go back to. */
@@ -223,7 +224,7 @@ function start() {
     const on = hands.means === 'pad'
     document.body.classList.toggle('pad', on)
     const [select, goes, more] = on ? pad.controls().menu : KEYS
-    $('legend').innerHTML = list(mode === 'play' ? (on ? pad.controls().pad : CONTROLS.desk) : !focused() ? [] : !atHome() ? [select, goes] : on ? [select] : [select, ['Settings', '<kbd>Esc</kbd>']])
+    $('legend').innerHTML = list(mode === 'play' ? (on ? pad.controls().pad : desk()) : !focused() ? [] : !atHome() ? [select, goes] : on ? [select] : [select, ['Settings', '<kbd>Esc</kbd>']])
     $('details').innerHTML = `Details${hands.means === 'touch' ? '' : more[1]}<i></i>`
     // Nothing else on the screen changes, because a finger may be on it.
     const keys = document.querySelector('.keys')
@@ -380,6 +381,7 @@ function start() {
       <div class="choice" role="group" aria-labelledby="${id}"><span id="${id}">${label}</span>
         <div>${options.map(([does, text, on]) => `<button data-do="${does}" aria-pressed="${on}"${off ? ' aria-disabled="true"' : ''}>${text}</button>`).join('')}</div>
       </div>`
+  const mousy = () => hands.means === 'mouse' || matchMedia('(any-pointer: fine)').matches
   const touchy = () => hands.means === 'touch' || matchMedia('(any-pointer: coarse)').matches
   const settings = () => {
     const touch = touchy()
@@ -387,6 +389,7 @@ function start() {
     <section class="card">${back}
       <h2>Settings</h2>${standing()}
       ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Boost button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
+      ${mousy() ? choice('mouse', 'Paddle follows the mouse', [['follow', 'On', saved.followMouse], ['ignore', 'Off', !saved.followMouse]]) : ''}
       ${choice('sound', 'Sound', [['loud', 'On', saved.sound], ['quiet', 'Off', !saved.sound]])}
       ${pad.rumbles ? choice('rumble', 'Controller vibration', [['shake', 'On', saved.rumble], ['still', 'Off', !saved.rumble]]) : ''}
       ${(Object.keys(COSMETICS) as Cosmetic[]).filter((c) => c in saved.cosmetics).map((c) => choice(`wear-${c}`, `${COSMETICS[c].name}. ${COSMETICS[c].about}`, [[`${c}-on`, 'On', !!saved.cosmetics[c]], [`${c}-off`, 'Off', !saved.cosmetics[c]]])).join('')}
@@ -409,9 +412,11 @@ function start() {
   function set(change: Partial<Saved>) {
     Object.assign(saved, change)
     save()
+    hands.follow(saved.followMouse)
     hands.stopOnLift = saved.stopOnLift
     court.wears = saved.cosmetics
     document.body.classList.toggle('lefty', saved.burstLeft)
+    document.body.classList.toggle('unfollowed', !saved.followMouse)
     hush()
     paint()
   }
@@ -1168,6 +1173,8 @@ function start() {
       step()
       paint(true)
     },
+    follow: () => set({ followMouse: true }),
+    ignore: () => set({ followMouse: false }),
     glide: () => set({ stopOnLift: false }),
     halt: () => set({ stopOnLift: true }),
     left: () => set({ burstLeft: true }),
@@ -1285,13 +1292,14 @@ function start() {
   const total = () => Object.values(shots).reduce((a, b) => a + b, 0)
   function hint() {
     let text = ''
+    const means = hands.means === 'mouse' && !saved.followMouse ? 'keys' : hands.means
     if (mode === 'play' && resting() && !online?.duel?.stuck) text = ended ? `${rival?.name} resumed. Get ready…` : 'Get ready…'
     else if (mode === 'play' && online?.duel && match.winner === null && (online.duel.stuck || match.tick < 170)) text = online.duel.stuck ? `Waiting for ${online.link.foe?.name}…` : `You play ${online.link.foe?.name}. First to ${match.target}.${playing() ? ` ${about(played())}` : match.custom ? ' Custom rules.' : ''}${online.ranked?.counts ? ' This one is ranked.' : ''}`
     else if (mode === 'play' && playing() && match.tick < 240) text = about(played())
     else if (mode === 'play' && waiting() && match.tick < 240) text = `Play ${bot().name} until ${way === 'private' ? 'your friend is here' : 'somebody is found'}.`
     else if (mode === 'play' && match.winner === null) {
       const tired = LESSONS[4]
-      if (tired.when()) text = tired.say[hands.means]
+      if (tired.when()) text = tired.say[means]
       else
         for (const l of LESSONS) {
           if (saved.taught.includes(l.id)) continue
@@ -1299,7 +1307,7 @@ function start() {
             saved.taught.push(l.id)
             save()
           } else if (l.when()) {
-            text = l.say[hands.means]
+            text = l.say[means]
             break
           }
         }

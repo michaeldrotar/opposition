@@ -22,6 +22,8 @@ export const saved = v.object({
   name: v.string(),
   level: v.number(),
   sound: v.boolean(),
+  /** Older saves don't have it. */
+  followMouse: v.optional(v.boolean()),
   stopOnLift: v.boolean(),
   burstLeft: v.boolean(),
   rumble: v.boolean(),

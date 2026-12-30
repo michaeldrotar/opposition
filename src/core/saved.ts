@@ -8,6 +8,7 @@ export interface Saved {
   name: string
   level: number
   sound: boolean
+  followMouse: boolean
   stopOnLift: boolean
   burstLeft: boolean
   rumble: boolean
@@ -19,7 +20,10 @@ export interface Saved {
   cosmetics: Partial<Record<Cosmetic, boolean>>
 }
 const none = () => LEVELS.map(() => 0)
-export const blank = (): Saved => ({ name: randomName(), level: 0, sound: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], favorites: [], recent: [], won: none(), lost: none(), cosmetics: {} })
+export const blank = (): Saved => ({ name: randomName(), level: 0, sound: true, followMouse: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], favorites: [], recent: [], won: none(), lost: none(), cosmetics: {} })
+
+/** Things that were kept before the game had some setting get the usual one. */
+export const whole = (saved: Partial<Saved>): Saved => ({ ...blank(), ...saved })
 
 /** How many settings of custom games are kept. */
 export const RECENT = 10
@@ -27,7 +31,7 @@ export const FAVORITES = 200
 /** How many results against one AI are counted. */
 const MOST = 100_000
 
-const PLAIN = ['name', 'level', 'sound', 'stopOnLift', 'burstLeft', 'rumble'] as const
+const PLAIN = ['name', 'level', 'sound', 'followMouse', 'stopOnLift', 'burstLeft', 'rumble'] as const
 /** What a player has changed on one device. It leaves alone whatever else has changed on another. `won` and `lost` are how many came on top. */
 export interface Changes extends Partial<Pick<Saved, (typeof PLAIN)[number] | 'taught' | 'recent' | 'won' | 'lost' | 'cosmetics'>> { star?: string[]; unstar?: string[] }
 

@@ -1,4 +1,4 @@
-import { blank, change, changesFrom, type Changes, type Saved } from '../core/saved'
+import { blank, change, changesFrom, whole, type Changes, type Saved } from '../core/saved'
 import { isName, randomName } from '../net/names'
 import { shelfOf } from './shelf'
 
@@ -76,7 +76,7 @@ export class Keeper {
     const kept = parse(this.box.getItem(keyOf(this.user)))
     Object.assign(this.saved, readSaved(this.user ? kept?.saved : kept))
     // Whatever they change from here on is news to the database.
-    this.base = this.user ? kept?.base ?? structuredClone(this.saved) : null
+    this.base = this.user ? (kept?.base ? whole(kept.base) : structuredClone(this.saved)) : null
     this.queue = kept?.queue ?? []
   }
   private write() {
