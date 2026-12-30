@@ -4,6 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { RULES } from '../core/sim'
 import type { Week } from '../core/weekly'
+import type { Server } from '../play/keeper'
 import type { Invitation, Kind, OpenGame, RoomResponse, Way } from './room'
 import { newKeys, publicKey, type Proof } from './witness'
 
@@ -11,7 +12,7 @@ const { VITE_CONVEX_URL: url } = import.meta.env as { VITE_CONVEX_URL?: string }
 /** Without a database there is nowhere to find each other, and the game is against bots alone. */
 export const canMeet = !!url
 
-const { games, ranked, weeks } = api
+const { games, ranked, saves, weeks } = api
 let live: ConvexClient | undefined
 const client = () => (live ??= new ConvexClient(url!, { unsavedChangesWarning: false }))
 /** Its requests still arrive when the page closes right after. */
@@ -54,6 +55,12 @@ export const followWeeks = (on: (weeks: Week[] | null) => void) => followList(we
 export const beginWeek = () => client().mutation(weeks.begin, {})
 /** Change what a week is. Only an admin can. */
 export const editWeek = (week: Week) => client().mutation(weeks.edit, week)
+
+/** What the database keeps for players. */
+export const keeping: Server = {
+  sync: (what) => client().mutation(saves.sync, what),
+  vouch: (match) => client().mutation(saves.vouch, { match }),
+}
 
 /** Which game a code leads to. `null` if none does. */
 export const findGame = (code: string) => client().query(games.invitation, { code })

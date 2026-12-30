@@ -23,20 +23,9 @@ const load = () => (shared ??= import(/* @vite-ignore */ `${ACCOUNT_PAGE}/sessio
   shared = undefined
   throw e
 }))
-/** Whether somebody has been signed in since this session of the browser began, which it keeps for the next page. */
-const BEEN = 'opposition-signed-in'
-let left = () => {}
-function been(is: boolean) {
-  try {
-    if (is) sessionStorage.setItem(BEEN, '1')
-    else if (sessionStorage.getItem(BEEN)) {
-      sessionStorage.removeItem(BEEN)
-      left()
-    }
-  } catch { /* A private window forgets. */ }
-}
+let tell = (_: string | null) => {}
 const follow = ({ followUser, freshPass }: Shared) => (following ??= followUser((user) => {
-  been(!!user)
+  tell(user)
   if (user) signAs(freshPass, (ok) => set(ok ? 'in' : 'out'))
   else set('out')
 }).catch((e) => {
@@ -44,14 +33,14 @@ const follow = ({ followUser, freshPass }: Shared) => (following ??= followUser(
   throw e
 }))
 
-/** Find out whether somebody is signed in, now and on every change. Guests load nothing from Clerk. `signedOut`: whoever was signed in during this session no longer is, which may have happened on another page. */
-export async function followAccount(change: () => void, signedOut = () => {}) {
+/** Find out whether somebody is signed in, now and on every change. Guests load nothing from Clerk. `who` hears their ID, or `null` for nobody, but nothing as long as that can’t be found out. */
+export async function followAccount(change: () => void, who: (user: string | null) => void = () => {}) {
   on = change
-  left = signedOut
+  tell = who
   try {
     const it = await load()
     if (!it.available) return
-    if (!it.maySignedIn()) return been(false)
+    if (!it.maySignedIn()) return who(null)
     set('wait')
     await follow(it)
   } catch {
