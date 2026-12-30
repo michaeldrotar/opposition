@@ -1,6 +1,6 @@
 import { giftOf } from '../art'
 import { COSMETICS, daysTo, lastDay, type Event } from '../core/holidays'
-import { followHolidays, holidaysOn, now } from '../net/holidays'
+import { followHolidays, holidaysOn, now, PATIENCE } from '../net/holidays'
 import { moving } from './moving'
 import './scenes/valentines.css'
 import './scenes/thanksgiving.css'
@@ -37,9 +37,25 @@ function also(celebrated: Event) {
   return other ? `<a class="also" href="/play?holiday=${other.id}" style="--c:${other.color}">Also on: <b>${other.name}</b>, until ${lastDay(other)}</a>` : ''
 }
 
+/** The first screen as it begins, for the next visit while the same holidays are on. index.html puts it in place before anything is painted. */
+const KEPT = 'opposition-feast'
+function keep(feast: HTMLElement, canvas: HTMLCanvasElement) {
+  if (new URLSearchParams(location.search).has('on')) return
+  const copy = feast.cloneNode(true) as HTMLElement
+  const { width, height } = feast.getBoundingClientRect()
+  const small = Object.assign(document.createElement('canvas'), { width, height })
+  small.getContext('2d')!.drawImage(canvas, 0, 0, small.width, small.height)
+  copy.style.animation = 'none'
+  copy.style.background = `url(${small.toDataURL('image/jpeg', 0.6)}) center / cover`
+  // By then there is less time left.
+  copy.querySelector<HTMLElement>('.until')!.style.visibility = 'hidden'
+  try { localStorage.setItem(KEPT, JSON.stringify({ key: holidaysOn().map(({ id, day }) => `${id} ${day}`).join(), html: copy.outerHTML })) } catch { /* A private window forgets. */ }
+}
+
 let shown = ''
 let stop = () => {}
 async function celebrate(event: Event) {
+  const mine = shown
   hero.classList.add('party')
   hero.style.setProperty('--top', `${hero.offsetTop}px`)
   const feast = document.createElement('div')
@@ -49,21 +65,39 @@ async function celebrate(event: Event) {
     <div class="game"><h1>Opposition</h1><p>A paddle duel with a friend, anybody online or an AI. Free in your browser.</p><a href="/play">Play the usual game</a></div>
     <div class="bill">${(bills[event.id] ?? bills.halloween)(event)}</div>
     <div class="foot">${also(event)}</div>`
-  hero.append(feast)
-  const { draw } = await import('./scenes')
+  const scenes = import('./scenes')
+  const early = hero.querySelector<HTMLElement>('.feast')
+  if (early) {
+    feast.style.animation = 'none'
+    feast.style.background = early.style.background
+    early.replaceWith(feast)
+  } else {
+    // The words come with their picture, unless that takes long.
+    await Promise.race([scenes, new Promise((done) => setTimeout(done, PATIENCE - performance.now()))])
+    if (shown !== mine) return
+    hero.append(feast)
+  }
+  const { draw } = await scenes
   if (!feast.isConnected) return
-  const scene = draw(feast, feast.querySelector('canvas')!, event)
+  const canvas = feast.querySelector('canvas')!
+  const scene = draw(feast, canvas, event)
   stop = scene.stop
+  await document.fonts.ready
+  if (!feast.isConnected) return
+  keep(feast, canvas)
+  feast.style.background = ''
   moving(feast, 'scene', scene.play, feast.querySelector<HTMLElement>('.year, .dance, .st-patricks .sign') ?? feast)
 }
 function update() {
   const [event] = holidaysOn()
   const old = shown
-  if (old === (shown = event ? `${event.id} ${event.day}` : '')) {
-    if (!event) return
+  shown = event ? `${event.id} ${event.day}` : ''
+  if (event && old === shown) {
     // Only what the words say about the time can be different.
-    hero.querySelector('.until')!.outerHTML = until(event)
-    hero.querySelector('.feast .foot')!.innerHTML = also(event)
+    const feast = hero.querySelector('.feast')
+    if (!feast) return
+    feast.querySelector('.until')!.outerHTML = until(event)
+    feast.querySelector('.foot')!.innerHTML = also(event)
     return
   }
   // Whoever has scrolled on stays where they are.
@@ -73,7 +107,8 @@ function update() {
   root.style.overflowAnchor = 'none'
   stop()
   stop = () => {}
-  hero.querySelector('.feast')?.remove()
+  hero.classList.remove('wait')
+  if (!event || old) hero.querySelector('.feast')?.remove()
   if (event) void celebrate(event)
   else hero.classList.remove('party')
   if (scrollY && top < innerHeight / 2) scrollBy({ top: mark.getBoundingClientRect().top - top, behavior: 'instant' })
