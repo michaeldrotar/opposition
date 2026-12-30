@@ -28,6 +28,7 @@ import { earns, holidayButtons, holidayScreen, prize } from './holidays'
 import { PAUSE, PLAY } from './icons'
 import { Keeper, storage } from './keeper'
 import { Details } from './details'
+import { deviceOf, due, keepDevice, type Device } from './device'
 import { filterForm, fits, sift, siftedBy } from './filter'
 import { alike, leaves, named, opens, stands, waits, type Lobby, type Stage } from './lobbies'
 import { opponents } from './opponents'
@@ -51,7 +52,9 @@ const TITLE = 'Opposition · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 /** The things of the player, and what the page does when they change without it. */
 const news = { on: () => {}, left: () => {} }
-const keeper = new Keeper(storage(), syncSaves, () => news.on(), () => news.left())
+const box = storage()
+const device = deviceOf(box)
+const keeper = new Keeper(box, syncSaves, () => news.on(), () => news.left())
 const { saved } = keeper
 const save = () => keeper.save()
 /** The renderer works in linear light. */
@@ -377,9 +380,9 @@ function start() {
   const rank = (league?: string) => (league ? `<span class="rank">${star(league)}<span>${league} rank</span></span>` : '')
   const dot = (name: string) => `<i class="dot" style="--c:${colorOf(name)}"></i>`
   const back = '<button data-do="back" class="back">' + ICON.back + 'Back</button>'
-  const choice = (id: string, label: string, options: [does: string, text: string, on: boolean][], off = false) => `
-      <div class="choice" role="group" aria-labelledby="${id}"><span id="${id}">${label}</span>
-        <div>${options.map(([does, text, on]) => `<button data-do="${does}" aria-pressed="${on}"${off ? ' aria-disabled="true"' : ''}>${text}</button>`).join('')}</div>
+  const choice = (id: string, label: string, options: [does: string, text: string, on: boolean][], about = '') => `
+      <div class="choice" role="group" aria-labelledby="${id}"${about && ` aria-describedby="${id}-about"`}><span id="${id}">${label}</span>${about && `<small id="${id}-about">${about}</small>`}
+        <div>${options.map(([does, text, on]) => `<button data-do="${does}" aria-pressed="${on}">${text}</button>`).join('')}</div>
       </div>`
   const mousy = () => hands.means === 'mouse' || matchMedia('(any-pointer: fine)').matches
   const touchy = () => hands.means === 'touch' || matchMedia('(any-pointer: coarse)').matches
@@ -391,6 +394,7 @@ function start() {
       ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Boost button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
       ${mousy() ? choice('mouse', 'Paddle follows the mouse', [['follow', 'On', saved.followMouse], ['ignore', 'Off', !saved.followMouse]]) : ''}
       ${choice('sound', 'Sound', [['loud', 'On', saved.sound], ['quiet', 'Off', !saved.sound]])}
+      ${choice('limit', 'Limit frame rate in background', [['fewer', 'On', device.limit], ['all', 'Off', !device.limit]], 'Draws 30 frames a second while you use another window. Saves battery.')}
       ${pad.rumbles ? choice('rumble', 'Controller vibration', [['shake', 'On', saved.rumble], ['still', 'Off', !saved.rumble]]) : ''}
       ${(Object.keys(COSMETICS) as Cosmetic[]).filter((c) => c in saved.cosmetics).map((c) => choice(`wear-${c}`, `${COSMETICS[c].name}. ${COSMETICS[c].about}`, [[`${c}-on`, 'On', !!saved.cosmetics[c]], [`${c}-off`, 'Off', !saved.cosmetics[c]]])).join('')}
       ${canMeet && !online ? `<h3>Your name online</h3><p class="name">${dot(saved.name)}<b>${saved.name}</b> <button data-do="rename">New name</button></p>` : ''}
@@ -418,6 +422,11 @@ function start() {
     document.body.classList.toggle('lefty', saved.burstLeft)
     document.body.classList.toggle('unfollowed', !saved.followMouse)
     hush()
+    paint()
+  }
+  /** The same for what only this device keeps. */
+  function setDevice(change: Partial<Device>) {
+    keepDevice(box, Object.assign(device, change))
     paint()
   }
   function wear(cosmetic: Cosmetic, on: boolean) {
@@ -1181,6 +1190,8 @@ function start() {
     right: () => set({ burstLeft: false }),
     loud: () => set({ sound: true }),
     quiet: () => set({ sound: false }),
+    fewer: () => setDevice({ limit: true }),
+    all: () => setDevice({ limit: false }),
     shake: () => { set({ rumble: true }); pad.rumble() },
     still: () => set({ rumble: false }),
     rename: () => { saved.name = randomName(); save(); paint() },
@@ -1391,6 +1402,7 @@ function start() {
 
   let last = performance.now()
   let slow = 0
+  let drawn = 0
   /** Play on to `now`. */
   function advance(now: number) {
     const dt = Math.min(online?.duel ? 0.25 : 0.1, Math.max(0, now - last) / 1000)
@@ -1437,19 +1449,22 @@ function start() {
       gfx.quality -= 0.25
       slow = 0
     }
-    shape()
-    court.cursor = mode === 'play' && hands.means === 'mouse' ? hands.target : null
     const k = match.winner !== null || resting() ? 1 : Math.min(1, acc / TICK)
-    gfx.begin(now / 1000)
     court.update(before ?? match, k, going() && !resting() ? dt : 0)
-    court.draw(gfx, before ?? match, k, held || ['over', 'pause', 'found'].includes(mode) ? 0.35 : inMenu() ? 0.85 : 1)
-    gfx.end()
     if (document.body.classList.contains('touch')) {
       const [{ charge }, { boosts }] = [match.p[0], match.terms]
       $('boost').style.setProperty('--k', String(charge / boosts))
       $('boost').style.setProperty('--n', String(boosts))
       $('boost').dataset.stored = boosts > 1 ? `${Math.floor(charge)}` : ''
     }
+    // Everything but the picture goes on at the full rate.
+    if (device.limit && !document.hasFocus() && !due(now, drawn)) return
+    drawn = now
+    shape()
+    court.cursor = mode === 'play' && hands.means === 'mouse' ? hands.target : null
+    gfx.begin(now / 1000)
+    court.draw(gfx, before ?? match, k, held || ['over', 'pause', 'found'].includes(mode) ? 0.35 : inMenu() ? 0.85 : 1)
+    gfx.end()
   }
 
   set({})
