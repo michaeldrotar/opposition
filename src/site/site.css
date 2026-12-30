@@ -480,11 +480,8 @@ figcaption {
   padding: calc(var(--gap) / 2);
   scroll-snap-align: start;
 }
-#weeks .large {
+#weeks li:first-child {
   grid-area: span 2 / span 2;
-}
-#weeks .tall {
-  grid-row: span 2;
 }
 .week {
   position: relative;
@@ -576,20 +573,6 @@ figcaption {
     0 0 2px #050816,
     0 0 5px #050816,
     0 0 12px #050816;
-}
-/* The middle of a tall one has room for large icons, and then for the whole court. */
-.tall .icons {
-  --u: 1.6px;
-  margin: auto 0 0;
-}
-.tall .icons > * {
-  justify-content: center;
-}
-.tall .preview {
-  inset: 50% 0 auto;
-  aspect-ratio: 5 / 3;
-  translate: 0 -50%;
-  mask: linear-gradient(transparent, #000 12%, #000 88%, transparent);
 }
 /* It takes the place of nothing: there is only the date to its left. */
 #weeks a {
@@ -716,9 +699,6 @@ figcaption {
   }
   .week .icons {
     --u: 0.6px;
-  }
-  .tall .icons {
-    --u: 1.1px;
   }
   .week.now {
     padding: 12px 15px 14px;

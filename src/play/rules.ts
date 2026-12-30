@@ -1,6 +1,7 @@
 import { BASICS, choicesOf, customOf, moot, OPTIONS, partOf, readOptions, writeOptions, type Option } from '../core/custom'
 import { ANOMALIES, type Anomaly } from '../core/anomalies'
 import { about } from './weekly'
+import './rules.css'
 
 /** The screen that sets the rules of a custom game. It turns one text, such as `points:9, stars:twin`, into the next. */
 
@@ -31,6 +32,8 @@ export const row = (key: Option, value: string | undefined, does: 'set' | 'want'
 export const tile = (does: string, on: boolean, idle: boolean, drawing: string, name: string, text: string) =>
   `<button data-do="${does}" aria-pressed="${on}"${off(idle)}>${icon(drawing)}<b>${name}</b>${text && `<small>${text}</small>`}</button>`
 
+/** What a screen of rules is for, and a way to undo all that was chosen. */
+export const intro = (text: string, does: string, name: string, any: boolean) => `<div class="title"><p>${text}</p><button data-do="${does}" class="link"${off(!any)}>${name}</button></div>`
 /** One of the two parts of the screen, which the filter has too. `more` goes beside its title. */
 export const part = (id: 'rules' | 'anomalies', inside: string, more = '') => `
       <div class="part${id === 'rules' ? '' : ' strange'}" role="group" aria-labelledby="of-${id}">

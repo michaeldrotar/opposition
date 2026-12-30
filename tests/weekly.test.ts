@@ -37,12 +37,12 @@ describe('the challenge of a week', () => {
     expect(all(rest.map((one) => ({ began: now - WEEK, ...one })))).toEqual(new Set(['Dark matter']))
     expect(all(CHALLENGES.map((one) => ({ began: now - WEEK, ...one }))).size).toBe(CHALLENGES.length)
   })
-  it('is found for each of the 14 weeks that has none, the oldest first', () => {
+  it('is found for each of the 13 weeks that has none, the oldest first', () => {
     const began = (weeks: Week[]) => weeks.map((week) => (now - week.began) / WEEK)
     const weeks = missing(now, [])
-    expect(began(weeks)).toEqual([13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
-    expect(new Set(weeks.slice(1).map(({ name }) => name)).size).toBe(13)
-    expect(began(missing(now, weeks.filter((_, i) => i !== 3 && i !== 9)))).toEqual([10, 4])
+    expect(began(weeks)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
+    expect(new Set(weeks.map(({ name }) => name)).size).toBe(13)
+    expect(began(missing(now, weeks.filter((_, i) => i !== 3 && i !== 9)))).toEqual([9, 3])
     expect(missing(now, weeks)).toEqual([])
   })
 })
@@ -73,19 +73,19 @@ describe('what a browser knows', () => {
   beforeEach(() => void vi.useFakeTimers({ now: now + 3_600_000 }))
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-  it('is this week and 13 past ones', async () => {
+  it('is this week and 12 past ones', async () => {
     const { thisWeek, pastWeeks, isPast, weekOf, datesOf } = await load()
     expect(thisWeek()).toEqual(weeks[0])
-    expect(pastWeeks()).toEqual(weeks.slice(1, 14))
-    expect([0, 1, 14].map((ago) => isPast(weeks[ago].began))).toEqual([false, true, false])
-    expect([0, 1, 14].map((ago) => weekOf(weeks[ago].began)?.name)).toEqual([weeks[0].name, weeks[1].name, undefined])
+    expect(pastWeeks()).toEqual(weeks.slice(1, 13))
+    expect([0, 1, 13].map((ago) => isPast(weeks[ago].began))).toEqual([false, true, false])
+    expect([0, 1, 13].map((ago) => weekOf(weeks[ago].began)?.name)).toEqual([weeks[0].name, weeks[1].name, undefined])
     expect([0, 1, 4].map((ago) => datesOf(weeks[ago]))).toEqual(['Oct 31 – Nov 6', 'Oct 24 – 30', 'Oct 3 – 9'])
   })
   it('makes a past week of this one when it ends', async () => {
     vi.setSystemTime(now + WEEK)
     const { thisWeek, pastWeeks, isPast } = await load()
     expect(thisWeek()).toBeUndefined()
-    expect(pastWeeks()).toEqual(weeks.slice(0, 13))
+    expect(pastWeeks()).toEqual(weeks.slice(0, 12))
     expect(isPast(now)).toBe(true)
   })
   it('tells two weeks with the same rules apart', async () => {

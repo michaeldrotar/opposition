@@ -1,79 +1,115 @@
-import { ANOMALIES, type Anomaly } from '../core/anomalies'
-import { BASICS, choicesOf, customOf, describe, moot, OPTIONS, partOf, readOptions } from '../core/custom'
+import '@fontsource-variable/outfit'
+import '@fontsource-variable/fraunces'
+import { changesOf, customOf } from '../core/custom'
 import { CHALLENGES, type Rule, type Week } from '../core/weekly'
 import { followAccount } from '../net/account'
 import { editWeek } from '../net/lobby'
-import { away, datesOf, dayOf, followWeeks, pastWeeks, thisWeek, weekOf } from '../net/weeks'
+import { away, datesOf, dayOf, followWeeks, pastWeeks, thisWeek } from '../net/weeks'
+import { intro, press, rulesForm, slide } from '../play/rules'
+import { fit, icons, nameIcons } from '../play/tags'
+import { moving } from '../site/moving'
 
-/** The page for admins that changes what a week is. The database checks that whoever saves is one. */
+/** The page for admins that changes what a week is, with the form that the game has for the rules. The database checks that whoever saves is one. */
 const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T
-const editor = $<HTMLDialogElement>('editor')
-const form = editor.querySelector('form')!
+const court = $('court')
 
+const weeks = () => { const now = thisWeek(); return [...(now ? [now] : []), ...pastWeeks()] }
+const titleOf = (week: Week) => `${week === thisWeek() ? 'This week, ' : ''}${datesOf(week)}`
 function list() {
-  const now = thisWeek()
-  const weeks = [...(now ? [now] : []), ...pastWeeks()]
-  $('state').textContent = away ? 'The database can’t be reached.' : weeks.length ? '' : 'Loading…'
-  $('weeks').innerHTML = weeks.map((week) => `<li>
-    <time datetime="${dayOf(week)}">${week === now ? 'This week, ' : ''}${datesOf(week)}</time>
+  $('state').textContent = away ? 'The database can’t be reached.' : weeks().length ? '' : 'Loading…'
+  $('weeks').innerHTML = weeks().map((week) => `<li>
+    <time datetime="${dayOf(week)}">${titleOf(week)}</time>
     <h2>${week.name}</h2>
     <p>${week.about}</p>
-    <p class="rules">${describe(week.custom).join(', ') || 'The standard game'}</p>
-    <p class="row"><button data-week="${week.began}" aria-label="Edit ${dayOf(week)}">Edit</button><a href="/play?weekly${week === now ? '' : `=${dayOf(week)}`}">Play</a></p>
+    ${icons(changesOf(week.custom), dayOf(week)) || '<p class="plain">The standard game</p>'}
+    <p class="row"><a class="button" href="#${dayOf(week)}" aria-label="Edit ${week.name}">Edit</a><a href="/play?weekly${week === thisWeek() ? '' : `=${dayOf(week)}`}" aria-label="Play ${week.name}">Play</a></p>
   </li>`).join('')
+  fit($('weeks'))
+}
+
+/** The week that is being changed, and its rules so far. */
+let week: Week | undefined
+let rules = ''
+
+let live: typeof import('../site/live') | null = null
+let going = false
+moving(court, 'match', (go) => live?.pause(!(going = go)))
+/** Without WebGL 2 there is only the form. */
+const alone = () => { live = null; court.hidden = true }
+async function watch() {
+  try {
+    const player = await import('../site/live')
+    if (!week || court.hidden) return
+    player.show(court, { custom: customOf(rules) }, () => {}, alone, true)
+    player.pause(!going)
+    live = player
+  } catch { alone() }
+}
+
+/** Fill in the rules, with the focus where it was. */
+function paint() {
+  const at = (document.activeElement as HTMLElement | null)?.dataset.do
+  $('rules').innerHTML = intro('The match you see plays by these rules.', 'reset:', 'Reset all', !!rules) + rulesForm(rules)
+  if (at) $('rules').querySelector<HTMLElement>(`[data-do="${at}"]`)?.focus({ preventScroll: true })
+}
+function adopt(next: string) {
+  rules = next
+  paint()
+  live?.change(customOf(rules))
+}
+function fill({ name, about, tall = '', custom }: Rule) {
+  for (const [id, value] of Object.entries({ name, about, tall })) $(id).value = value
+  adopt(custom)
+}
+
+/** The address says which week is being changed, so the browser’s way back leads to the list. */
+function turn() {
+  const day = location.hash.slice(1)
+  const next = weeks().find((one) => dayOf(one) === day)
+  if (next && week && dayOf(next) === dayOf(week)) return
+  const last = week
+  week = next
+  $('list').hidden = !!week
+  $('editor').hidden = !week
+  if (week) {
+    $('which').textContent = titleOf(week)
+    $('from').value = $('wrong').textContent = ''
+    fill(week)
+    scrollTo(0, 0)
+    $('which').focus()
+    void watch()
+  } else if (last) {
+    fit($('weeks'))
+    $('weeks').querySelector<HTMLElement>(`[href="#${dayOf(last)}"]`)?.focus()
+  }
 }
 
 $('from').innerHTML = `<option value="">What it is now</option>${CHALLENGES.map(({ name }) => `<option>${name}</option>`).join('')}`
-$('basics').insertAdjacentHTML('beforeend', BASICS.map((key) => `<label>${OPTIONS[key].label}<select name="${key}">${choicesOf(key).map(([value, text]) => `<option value="${value}">${text}</option>`).join('')}</select></label>`).join(''))
-$('anomalies').insertAdjacentHTML('beforeend', Object.values<Anomaly>(ANOMALIES).map((anomaly) => {
-  const [key, value] = partOf(anomaly)
-  return `<label><input type="checkbox" name="${key}" value="${value}"><span>${anomaly.name}<small>${anomaly.about}</small></span></label>`
-}).join(''))
-
-let week: Week
-const rules = () => customOf([...new FormData(form)].map(([key, value]) => `${key}:${value}`).join(', '))
-function follow() {
-  const idle = moot(readOptions(rules()))
-  for (const box of form.querySelectorAll<HTMLInputElement>('[type=checkbox]')) box.disabled = idle.some((key) => key === box.name)
-  $<HTMLAnchorElement>('try').href = `/play?custom=${encodeURIComponent(rules())}`
-}
-function fill({ name, about, tall = '', custom }: Rule) {
-  Object.assign($('name'), { value: name })
-  Object.assign($('about'), { value: about })
-  Object.assign($('tall'), { value: tall })
-  const options: Record<string, string> = readOptions(custom)
-  for (const field of form.querySelectorAll<HTMLInputElement>('[name]')) {
-    if (field.type === 'checkbox') field.checked = options[field.name] === field.value
-    else field.value = options[field.name]
-  }
-  follow()
-}
-
-$('weeks').addEventListener('click', ({ target }) => {
-  const found = weekOf(Number((target as HTMLElement).dataset.week))
-  if (!found) return
-  week = found
-  $('which').textContent = `${week === thisWeek() ? 'This week, ' : ''}${datesOf(week)}`
-  $('from').value = $('wrong').textContent = ''
-  fill(week)
-  editor.showModal()
+$('from').addEventListener('change', () => fill(CHALLENGES.find(({ name }) => name === $('from').value) ?? week!))
+$('rules').addEventListener('click', ({ target }) => {
+  const act = (target as Element).closest('button')?.dataset.do
+  if (act) adopt(press(act, rules))
 })
-$('from').addEventListener('change', () => fill(CHALLENGES.find(({ name }) => name === $('from').value) ?? week))
-form.addEventListener('change', follow)
-$('cancel').addEventListener('click', () => editor.close())
-form.addEventListener('submit', async (e) => {
+$('rules').addEventListener('input', ({ target }) => {
+  rules = slide(target as HTMLInputElement, rules)
+  live?.change(customOf(rules))
+})
+$('week').addEventListener('submit', async (e) => {
   e.preventDefault()
   $('wrong').textContent = ''
   const [name, about, tall] = ['name', 'about', 'tall'].map((id) => $(id).value.trim())
   try {
-    await editWeek({ began: week.began, name, about, ...(tall && { tall }), custom: rules() })
-    editor.close()
-    $('weeks').querySelector<HTMLElement>(`[data-week="${week.began}"]`)?.focus()
+    await editWeek({ began: week!.began, name, about, ...(tall && { tall }), custom: customOf(rules) })
+    location.hash = ''
   } catch {
     $('wrong').textContent = 'This wasn’t saved. Check that you’re online and still signed in as an admin, and try again.'
   }
 })
 
+nameIcons($('weeks'), 'li')
+new ResizeObserver(() => fit($('weeks'))).observe($('weeks'))
+addEventListener('hashchange', turn)
 void followAccount(() => {})
-void followWeeks(list)
+void followWeeks(() => { list(); turn() })
 list()
+turn()

@@ -1,15 +1,9 @@
-:root { --ink: #dfe6ff; --dim: #a3aed2; --line: rgba(150, 170, 235, 0.2); --tint: #9fc3ff; --serif: 'Fraunces Variable', Georgia, serif; color-scheme: dark; }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { font: 400 16px/1.45 'Outfit Variable', system-ui, sans-serif; color: var(--ink); overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #view, #over { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #view { touch-action: none; }
 #over, #ui { pointer-events: none; }
 #ui { position: fixed; inset: 0; }
 #ui :is(button, a, input, [data-name]) { pointer-events: auto; }
-h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }
-button { font: inherit; color: inherit; border: 1px solid var(--line); background: rgba(140, 160, 230, 0.1); border-radius: 12px; min-height: 44px; padding: 8px 16px; cursor: pointer; touch-action: manipulation; }
-button:hover { background: rgba(140, 160, 230, 0.2); }
-:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 /* The focus of a controller is all that says where one is, so it stands out more. A mouse that rests stays out of the way. */
 .pad :focus { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 3px #060a18, 0 0 22px 6px var(--tint); }
 /* Next to the edge there is no room around a button. */
@@ -17,7 +11,6 @@ button:hover { background: rgba(140, 160, 230, 0.2); }
 .pad, .pad * { cursor: none !important; }
 .pad #sheet { scroll-padding: 64px 0 112px; }
 #sheet:focus { outline: none; box-shadow: none; }
-.main { border-color: color-mix(in srgb, var(--tint) 60%, transparent); background: color-mix(in srgb, var(--tint) 24%, transparent); }
 
 #bar { position: absolute; z-index: 1; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; height: 52px; padding: 4px max(12px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); }
 #who { display: flex; align-items: center; gap: 8px; }
@@ -102,8 +95,6 @@ body[data-mode='play'] #sheet, body[data-mode='replay']:not(.settings) #sheet { 
 #sheet { pointer-events: auto; }
 .card { position: relative; width: min(100%, 520px); padding: 24px; border-radius: 20px; border: 1px solid var(--line); background: rgba(7, 10, 22, 0.82); text-align: center; }
 .card p { color: var(--dim); }
-h1, h2 { font: 500 34px/1.1 var(--serif); }
-h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 
 /* A menu stands beside the court, or below it on a tall screen, and never on top of it. */
 .lobby #sheet { right: auto; width: clamp(340px, 38%, 540px); padding: 24px 12px 24px max(clamp(20px, 4vw, 64px), env(safe-area-inset-left)); }
@@ -162,7 +153,6 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .line p { flex: 1 1 240px; color: var(--dim); }
 .line :is(b, time) { color: var(--ink); font-weight: 500; }
 .settling .then { visibility: hidden; opacity: 0; transition: none; }
-.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
 .shots { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin-bottom: 10px; }
 .shots b { font-weight: 600; }
 .curl { color: #5cf0c6; } .cut { color: #b995ff; } .comet { color: #ffb65c; } .stall { color: #ff86c6; }
@@ -181,7 +171,6 @@ h3 { font-weight: 500; font-size: 15px; margin: 24px 0 0; color: var(--dim); }
 .note { margin-top: 12px; font-size: 14px; }
 .verdict b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ask { min-height: 24px; color: #ffd9a0 !important; }
-[aria-disabled='true'] { opacity: 0.6; cursor: default; }
 .ways { display: grid; gap: 8px; margin-top: 18px; text-align: left; }
 .ways button { display: grid; grid-template-columns: 44px 1fr; align-items: center; text-align: left; padding: 12px 14px 13px 8px; line-height: 1.3; }
 .ways svg { grid-row: span 2; justify-self: center; width: 28px; color: var(--tint); }
@@ -285,59 +274,6 @@ body:not(.lobby) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 .icons { margin-top: 10px; }
 button .icons { margin: 0; }
 .past .icons { grid-column: 1; margin: 5px 0 3px; }
-/* The rules of the game and the anomalies are a box each. */
-.part { margin-top: 14px; padding: 14px 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: rgba(140, 160, 230, 0.05); }
-.part.strange { border-color: color-mix(in srgb, var(--odd) 40%, transparent); background: color-mix(in srgb, var(--odd) 6%, transparent); }
-.rules .part h3 { margin: 0; color: var(--ink); font-size: 18px; }
-.part.strange h3 { color: var(--odd); }
-.part > .title { align-items: center; }
-.part > .tiles { margin-top: 8px; }
-.title { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
-.title .link { flex: none; }
-.option { position: relative; margin-top: 16px; font-size: 15px; color: var(--dim); }
-.option > div { margin-top: 5px; }
-h3 + .option { margin-top: 8px; }
-.option :is(label, span) svg { width: 22px; margin-right: 8px; vertical-align: -6px; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-/* The way back to the default, or a check mark at it. */
-.usual { display: flex; align-items: center; gap: 6px; min-height: 36px; margin-right: -10px; padding: 0 10px; border-color: transparent; background: none; font-size: 14px; color: var(--tint); text-decoration: underline; }
-.usual[aria-disabled='true'] { opacity: 1; background: none; color: var(--dim); text-decoration: none; }
-.usual svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-/* Whatever is not the default has a bar beside it. */
-.option[data-changed]::before { content: ''; position: absolute; left: -10px; top: 3px; width: 3px; height: 17px; border-radius: 2px; background: var(--tint); }
-.option[data-changed] :is(label, [id^='of-']) { color: var(--ink); font-weight: 500; }
-.pick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 12px; background: rgba(140, 160, 230, 0.1); }
-.pick button { min-width: 0; min-height: 46px; margin: -1px; padding: 2px; border-color: transparent; background: none; font-size: 14px; line-height: 1.1; }
-.pick button:hover { background: rgba(140, 160, 230, 0.2); }
-.option button small { display: block; }
-@media (max-width: 420px) { .pick button { padding-inline: 3px; font-size: 13px; } }
-.many { grid-auto-flow: row; grid-template-columns: repeat(7, 1fr); }
-.pick small { margin-top: 2px; font-size: 11px; color: var(--dim); }
-.pick [aria-pressed='true'] { color: var(--ink); font-weight: 500; border-color: var(--tint); background: color-mix(in srgb, var(--tint) 24%, transparent); }
-.option [aria-pressed='true'] small { color: var(--ink); font-weight: 400; }
-/* Lit up to the thumb. The default has a line and its name below, where the thumb hides neither. */
-.slide { --thumb: 26px; --x: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at)); --mark: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--usual)); display: grid; grid-template-columns: 1fr auto; }
-.slide b { font-weight: 500; color: var(--ink); }
-.slide b small { margin-left: 4px; padding: 1px 7px 2px; border: 1px solid var(--line); border-radius: 9px; font-size: 12px; font-weight: 400; }
-.slide input { grid-column: span 2; width: 100%; height: 36px; margin: 0; appearance: none; background: none; cursor: pointer; touch-action: pan-y; border-radius: 10px; --track: linear-gradient(90deg, color-mix(in srgb, var(--tint) 60%, #0a1024) var(--x), rgba(140, 160, 230, 0.2) 0); }
-.slide input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
-.slide input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
-.slide input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); margin-top: calc((6px - var(--thumb)) / 2); border: 0; border-radius: 50%; background: var(--tint); box-shadow: 0 0 12px rgba(159, 195, 255, 0.5); }
-.slide input::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: var(--tint); }
-.slide i { grid-column: span 2; position: relative; left: var(--mark); justify-self: start; translate: -50%; margin-top: -3px; padding-top: 7px; font-size: 11px; font-style: normal; line-height: 1.1; }
-.slide i::before { content: ''; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 6px; background: var(--ink); }
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.tiles button { position: relative; display: grid; grid-template-columns: 34px 1fr; align-content: start; align-items: center; padding: 9px 10px 10px 6px; text-align: left; line-height: 1.25; color: var(--ink); }
-.tiles svg { width: 26px; justify-self: center; color: var(--odd); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.tiles b { font-weight: 500; }
-.tiles small { grid-column: 2; color: var(--dim); font-size: 13px; }
-.tiles [aria-pressed='true'] { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 24%, transparent); }
-.tiles [aria-pressed='true']::after { content: ''; position: absolute; top: 12px; right: 12px; width: 5px; height: 10px; border: solid var(--ink); border-width: 0 2px 2px 0; rotate: 40deg; }
-.tiles [aria-pressed='false'] svg { opacity: 0.7; }
-.tiles [aria-disabled='true'] { border-style: dashed; background: none; }
-.tiles [aria-disabled='true'] svg { color: var(--dim); }
-.go { position: sticky; bottom: -24px; margin: 20px -10px 0; padding: 12px 10px 24px; background: linear-gradient(transparent, #04060d 14px); }
-.go .row { margin-top: 10px; }
-.go .row button { flex: 1; }
 .boostless[data-mode='play'] :is(#boost, #legend div:nth-child(2)) { display: none !important; }
 
 /* A holiday that is on. Its button and the top of its screen have a picture and a colour of their own, and its other screens the colour. */
@@ -361,7 +297,6 @@ h3 + .option { margin-top: 8px; }
 .back ~ .banner { margin-top: 4px; }
 
 /* What a holiday offers, and what a match earned. */
-.link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none !important; color: var(--tint); text-decoration: underline; }
 .prize { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 8px 14px; font-size: 15px; text-align: left; border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); border-radius: 12px; }
 .prize b { font-weight: 500; color: color-mix(in srgb, var(--tint) 70%, #fff); }
 .gift { flex: none; width: 48px; height: 48px; }
