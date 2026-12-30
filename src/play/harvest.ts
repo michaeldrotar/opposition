@@ -1,4 +1,5 @@
 import { FULL, ripeness, type Fruit } from '../core/harvest'
+import type { MoteKind } from '../core/powerups'
 import { FACE, W, type Match } from '../core/sim'
 import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, mix, near, scale, TAU } from '../scenes/fx'
@@ -10,6 +11,8 @@ const WHITE: RGB = [1, 1, 1]
 const DARK: RGB = [0, 0, 0]
 const LEAF: RGB = [0.34, 0.78, 0.2]
 export const WHEAT: RGB = [1, 0.8, 0.36]
+/** What two power-ups do to a ball that carries fruit, for the court when somebody takes one. */
+export const LADEN: Partial<Record<MoteKind, string>> = { split: 'extra ball without fruit', veil: 'ball and fruit dark past the net' }
 /** Apple, pear, a plum with a ring like Saturn’s, cranberries, and a gourd with bands like Jupiter’s. */
 const SKIN: RGB[] = [[1, 0.16, 0.12], [0.72, 0.86, 0.14], [0.6, 0.2, 0.95], [0.95, 0.08, 0.3], [1, 0.62, 0.14]]
 /** How far apart those that a ball takes along are. */
@@ -112,8 +115,8 @@ export class Harvest {
     if (m.wait > 0) for (const id of this.trains.keys()) if (!m.balls.some((b) => b.id === id)) this.trains.delete(id)
   }
 
-  /** Behind the balls. Every fruit hangs on a vine from the wall that is nearer. */
-  draw(g: Gfx, X: Place, Y: Place, m: Match) {
+  /** Behind the balls. Every fruit hangs on a vine from the wall that is nearer. `who` is the player who looks. */
+  draw(g: Gfx, X: Place, Y: Place, m: Match, who: 0 | 1 | null = null) {
     if (!m.terms.harvest) return
     const t = calm?.matches ? 0 : g.t
     for (const f of m.crop) {
@@ -146,8 +149,8 @@ export class Harvest {
     }
     for (const b of m.balls) {
       const train = this.trains.get(b.id)
-      // A veil hides all of it.
-      if (train) for (let i = train.kinds.length - 1; i >= 0; i--) { const p = this.behind(train, i); fruit(g, X(p.x, p.y), Y(p.x, p.y), 0.021, train.kinds[i], 1, b.dark ? 0 : 0.95) }
+      // A veil hides each where it hides the ball, and not before.
+      if (train) for (let i = train.kinds.length - 1; i >= 0; i--) { const p = this.behind(train, i); fruit(g, X(p.x, p.y), Y(p.x, p.y), 0.021, train.kinds[i], 1, 0.95 * m.shown({ ...b, ...p }, who)) }
     }
     for (const w of this.won) {
       const q = ease(clamp(w.t / 0.6))
