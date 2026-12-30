@@ -1,6 +1,7 @@
 import { randoms } from '../core/sim'
 import type { Event } from '../core/holidays'
 import { valentines } from './scenes/valentines'
+import { thanksgiving } from './scenes/thanksgiving'
 
 /**
  * The first screen while a holiday is on, drawn behind its words: a court from edge to edge,
@@ -22,7 +23,7 @@ export const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 export const chance = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v) }
 
 const sprites = new Map<string, HTMLCanvasElement>()
-function sprite(name: string, w: number, h: number, draw: (g: G) => void) {
+export function sprite(name: string, w: number, h: number, draw: (g: G) => void) {
   let made = sprites.get(name)
   if (!made) {
     made = Object.assign(document.createElement('canvas'), { width: w, height: h })
@@ -120,7 +121,7 @@ function paddle(g: G, x: number, y: number, long: number, up: boolean, color: st
   g.fill()
 }
 /** A ribbon that gets wider and brighter towards its end. */
-function trail(g: G, points: [number, number][], width: number, color: string, a = 1) {
+export function trail(g: G, points: [number, number][], width: number, color: string, a = 1) {
   const [from, to] = [points[0], points.at(-1)!]
   if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 2) return
   const light = g.createLinearGradient(...from, ...to)
@@ -139,7 +140,7 @@ function trail(g: G, points: [number, number][], width: number, color: string, a
   g.fill()
   g.globalAlpha = 1
 }
-function ball(g: G, x: number, y: number, r: number, color: string) {
+export function ball(g: G, x: number, y: number, r: number, color: string) {
   g.globalCompositeOperation = 'lighter'
   glow(g, x, y, r * 5.5, color, 0.9)
   g.globalCompositeOperation = 'source-over'
@@ -719,7 +720,7 @@ const plain: Scene = {
   },
 }
 
-const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids, valentines }
+const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids, valentines, thanksgiving }
 
 /** Draw the holiday behind its words, in `root`. It stands still until it is told to `play`. */
 export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event) {

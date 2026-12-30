@@ -1,0 +1,120 @@
+/* Harvest: everything is on a round table, and the name follows its edge. */
+.thanksgiving {
+  --go: #14505a;
+  --on: #fff;
+}
+.thanksgiving .bill {
+  align-self: end;
+  display: grid;
+  justify-items: center;
+  color: #3b1a1c;
+}
+/* The room above it is for the sky and the dishes. */
+.thanksgiving .sign {
+  display: grid;
+  justify-items: center;
+  width: clamp(420px, min(56vw, 84vh), 860px);
+  margin-top: clamp(236px, 34vh, 400px);
+}
+.thanksgiving h2 {
+  width: 100%;
+}
+.thanksgiving h2 svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: #7c1531;
+  font: 640 258px var(--serif);
+  letter-spacing: -0.02em;
+  text-anchor: middle;
+}
+/* Sewn on: only what is outside the letters shows of the stitches. */
+.thanksgiving h2 text:not(.greet) {
+  stroke: #d99a3a;
+  stroke-width: 8px;
+  stroke-dasharray: 9 7;
+  paint-order: stroke;
+}
+.thanksgiving h2 .greet {
+  fill: #14505a;
+  font-size: 50px;
+  font-weight: 560;
+  letter-spacing: 0;
+}
+.thanksgiving .words {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px clamp(28px, 4vw, 64px);
+  align-items: center;
+  width: min(1120px, 84vw);
+  padding: clamp(10px, 2.4vh, 26px) 0 clamp(4px, 1.4vh, 16px);
+}
+.thanksgiving .twist {
+  justify-self: end;
+  max-width: 330px;
+  font-weight: 500;
+  text-align: right;
+}
+.thanksgiving .win {
+  max-width: 370px;
+  font-weight: 450;
+}
+.thanksgiving .win b {
+  color: #a01838;
+}
+.thanksgiving .gift {
+  box-sizing: border-box;
+  width: 64px;
+  height: 64px;
+  padding: 7px;
+  border-radius: 50%;
+  background: #14404a;
+}
+.thanksgiving .act {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.thanksgiving .play:hover {
+  background: #7c1531;
+  color: #fff;
+}
+/* The icon that plays is in the sky, because the words reach down to the end. */
+.feast.thanksgiving.moving > .mark {
+  inset: clamp(92px, 13vh, 150px) 0 auto;
+  margin: 0 auto;
+}
+@media (max-width: 1000px) {
+  .thanksgiving .words {
+    grid-template-columns: 1fr 1fr;
+  }
+  .thanksgiving .act {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+}
+@media (max-width: 700px) {
+  .thanksgiving .sign {
+    width: min(92vw, 420px);
+    margin-top: clamp(200px, 34svh, 330px);
+  }
+  .thanksgiving .words {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 6px 22px;
+    width: auto;
+  }
+  .thanksgiving .twist {
+    justify-self: center;
+    max-width: 320px;
+    text-align: center;
+  }
+  .thanksgiving .win {
+    max-width: 330px;
+  }
+  .thanksgiving .act {
+    grid-area: auto;
+  }
+  .feast.thanksgiving.moving > .mark {
+    inset: 96px 0 auto;
+  }
+}

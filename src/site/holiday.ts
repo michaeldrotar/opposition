@@ -3,6 +3,7 @@ import { COSMETICS, daysTo, firstDay, lastDay, type Event } from '../core/holida
 import { followHolidays, holidaysOn, holidaySoon, now } from '../net/holidays'
 import { moving } from './moving'
 import './scenes/valentines.css'
+import './scenes/thanksgiving.css'
 
 /** While a holiday is on, the first screen celebrates it. Before that, one line on the usual one says when it starts. */
 const hero = document.getElementById('hero')!
@@ -22,6 +23,7 @@ const bills: Record<string, (event: Event) => string> = {
   halloween: (e) => `${hail(e)}<h2>${e.name}</h2>${twist(e)}${win(e)}${play(e)}${until(e)}`,
   christmas: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="ground">${SNOW}${twist(e)}${win(e)}${act(e)}</div>`,
   'new-year': (e) => `<div class="year"></div><div class="words"><div class="sign"><p class="hail">${e.greeting} ${e.day.slice(0, 4)}</p><h2>${e.name}</h2></div><div class="about">${twist(e)}${win(e)}</div>${act(e)}</div>`,
+  thanksgiving: (e) => `<div class="sign"><h2><span class="hidden">${e.greeting}. ${e.name}</span><svg viewBox="0 0 1000 356" aria-hidden="true"><path id="inner" d="M-100 396A1160 1160 0 0 1 1100 396" fill="none"/><path id="outer" d="M-100 230A1080 1080 0 0 1 1100 230" fill="none"/><text class="greet"><textPath href="#outer" startOffset="50%">${e.greeting}</textPath></text><text><textPath href="#inner" startOffset="50%">${e.name}</textPath></text></svg></h2></div><div class="words">${twist(e)}${act(e)}${win(e)}</div>`,
   perseids: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="words">${twist(e)}${win(e)}${act(e)}</div>`,
   valentines: (e) => `<div class="words">${hail(e)}<h2>Double <span>star</span></h2>${twist(e)}${win(e)}${act(e)}</div><div class="dance"></div>`,
 }

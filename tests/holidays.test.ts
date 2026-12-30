@@ -11,7 +11,7 @@ const dated = (id: string, day: string, starts: string, ends: string): Dated => 
 const events = eventsOf([
   dated('new-year', '2027-01-01', '2026-12-27T10:00Z', '2027-01-04T10:00Z'),
   dated('halloween', '2027-10-31', '2027-10-17T10:00Z', '2027-11-01T10:00Z'),
-  dated('thanksgiving', '2027-11-25', '2027-11-20T10:00Z', '2027-11-27T10:00Z'),
+  dated('hanukkah', '2027-11-25', '2027-11-20T10:00Z', '2027-11-27T10:00Z'),
   dated('christmas', '2027-12-25', '2027-12-12T10:00Z', '2027-12-30T10:00Z'),
   dated('new-year', '2028-01-01', '2027-12-27T10:00Z', '2028-01-04T10:00Z'),
 ])

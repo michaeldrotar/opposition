@@ -6,6 +6,7 @@ import { gapOf } from '../core/pair'
 import { KINDS, POWERUPS, type MoteKind } from '../core/powerups'
 import type { Cosmetic } from '../core/holidays'
 import { Fireworks } from './fireworks'
+import { Harvest, Leaves, WHEAT } from './harvest'
 import { Hazards } from './hazards'
 import { Skies } from './skies'
 import { apart, bond, farewell, GOLD, harmony, ROSE, Roses, tint } from './valentines'
@@ -54,6 +55,8 @@ export class Court {
   private skies = new Skies()
   private hazards = new Hazards()
   private roses = new Roses()
+  private harvest = new Harvest()
+  private leaves = new Leaves()
   /** How dark it has become, from 0 to 1. Chaos can turn the light off and on between two points. */
   private dusk: number | null = null
   private dust = new Particles(700)
@@ -94,6 +97,8 @@ export class Court {
     this.skies.clear()
     this.hazards.clear()
     this.roses.clear()
+    this.harvest.clear()
+    this.leaves.clear()
     this.dusk = null
   }
 
@@ -134,6 +139,9 @@ export class Court {
         const { name, told } = POWERUPS[e.kind]
         this.say(`${name} · ${e.kind === 'charge' && !m.terms.boosts ? 'stamina full' : told}`, e.x, e.y - 0.08, MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
+      } else if (e.type === 'gather') {
+        this.dust.burst(wx, wy, 26, 0.5, 0.004, WHEAT, 0.8)
+        if (!quiet) s.chime(4 + e.load * 2, 2, 0.28)
       } else if (e.type === 'boost') {
         this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
         if (!quiet) s.note(-5, { vol: 0.3, dur: 0.5, type: 'triangle' })
@@ -151,6 +159,8 @@ export class Court {
         }
       } else {
         this.cheer[e.who] = 1
+        this.harvest.win(m, e.who)
+        if (e.worth > 1) this.say(`+${e.worth}`, e.who ? 0.3 : -0.3, -W + 0.12, WHEAT, 34)
         this.dust.burst(this.X(Math.sign(e.x), e.y), this.Y(Math.sign(e.x), e.y), 60, 1.1, 0.005, e.who ? this.foe : this.you, 1.2)
         if (this.wears.firework && !e.who) this.celebrate(e.x, e.y)
         if (!quiet) e.who ? s.thud(0.3) : s.chime(5, 3, 0.35)
@@ -169,6 +179,8 @@ export class Court {
     this.hazards.update(dt)
     this.roses.update(dt)
     const balls = m.balls.flatMap(apart)
+    this.harvest.update(m, k, dt)
+    this.leaves.update(m, dt, !!this.wears.leaves)
     const night = m.terms.night ? 1 : 0
     this.dusk = near(this.dusk ?? night, night, 4, dt)
     for (const r of this.ripples) r.t += dt
@@ -237,6 +249,8 @@ export class Court {
     this.skies.snow(g, X, Y)
     this.roses.draw(g, X, Y)
     this.hazards.draw(g, X, Y, m, k, light)
+    this.leaves.draw(g, X, Y)
+    this.harvest.draw(g, X, Y, m)
 
     const N = 56
     for (const s of [-1, 1])

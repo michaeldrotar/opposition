@@ -7,4 +7,5 @@ export const TWISTS = {
   perseids: { name: 'Perseids', about: 'Meteors streak across the court. Hit one and it becomes your ball.', custom: 'points:11, event:perseids' },
   midnight: { name: 'Midnight', about: 'Only the ball gives light, until a hit sets off a firework.', custom: 'light:ball, event:midnight' },
   double: { name: 'Double star', about: 'Two balls circle each other as they fly, until a boost or a miss parts them.', custom: 'points:9, event:double' },
+  harvest: { name: 'Harvest', about: 'The ball gathers any ripe fruit it hits. Win the point and you get it all.', custom: 'points:15, event:harvest' },
 } satisfies Record<string, Rule>

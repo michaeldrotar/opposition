@@ -8,6 +8,7 @@ export const COSMETICS = {
   aurora: { name: 'Aurora trail', about: 'Your shots leave northern lights behind them.' },
   meteor: { name: 'Meteor ball', about: 'Your shots glow and throw sparks.' },
   rose: { name: 'Rose touch', about: 'A rose of light opens where you hit the ball.' },
+  leaves: { name: 'Autumn gust', about: 'Leaves whirl up behind your paddle when you boost.' },
 }
 export type Cosmetic = keyof typeof COSMETICS
 
@@ -18,6 +19,7 @@ export interface Holiday extends Rule { id: string; season: string; greeting: st
 export const HOLIDAYS: Holiday[] = [
   { ...TWISTS.perseids, id: 'perseids', season: 'Perseids', greeting: 'The sky is falling', cosmetic: 'meteor', color: '#cbbcff' },
   { ...TWISTS.eclipse, id: 'halloween', season: 'Halloween', greeting: 'Happy Halloween', cosmetic: 'corona', color: '#ffab5e' },
+  { ...TWISTS.harvest, id: 'thanksgiving', season: 'Thanksgiving', greeting: 'Happy Thanksgiving', cosmetic: 'leaves', color: '#f0dca4' },
   { ...TWISTS.snow, id: 'christmas', season: 'Christmas', greeting: 'Merry Christmas', cosmetic: 'aurora', color: '#7ff0d2' },
   { ...TWISTS.midnight, id: 'new-year', season: 'New Year', greeting: 'Happy New Year', cosmetic: 'firework', color: '#ffd46b' },
   { ...TWISTS.double, id: 'valentines', season: 'Valentine’s Day', greeting: 'Happy Valentine’s Day', cosmetic: 'rose', color: '#ff9db4' },
