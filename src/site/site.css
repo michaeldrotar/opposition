@@ -603,12 +603,50 @@ figcaption {
 .week.now {
   padding: 18px 22px 20px;
   font-size: 16px;
-  background:
-    radial-gradient(circle at 78% 46%, rgba(255, 233, 190, 0.95) 0 5%, rgba(255, 190, 100, 0.55) 9%, rgba(255, 150, 60, 0.22) 24%, transparent 52%),
-    #0d1024;
+  background: #0b0e20;
   box-shadow: 0 0 22px rgba(255, 200, 120, 0.4);
 }
+/* Under the text, and under the match when that plays. */
+.week .glow {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  overflow: hidden;
+  color: var(--sun);
+}
+/* The light around the icons, then their glow, then their lines. */
+.glow svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: #ff9d2e;
+  opacity: 0.5;
+  filter: blur(9px);
+}
+.glow svg + svg {
+  stroke-width: 2.6;
+  color: #ffb648;
+  opacity: 0.55;
+  filter: blur(3px);
+}
+.glow svg + svg + svg {
+  stroke-width: 1.5;
+  color: inherit;
+  opacity: 0.8;
+  filter: blur(0.6px);
+}
+#glow text {
+  fill: currentColor;
+  stroke: none;
+}
 .week.now time {
+  color: var(--ink);
   font-size: 15px;
 }
 .week.now h4 {
