@@ -153,6 +153,8 @@ export class Sound {
     const g = c.createGain()
     const p = c.createStereoPanner()
     const low = c.createBiquadFilter()
+    // What it lets through moves so slowly that nobody hears the steps.
+    low.frequency.automationRate = 'k-rate'
     p.pan.value = pan
     low.type = 'lowpass'
     low.connect(g).connect(p).connect(this.tune)
