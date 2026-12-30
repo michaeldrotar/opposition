@@ -47,7 +47,7 @@ html, body { font: 400 16px/1.45 'Outfit Variable', system-ui, sans-serif; color
 #stands span { margin-right: 38px; font-size: 14px; color: #c3cef2; }
 time { font-variant-numeric: tabular-nums; }
 #since { position: absolute; right: 16px; bottom: 3px; font-size: 14px; line-height: 18px; }
-@media (max-width: 520px) {
+@media (max-width: 520px), (max-width: 900px) and (min-aspect-ratio: 11/10) {
   #search { width: 172px; margin-right: 4px; padding-right: 12px; gap: 8px; }
   #since { right: 12px; }
   #stands b { font-size: 14px; }
@@ -61,7 +61,7 @@ time { font-variant-numeric: tabular-nums; }
 body:not([data-mode='found'], [data-mode='play'], [data-mode='pause']) #stop { display: none; }
 #stop { display: flex; justify-content: center; align-items: center; gap: 6px; width: auto; min-width: 44px; padding: 0 10px; white-space: nowrap; font-size: 15px; font-variant-numeric: tabular-nums; }
 .tools { flex: none; justify-content: flex-end; }
-@media (min-width: 521px) { .tools { min-width: 140px; } }
+@media (min-width: 901px) { .tools { min-width: 140px; } }
 #who { min-width: 0; }
 #who b { overflow: hidden; text-overflow: ellipsis; }
 #who :is(b, #ping) { white-space: nowrap; }
@@ -73,16 +73,36 @@ body[data-mode='found'] #stop span { position: absolute; top: 49px; right: 62px;
 
 #hint { position: absolute; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); text-align: center; text-wrap: balance; text-shadow: 0 0 8px #000; }
 body:not([data-mode='play']) #hint, body:not([data-mode='replay']) #film { display: none; }
-#legend { position: absolute; left: 50%; translate: -50%; display: none; gap: 24px; font-size: 15px; white-space: nowrap; }
+/* What to press, and the switch for the details. During a match it is above the court, and beside a menu too, with room for the lobby on its right. */
+#row { position: absolute; left: 50%; translate: -50%; display: flex; align-items: center; gap: 22px; font-size: 15px; white-space: nowrap; }
+@media (min-aspect-ratio: 11/10) { .lobby #row { left: calc(clamp(340px, 38%, 540px) + 14px); translate: none; } }
+@media (max-aspect-ratio: 11/10) { .lobby #row { position: static; translate: none; } }
+#legend { display: none; gap: 22px; }
 #legend :is(dt, dd) { display: inline; }
 #legend dt { color: var(--dim); margin-right: 8px; }
+#row kbd { display: inline-block; min-width: 18px; padding: 0 4px; border: 1px solid currentColor; border-radius: 5px; font: 600 13px/17px 'Outfit Variable', system-ui, sans-serif; text-align: center; }
 @media (min-width: 1100px) { body[data-mode='play']:not(.touch, .waiting) #legend { display: flex; } }
 @media (min-width: 1400px) { body[data-mode='play']:not(.touch) #legend { display: flex; } }
-@media (min-width: 900px) { .pad:not([data-mode='play'], .waiting) #legend { display: flex; } }
-/* Above the court, with room for the lobby on its right. */
-@media (min-width: 900px) and (min-aspect-ratio: 11/10) { .lobby #legend { left: calc(clamp(340px, 38%, 540px) + 24px); translate: none; } }
-@media (min-width: 1280px) and (min-aspect-ratio: 11/10) { .lobby.pad #legend { display: flex; } }
-.pad:not([data-mode='play'], :has(.unfold .how)) #legend div:nth-child(3) { visibility: hidden; }
+@media (min-width: 900px) { body:not([data-mode='play'], .waiting) #legend { display: flex; } }
+@media (min-width: 1280px) { body:not([data-mode='play']) #legend { display: flex; } }
+#legend:empty, body[data-mode='play'] #details, #details[hidden] { display: none !important; }
+#details { display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--ink); }
+#details[aria-pressed='true'] { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 24%, #060a18); }
+#details .glyph { margin: 0; }
+/* A switch that is off, or on and lit. */
+#details i { width: 32px; height: 18px; padding: 2px; border: 1px solid var(--dim); border-radius: 9px; }
+#details i::before { content: ''; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--dim); }
+#details[aria-pressed='true'] i { border-color: var(--tint); background: var(--tint); }
+#details[aria-pressed='true'] i::before { margin-left: auto; background: #0b1226; }
+@media (max-width: 899px) { body:not(.lobby) #details { display: none; } }
+/* With a lobby open, there is less room. */
+@media (max-width: 520px), (max-width: 900px) and (min-aspect-ratio: 11/10) {
+  .waiting:has(#details:not([hidden])) #mute, .waiting #details :is(kbd, .glyph) { display: none; }
+}
+@media (max-width: 350px), (max-width: 760px) and (min-aspect-ratio: 11/10) {
+  .waiting #details { padding: 0 9px; }
+  .waiting #details i { display: none; }
+}
 .glyph { width: 1.5em; height: 1.5em; margin-right: 2px; vertical-align: -0.4em; fill: none; stroke: var(--dim); stroke-width: 1.4; }
 .glyph .on { fill: #fff; stroke: #fff; }
 .glyph .key { fill: #10162c; stroke: #5d6a94; }
@@ -211,7 +231,7 @@ body[data-mode='play'] #sheet, body[data-mode='replay']:not(.settings) #sheet { 
 .menu { width: min(100%, 560px); }
 .menu h1 { font-size: clamp(44px, 5.4vw, 76px); letter-spacing: -0.02em; margin: 0 0 8px -0.04em; }
 .ranks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 16px; text-align: left; }
-.ranks button:not(.unfold) { text-align: left; display: grid; grid-template-columns: 36px 1fr auto; align-items: center; padding: 7px 14px 8px 8px; line-height: 1.3; }
+.ranks button:not(.act) { text-align: left; display: grid; grid-template-columns: 36px 1fr auto; align-items: center; padding: 7px 14px 8px 8px; line-height: 1.3; }
 .ranks i { grid-row: span 2; justify-self: center; width: var(--s); height: var(--s); border-radius: 50%; background: radial-gradient(#fff, var(--c) 65%); box-shadow: 0 0 calc(var(--s) * 0.8) var(--c); }
 .ranks b { font-weight: 500; }
 .ranks b span { color: var(--c); font-weight: 400; margin-left: 4px; }
@@ -227,16 +247,15 @@ body[data-mode='play'] #sheet, body[data-mode='replay']:not(.settings) #sheet { 
 .kept > div:has([data-do]:first-child[aria-pressed='true']) { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 24%, transparent); }
 .kept button { border: 0; background: none; }
 /* One with many changes takes a line of its own, and so does one that says what they are. */
-.kept > :is(.wide, :has([aria-expanded='true'])) { grid-column: 1 / -1; }
+.kept > :is(.wide, .selected) { grid-column: 1 / -1; }
 .kept > div:has(> :first-child:hover) { border-color: var(--tint); }
 .kept button:first-child { position: absolute; inset: 0; }
 .kept button:first-child:has(~ .fav) { right: 38px; }
 .kept .icons { flex: 1; min-width: 0; margin: 8px 0 8px 8px; }
 .kept .fav { flex: none; align-self: start; width: 38px; padding: 0; }
-@media (pointer: fine) { .kept .icons { grid-template-columns: minmax(0, 1fr) 38px; } .kept .unfold { width: 38px; } }
 .fav svg { width: 22px; vertical-align: middle; fill: none; stroke: var(--dim); stroke-width: 1.7; stroke-linejoin: round; }
 .fav[aria-pressed='true'] svg { fill: var(--less); stroke: var(--less); }
-/* Its ring stays inside, so that it covers no part of the arrow beside it. */
+/* Its ring stays inside its card. */
 .kept .fav:is(:focus, :focus-visible) { outline-offset: -4px; box-shadow: none; }
 /* The games to join, under what makes a new one. */
 .games { margin-top: 26px; color: var(--ink); font-size: 18px; }
@@ -258,27 +277,36 @@ body[data-mode='play'] #sheet, body[data-mode='replay']:not(.settings) #sheet { 
 .nothing .row + p { margin-top: 10px; font-size: 14px; }
 @media (max-width: 520px) { .nothing { padding: 14px 10px; } }
 .games ~ .ranks i { grid-row: auto; }
-.games ~ .ranks em { grid-row: auto; color: var(--tint); }
 /* Past weeks. Where somebody waits, it shows. */
 .past { --c: var(--tint); }
-.ranks.past .game > button { grid-template-columns: 1fr auto; gap: 0 12px; padding: 7px 14px 6px; }
+.ranks.past .game > button:first-child { grid-template-columns: 1fr; padding: 7px 4px 6px 14px; }
 .ranks.past small { grid-column: 1; }
-.ranks.past em { grid-area: 1 / 2 / span 2; display: flex; align-items: center; gap: 14px; font-weight: 500; }
+.ranks.past em { grid-area: auto; display: flex; align-items: center; gap: 14px; font-weight: 500; color: var(--tint); }
 .past .pulse { --reach: 10px; width: 9px; height: 9px; margin: 0; background: var(--tint); box-shadow: none; }
 .ranks.past .taken { border-color: var(--tint); }
-/* Its first button is all over it, below any others. */
+/* Its first button is all over it, below any others. While the details are on, one of them is selected. */
 .entry { position: relative; isolation: isolate; border: 1px solid var(--line); border-radius: 12px; background: rgba(140, 160, 230, 0.1); }
-.game > button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-.game:has(> button:is(:hover, :focus-visible)) { border-color: var(--c); }
-.game > button { width: 100%; border: 0; background: none !important; }
-.game:has(> button:hover) { background: rgba(140, 160, 230, 0.2); }
+.entry.selected { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 14%, transparent); }
+.game { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.game > :not(button) { grid-column: 1 / -1; }
+.game > button:first-child::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.game:has(> :first-child:is(:hover, :focus-visible)) { border-color: var(--c); }
+.game > button:first-child { min-height: 52px; border: 0; background: none !important; }
+.act { position: relative; z-index: 1; margin: 5px 5px 3px; padding: 6px 16px 7px; border-color: color-mix(in srgb, var(--tint) 60%, transparent); background: color-mix(in srgb, var(--tint) 14%, transparent); font-weight: 500; }
+.act:hover { background: color-mix(in srgb, var(--tint) 34%, transparent); }
+.selected .act { border-color: var(--tint); background: var(--tint); color: #0b1226; }
+.game:has(> :first-child:hover) { background: rgba(140, 160, 230, 0.2); }
 .game > p { margin: -4px 14px 9px 44px; font-size: 14px; }
+/* Pressing it again does nothing. */
+.game.selected > button:first-child { cursor: default; }
+.cue, .choosing .games span:has(+ .cue) { display: none; }
+.choosing .cue { display: inline; color: var(--tint); }
 /* The player’s own lobby, above what the others have open. */
 .own { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 16%, transparent); }
-.own em { font-weight: 500; }
 .ranks:has(.own) { margin-bottom: 10px; }
 .game .icons { margin: 0 6px 9px 9px; }
 .past .icons { margin-left: 13px; }
+.entry .told { padding-right: 8px; }
 .ranks > button:is(:hover, :focus-visible) { border-color: var(--c); }
 .keys { display: grid; justify-content: center; gap: 2px; margin-top: 6px; text-align: left; font-size: 15px; }
 .keys div { display: grid; grid-template-columns: 64px auto; }
@@ -298,7 +326,10 @@ body:not(.lobby) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 .lobby .chips { justify-content: start; }
 .chips span { padding: 1px 10px 2px; border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); border-radius: 12px; color: var(--ink); background: rgba(12, 22, 48, 0.8); }
 .found :is(.chips, .icons) { margin-bottom: 18px; }
-.found .icons { grid-template-columns: minmax(0, max-content) 44px; justify-content: center; }
+.found .icons { grid-template-columns: minmax(0, max-content); justify-content: center; }
+/* The countdown below them stays in sight: many details take two columns, and a small screen keeps to the icons. */
+@media (min-width: 900px) { .found .told:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 420px)); gap: 10px 28px; } }
+@media (max-width: 899px) { .found .told { display: none; } .found .icons.icons > .rows { display: grid; } }
 .card > .icons { margin-top: 10px; }
 .boostless[data-mode='play'] :is(#boost, #legend div:nth-child(2)) { display: none !important; }
 
@@ -335,7 +366,7 @@ body:not(.lobby) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 .rank { color: var(--ink) !important; white-space: nowrap; }
 .found .big .rank { font: 400 16px/1 'Outfit Variable', system-ui, sans-serif; }
 @media (max-width: 700px) { #who .rank span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 1399px) { #who:has(.rank) ~ #legend { display: none !important; } }
+@media (max-width: 1399px) { #who:has(.rank) ~ #row { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { #search i { animation: none !important; } }
 
 stay-put-keyboard {

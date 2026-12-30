@@ -1,7 +1,6 @@
 /* What some rules change, as icons on two rows. Green is more than usual, yellow is less, and anomalies have a colour of their own. `--u` is how large they are. */
 :root { --more: #63e6a0; --less: #ffd45e; --none: #ff8f80; --odd: #cda6ff; }
-.icons { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: start; text-align: left; }
-.icons > * { grid-area: 1 / 1; }
+.icons { display: grid; grid-template-columns: minmax(0, 1fr); text-align: left; }
 .icons:has(> .told:not([hidden])) > .rows { display: none; }
 .rows { --u: 1px; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(4 * var(--u)); text-align: left; }
 .rows > * { display: flex; gap: calc(3 * var(--u)); min-width: 0; }
@@ -26,13 +25,3 @@
 .told :is(b, small) { display: block; }
 .told b { font-weight: 500; color: var(--ink); }
 .told small { font-size: 14px; color: var(--dim); text-wrap: pretty; }
-/* The button for that looks as high as an icon, and is larger to press. */
-.unfold { position: relative; z-index: 1; grid-column: 2; display: flex; justify-content: center; align-items: center; gap: 3px; width: 44px; height: 44px; min-height: 0; margin: -8px 0; padding: 0; border: 0; background: none !important; color: var(--ink); cursor: pointer; }
-.unfold::before { content: ''; position: absolute; z-index: -1; inset: 8px 0 8px 2px; border-radius: 8px; background: color-mix(in srgb, var(--tint) 16%, transparent); }
-.unfold:hover::before { background: color-mix(in srgb, var(--tint) 34%, transparent); }
-.unfold > svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.unfold[aria-expanded='true'] > svg { rotate: 180deg; }
-.how { display: flex; }
-.how .glyph { width: 20px; height: 20px; margin: 0; }
-.how kbd { width: 18px; border: 1px solid currentColor; border-radius: 5px; font: 600 13px/17px 'Outfit Variable', system-ui, sans-serif; text-align: center; }
-.how + svg { width: 13px !important; }

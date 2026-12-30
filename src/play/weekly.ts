@@ -38,7 +38,7 @@ function challenge(week: Week, past: boolean, waiting: Waiting) {
   const n = waiting?.(week.began)
   return `
       <h2>${week.name}</h2>
-      <p>${about(week)}</p>${icons(changesOf(week.custom), `week:${week.began}`)}
+      <p>${about(week)}</p>${icons(changesOf(week.custom))}
       <p class="note">First to ${points === 'normal' ? 7 : points} · ${past ? `The challenge of ${datesOf(week)}` : `Until ${end(week)} · ${left(week)}`}</p>
       <div class="ways plain">${opponents(waiting !== null, n ? ['Find a player', `${n === 1 ? 'Somebody is' : `${n} players are`} waiting for you`] : undefined)}
       </div>${waiting ? '' : `
@@ -51,5 +51,5 @@ function earlier(waiting: Waiting) {
   const all = weeks.reduce((sum, { n }) => sum + n, 0)
   return `
       <h3 class="title games">Past weeks<span role="status">${all ? `${all} waiting for a player` : ''}</span></h3>
-      <div class="ranks past">${[...weeks.filter(({ n }) => n), ...weeks.filter(({ n }) => !n)].map(({ week, n }) => `<div class="game entry${n ? ' taken' : ''}"><button data-week="${week.began}"><b>${week.name} <span>${datesOf(week)}</span></b><small>${about(week)}</small>${n ? `<em><i class="pulse"></i>${n} waiting</em>` : ''}</button>${icons(changesOf(week.custom), `week:${week.began}`)}</div>`).join('')}</div>`
+      <div class="ranks past">${[...weeks.filter(({ n }) => n), ...weeks.filter(({ n }) => !n)].map(({ week, n }) => `<div data-card="${week.began}" class="game entry${n ? ' taken' : ''}"><button data-week="${week.began}"><b>${week.name} <span>${datesOf(week)}</span></b><small>${about(week)}</small>${n ? `<em><i class="pulse"></i>${n} waiting</em>` : ''}</button><button data-week="${week.began}" class="act" tabindex="-1" aria-label="Play ${week.name}">Play</button>${icons(changesOf(week.custom))}</div>`).join('')}</div>`
 }

@@ -16,10 +16,10 @@ export function next(boxes: Box[], at: number, way: Way) {
   return row.reduce((a, b) => (far(b) < far(a) ? b : a))
 }
 
-/** The buttons, links and fields on the screen, those at the top first. The button for the details of an entry in a list is left out, so that up and down go from entry to entry: another button opens them. An open screen covers the buttons of a replay. A link to another website would lead to where a controller can't come back from. */
+/** The buttons, links and fields on the screen, those at the top first. What an entry in a list has to join or play it is left out, so that up and down go from entry to entry: pressing the entry does the same. An open screen covers the buttons of a replay. A link to another website would lead to where a controller can't come back from. */
 function choices() {
   const seen = (what: string) => [...document.querySelectorAll<HTMLElement>(what)].filter((el) => el.checkVisibility({ visibilityProperty: true }))
-  const sheet = seen('#sheet :is(button:not(.entry .unfold), a[href^="/"], input)')
+  const sheet = seen('#sheet :is(button:not(.entry .act), a[href^="/"], input)')
   return [...seen('#bar button'), ...(sheet.length ? sheet : seen('#film button'))]
 }
 
@@ -50,7 +50,7 @@ export class Focus {
   go(way: Way) {
     const all = choices()
     const now = document.activeElement
-    const at = all.indexOf((now?.matches('.entry .unfold') ? now.closest('.entry')!.querySelector('button') : now) as HTMLElement)
+    const at = all.indexOf((now?.matches('.entry .act') ? now.closest('.entry')!.querySelector('button') : now) as HTMLElement)
     const el = all[at]
     if (el instanceof HTMLInputElement && el.type === 'range' && (way === 'left' || way === 'right')) {
       if (way === 'left') el.stepDown()

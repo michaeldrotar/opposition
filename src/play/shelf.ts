@@ -36,7 +36,7 @@ export function picks(title: string, texts: string[], does: string, on: string, 
         <div class="kept">${texts.slice(0, open ? undefined : few).map((text) => {
           const changes = changesOf(text)
           const strange = changes.filter(({ icon }) => icon.odd).length
-          return `<div class="entry${strange > 4 || changes.length - strange > 3 ? ' wide' : ''}"><button data-do="${does}:${text}" aria-pressed="${text === on}" aria-label="${namesOf(changes)}"></button>${icons(changes, `${does}:${text}`)}${loved ? `<button data-do="star:${text}" class="fav" aria-pressed="${loved.includes(text)}" aria-label="Favorite: ${namesOf(changes)}" title="Favorite">${STAR}</button>` : ''}</div>`
+          return `<div data-card="${does}:${text}" class="entry${strange > 4 || changes.length - strange > 3 ? ' wide' : ''}"><button data-do="${does}:${text}" aria-pressed="${text === on}" aria-label="${namesOf(changes)}"></button>${icons(changes)}${loved ? `<button data-do="star:${text}" class="fav" aria-pressed="${loved.includes(text)}" aria-label="Favorite: ${namesOf(changes)}" title="Favorite">${STAR}</button>` : ''}</div>`
         }).join('')}</div>
       </div>`
 }

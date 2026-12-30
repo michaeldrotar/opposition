@@ -65,7 +65,7 @@ interface Game {
   back: () => void
   pause: () => void
   settings: () => void
-  /** Open or close the details of what has the focus. */
+  /** Turn the details on or off. */
   details: () => void
   /** The controller that was in use is gone. */
   lost: () => void
