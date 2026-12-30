@@ -2,6 +2,7 @@ import { giftOf } from '../art'
 import { COSMETICS, daysTo, firstDay, lastDay, type Event } from '../core/holidays'
 import { followHolidays, holidaysOn, holidaySoon, now } from '../net/holidays'
 import { moving } from './moving'
+import './scenes/valentines.css'
 
 /** While a holiday is on, the first screen celebrates it. Before that, one line on the usual one says when it starts. */
 const hero = document.getElementById('hero')!
@@ -22,6 +23,7 @@ const bills: Record<string, (event: Event) => string> = {
   christmas: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="ground">${SNOW}${twist(e)}${win(e)}${act(e)}</div>`,
   'new-year': (e) => `<div class="year"></div><div class="words"><div class="sign"><p class="hail">${e.greeting} ${e.day.slice(0, 4)}</p><h2>${e.name}</h2></div><div class="about">${twist(e)}${win(e)}</div>${act(e)}</div>`,
   perseids: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="words">${twist(e)}${win(e)}${act(e)}</div>`,
+  valentines: (e) => `<div class="words">${hail(e)}<h2>Double <span>star</span></h2>${twist(e)}${win(e)}${act(e)}</div><div class="dance"></div>`,
 }
 
 /** Another holiday that is on, or the one that starts next. */
@@ -50,7 +52,7 @@ async function celebrate(event: Event) {
   if (!feast.isConnected) return
   const scene = draw(feast, feast.querySelector('canvas')!, event)
   stop = scene.stop
-  moving(feast, 'scene', scene.play, feast.querySelector<HTMLElement>('.year') ?? feast)
+  moving(feast, 'scene', scene.play, feast.querySelector<HTMLElement>('.year, .dance') ?? feast)
 }
 function update() {
   const [event] = holidaysOn()

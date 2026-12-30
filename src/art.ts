@@ -1,5 +1,6 @@
 import { randoms } from './core/sim'
 import type { Cosmetic } from './core/holidays'
+import { rose, valentine } from './art-valentines'
 
 /** The drawings that a holiday is known by, for the game and the front page. */
 const dice = randoms(9)
@@ -31,6 +32,7 @@ const SCENES: Record<Cosmetic, string> = {
     `<defs><linearGradient id="dark" x2="1" y2="1"><stop stop-color="#0c1040"/><stop offset="1" stop-color="#6b3f96"/></linearGradient><linearGradient id="tail" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#ffd98a" stop-opacity="0"/><stop offset="1" stop-color="#fff3cf"/></linearGradient></defs><rect width="480" height="120" fill="url(#dark)"/>` +
     dots(56, '#fff', 0.9) + [[470, 4, 120, 4], [380, -14, 84, 2.6], [482, 52, 78, 3], [330, 14, 50, 2]].map(([x, y, l, r]) => `<path d="M${x} ${y}L${x - l - r * 0.6} ${y + l * 0.55 - r}L${x - l + r * 0.6} ${y + l * 0.55 + r}Z" fill="url(#tail)"/><circle cx="${x - l}" cy="${y + l * 0.55}" r="${r}" fill="#fff"/>`).join('') +
     `<path d="M0 120V108L70 100L150 112L240 96L330 111L410 98L480 107V120Z" fill="#0a0722"/>`,
+  rose: valentine,
 }
 /** A picture of the holiday that gives this, behind some words. */
 export const sceneOf = (cosmetic: Cosmetic) => `<svg class="scene" viewBox="0 0 480 120" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${SCENES[cosmetic]}</svg>`
@@ -42,5 +44,6 @@ const GIFTS: Record<Cosmetic, string> = {
   aurora: `<g fill="none" stroke-linecap="round"><path d="M4 42Q24 58 50 24" stroke="#fff" stroke-width="2.500"/><path d="M4 36Q22 51 46 20" stroke="#4dffc3" stroke-width="5" opacity=".9"/><path d="M4 29Q20 43 41 15" stroke="#7f8cff" stroke-width="5" opacity=".7"/><path d="M5 22Q18 34 35 11" stroke="#b07bff" stroke-width="5" opacity=".5"/><path d="M7 49Q27 64 54 31" stroke="#4dffc3" stroke-width="4" opacity=".6"/></g><circle cx="51" cy="23" r="5.500" fill="#fff"/>`,
   firework: `<svg viewBox="0 0 100 100">${rays(50, 50, 40, 18, '#ffd46b')}${rays(50, 50, 20, 9, '#ff7fc4')}</svg>`,
   meteor: `<path d="M4 8L48 38L40 47Z" fill="#ffb347" opacity=".55"/><path d="M14 18L47 39L41 46Z" fill="#ffe3a3"/><g fill="#ffd46b"><circle cx="12" cy="26" r="1.800"/><circle cx="24" cy="14" r="1.600"/><circle cx="22" cy="37" r="1.500"/><circle cx="35" cy="21" r="1.700"/><circle cx="33" cy="47" r="1.500"/><circle cx="5" cy="17" r="1.200"/></g><circle cx="46" cy="44" r="9.500" fill="#ffb347"/><circle cx="46" cy="44" r="6" fill="#fff"/>`,
+  rose,
 }
 export const giftOf = (cosmetic: Cosmetic) => `<svg class="gift" viewBox="0 0 60 60" aria-hidden="true">${GIFTS[cosmetic]}</svg>`
