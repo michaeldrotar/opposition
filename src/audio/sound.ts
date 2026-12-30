@@ -34,6 +34,9 @@ export class Sound {
   level = 0.7
   music = 0.5
   private away = false
+  /** Muted for so long that nothing is left to die away. */
+  private still = false
+  private stilling?: ReturnType<typeof setTimeout>
 
   /** The browser is still waiting for a click or a key before it lets anything be heard. */
   get blocked() {
@@ -76,19 +79,26 @@ export class Sound {
     this.level = level
     this.music = music
     if (!this.ctx) return
-    this.fx.gain.setTargetAtTime(level * 0.5, this.ctx.currentTime, 0.1)
-    this.tune.gain.setTargetAtTime(music * 0.85, this.ctx.currentTime, 0.6)
-    // What is still heard fades out first.
-    if (level + music > 0) this.run()
-    else setTimeout(() => this.run(), 3000)
+    const now = this.ctx.currentTime
+    const on = level + music > 0
+    // Muting takes some 15 ms, just enough not to click, and takes the echo along. Unmuting takes about 0.1 s.
+    this.out.gain.setTargetAtTime(on ? 1 : 0, now, on ? 0.03 : 0.003)
+    if (on) {
+      this.fx.gain.setTargetAtTime(level * 0.5, now, 0.03)
+      this.tune.gain.setTargetAtTime(music * 0.85, now, 0.03)
+    }
+    // Old echoes die away unheard first, or they would come back with the sound.
+    clearTimeout(this.stilling)
+    this.still = false
+    if (!on) this.stilling = setTimeout(() => { this.still = true; this.run() }, 3000)
+    this.run()
   }
   suspend(yes: boolean) {
     this.away = yes
     this.run()
   }
-  /** Only while something can be heard. */
   private run() {
-    if (this.away || this.level + this.music <= 0) void this.ctx?.suspend()
+    if (this.away || this.still) void this.ctx?.suspend()
     else void this.ctx?.resume()
   }
 
@@ -110,7 +120,8 @@ export class Sound {
       const bar = this.composer.next()
       const beat = 60 / bar.bpm
       this.bars = [...this.bars.slice(-2), { at: this.nextBar, bar }]
-      if (this.music > 0) for (const t of bar.tones) this.perform(t, this.nextBar + t.at * beat + (t.voice === 'pad' ? 0 : Math.random() * 0.012), t.len * beat)
+      // Also while muted, so that unmuting is heard at once and not from the next bar.
+      for (const t of bar.tones) this.perform(t, this.nextBar + t.at * beat + (t.voice === 'pad' ? 0 : Math.random() * 0.012), t.len * beat)
       this.nextBar += 4 * beat
     }
   }
