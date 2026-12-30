@@ -30,6 +30,8 @@ To record the videos in [`public/media`](public/media) again, run `npm i --no-sa
 | Settings | Gear | Gear | | Left middle button |
 | Details of a game’s rules | Details, at the top | Details, at the top | `I` | Top button |
 
+What moves behind the menus and on the front page skips frames on a screen that shows 120 a second or more.
+
 The gear for the settings is at the top right of every screen, and during a match the pause button is next to it. While the match is paused, it’s a play button that resumes. The pointer stays visible over the court, unless a controller is in use.
 
 Opening the settings during a match pauses it, and closing them leads to the pause menu. They turn the sound and earned rewards on or off, pick another name for online play and list the controls. On a touch screen they also set the side of the Boost button, and whether the paddle keeps going to where the finger was when it lifts, which is the default, or stops.
