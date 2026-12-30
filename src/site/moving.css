@@ -1,32 +1,16 @@
-@import '../play/block.css';
-
-/* A picture that moves is a button all over. Paused, it looks like a paused game. */
+/* A picture that moves is a button all over. */
 .moving {
   position: relative;
   container-type: inline-size;
 }
-.moving > :is(.block, .press) {
+.moving > .press {
   position: absolute;
   z-index: 2;
   inset: 0;
-  border-radius: 16px;
-}
-.moving > .block {
-  display: grid;
-  place-items: center;
-  margin: 0;
-  overflow: hidden;
-  background: rgb(4 6 13 / 0.5);
-  font-size: min(16.7cqw, 184px);
-  text-indent: 0.06em;
-}
-.moving:not(.paused) > .block {
-  display: none;
-}
-.moving > .press {
   width: 100%;
   height: 100%;
   border: 0;
+  border-radius: 16px;
   background: none;
   user-select: none;
   -webkit-user-select: none;
@@ -40,37 +24,32 @@
   outline-offset: -3px;
   box-shadow: inset 0 0 0 5px var(--bg);
 }
-/* Where the game has it. */
-.press svg {
+/* Shows for a moment what a press did, and stays as long as nobody has played it yet. */
+.mark {
   position: absolute;
-  top: 15px;
-  right: 17px;
-  width: 22px;
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.8;
+  z-index: 4;
+  inset: 0;
+  box-sizing: border-box;
+  width: clamp(60px, 11cqw, 96px);
+  aspect-ratio: 1;
+  margin: auto;
+  padding: clamp(14px, 2.6cqw, 23px);
+  border-radius: 50%;
+  background: rgb(4 6 13 / 0.7);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.8);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  forced-color-adjust: none;
+}
+.waiting .mark {
+  opacity: 1;
+}
+.mark svg {
+  display: block;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000);
-}
-.moving:not(.paused) > .press:not(:focus-visible) svg {
-  visibility: hidden;
-}
-@media (hover: hover) {
-  .moving > .press:hover svg {
-    visibility: visible !important;
-  }
-}
-/* Below the line at the top of these courts. */
-:is(.live, #board) .press svg {
-  top: 5cqw;
-  right: 5cqw;
-}
-/* What this one shows while it stands still is there to be read, up to where the ball lands on the right. */
-#board .block {
-  display: none;
-}
-#board .press svg {
-  right: auto;
-  left: 5cqw;
 }
