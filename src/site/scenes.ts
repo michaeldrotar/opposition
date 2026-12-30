@@ -153,12 +153,20 @@ export function ball(g: G, x: number, y: number, r: number, color: string) {
 }
 const flown = (rally: Rally, field: Field, t: number, secs: number, n = 34) => Array.from({ length: n }, (_, i): [number, number] => { const { u, v } = rally.ball(t - (secs * (n - 1 - i)) / (n - 1)); return place(field, u, v) })
 
-/* Eclipse: the moon stands in the middle of the court, with the words on it. The ball passes behind. */
+/* Eclipse: the sun stands in the middle of the court, with the words on it. The moon slides over it and off again, and the ball vanishes behind the moon. */
 
-/** The words have room on the moon, also where a phone cuts off its sides. */
-const moonOf = ({ w, h, tall, box }: View) => {
+/** The words have room on the sun, also where a phone cuts off its sides. */
+const sunOf = ({ w, h, tall, box }: View) => {
   const words = box('.bill')
   return { x: w / 2, y: words.y + words.h / 2, r: tall ? Math.max(w * 0.6, words.h * 0.57) : Math.min(Math.hypot(words.w * 0.4, words.h / 2) + 8, h * 0.5) }
+}
+/** How big the moon is, as a part of the sun. */
+const MOON = 1.12
+/** How far the moon is from the middle of the sun, as a part of it. It goes to and fro, and is slowest in the middle. */
+function moonAt(t: number) {
+  const passes = 0.625 + (t - eclipse.still) / 12
+  const u = 2 * (passes - Math.floor(passes)) - 1
+  return (Math.floor(passes) % 2 ? 1 : -1) * 2.2 * u * (0.3 + 0.7 * u * u)
 }
 function branch(g: G, x: number, y: number, angle: number, long: number, thick: number, seed: number) {
   const [x1, y1] = [x + Math.cos(angle) * long, y + Math.sin(angle) * long]
@@ -218,13 +226,25 @@ const eclipse: Scene = {
   still: 4.35,
   back(g, v) {
     const { w, h, tall } = v
-    const { x, y, r } = moonOf(v)
+    const { x, y, r } = sunOf(v)
     fill(g, v, [[0, '#160301'], [0.45, '#4a1205'], [0.8, '#8a2c0a'], [1, '#3a0d03']])
     stars(g, v, tall ? 60 : 160, '#ffd9a0')
     const fire = g.createRadialGradient(x, y, r * 0.94, x, y, r * 1.9)
     for (const [at, color] of [[0, '#fff0c4'], [0.03, '#ffc05a'], [0.12, 'rgba(255,128,34,.85)'], [0.35, 'rgba(222,70,14,.5)'], [1, 'rgba(150,30,5,0)']] as const) fire.addColorStop(at, color)
     g.fillStyle = fire
-    g.fillRect(0, 0, w, h)
+    g.beginPath()
+    g.rect(0, 0, w, h)
+    g.arc(x, y, r, 0, TAU)
+    g.fill('evenodd')
+    // The sky shows through the sun.
+    const glass = g.createRadialGradient(x, y, 0, x, y, r)
+    glass.addColorStop(0, 'rgba(50,12,3,.5)')
+    glass.addColorStop(0.84, 'rgba(84,24,6,.5)')
+    glass.addColorStop(1, 'rgba(255,150,50,.7)')
+    g.fillStyle = glass
+    g.beginPath()
+    g.arc(x, y, r, 0, TAU)
+    g.fill()
     const size = tall ? w * 0.34 : Math.min(h * 0.36, w * 0.19)
     land(g, v, '#2a0803', (k) => h - size * (0.3 + 0.12 * Math.sin(k * 9 + 1) + 0.05 * Math.sin(k * 23)))
     land(g, v, '#0a0201', (k) => h - size * (0.2 + 0.3 * Math.abs(k - 0.5) ** 1.5 + 0.03 * Math.sin(k * 17)))
@@ -234,15 +254,20 @@ const eclipse: Scene = {
   },
   front(g, v, t) {
     const { w, h, tall } = v
-    const { x, y, r } = moonOf(v)
+    const { x, y, r } = sunOf(v)
+    // It slides along a slant. Where it leaves a bit of the sun, that is the brightest.
+    const slant = tall ? -1.15 : -0.72
+    const off = moonAt(t)
+    const cover = 1 - clamp((Math.abs(off) - MOON + 1) / 2)
+    const [mx, my] = [x + Math.cos(slant) * off * r, y + Math.sin(slant) * off * r]
     const field: Field = tall ? { x0: w * 0.12, x1: w * 0.88, y0: 78, y1: h - 84, up: true } : { x0: w * 0.055, x1: w * 0.955, y0: h * 0.2, y1: h * 0.72, up: false }
     const long = tall ? w * 0.24 : clamp(h * 0.2, 90, 190)
-    // Streamers of fire around the moon.
+    // Streamers of fire around the sun, the longest while the moon covers it.
     g.globalCompositeOperation = 'lighter'
     g.lineCap = 'round'
     for (let i = 0; i < 260; i++) {
       const a = (i / 260) * TAU + 0.03 * Math.sin(t * 0.6 + i * 2.3)
-      const far = r * (0.07 + 0.34 * chance(i) ** 3 * (1 + 0.45 * Math.sin(t * 1.1 + i * 1.7)) + 0.05 * Math.sin(a * 5 + t * 0.4) + 0.05)
+      const far = r * (0.07 + 0.34 * chance(i) ** 3 * (1 + 0.45 * Math.sin(t * 1.1 + i * 1.7)) + 0.05 * Math.sin(a * 5 + t * 0.4) + 0.05) * (0.5 + 0.5 * cover)
       const lean = 0.05 * Math.sin(a * 3 + t * 0.3)
       g.strokeStyle = i % 3 ? '#ff7a1c' : '#ffc76a'
       g.globalAlpha = 0.2
@@ -258,36 +283,49 @@ const eclipse: Scene = {
     const color = '#ffb65c'
     trail(g, flown(duel, field, t, 0.55), long * 0.13, color, 0.9)
     const { u, v: across } = duel.ball(t)
-    ball(g, ...place(field, u, across), long * 0.062, color)
-    // The moon hides it.
+    const [bx, by] = place(field, u, across)
+    if (Math.hypot(bx - x, by - y) > r || Math.hypot(bx - mx, by - my) > r * MOON) ball(g, bx, by, long * 0.062, color)
+    // The moon hides whatever is behind it.
     g.globalCompositeOperation = 'source-over'
     const dark = g.createRadialGradient(x, y, 0, x, y, r)
     dark.addColorStop(0, '#0d0403')
     dark.addColorStop(1, '#050100')
     g.fillStyle = dark
-    g.beginPath()
-    g.arc(x, y, r, 0, TAU)
-    g.fill()
     g.strokeStyle = '#ffe2ac'
     g.lineWidth = Math.max(2, r * 0.008)
+    g.save()
+    g.beginPath()
+    g.arc(x, y, r, 0, TAU)
+    g.clip()
+    g.beginPath()
+    g.arc(mx, my, r * MOON, 0, TAU)
+    g.fill()
     g.stroke()
-    // The last bit of the sun.
-    const a = tall ? -1.15 : -0.72 + 0.05 * Math.sin(t * 0.3)
-    g.globalCompositeOperation = 'lighter'
-    glow(g, x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.42, '#ffd98f', 0.95)
-    glow(g, x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.12, '#ffffff')
-    g.globalCompositeOperation = 'source-over'
+    g.restore()
+    g.beginPath()
+    g.arc(x, y, r, 0, TAU)
+    g.stroke()
+    // The last bit of the sun, or the first.
+    const bit = Math.abs(off) - MOON + 1
+    const shine = clamp(bit / 0.05) * (1 - 0.8 * clamp((bit - 0.1) / 0.5))
+    if (shine) {
+      const [ax, ay] = [x - Math.cos(slant) * Math.sign(off) * r, y - Math.sin(slant) * Math.sign(off) * r]
+      g.globalCompositeOperation = 'lighter'
+      glow(g, ax, ay, r * 0.42, '#ffd98f', 0.95 * shine)
+      glow(g, ax, ay, r * 0.12, '#ffffff', shine)
+      g.globalCompositeOperation = 'source-over'
+    }
     const since = duel.last(t)
     const flash = (side: 0 | 1) => (since.side === side ? Math.exp(-since.ago * 5) : 0)
-    const [mx, my] = place(field, 0, duel.paddle(0, t))
+    const [px, py] = place(field, 0, duel.paddle(0, t))
     // The reward: this player’s paddle burns.
     g.globalCompositeOperation = 'lighter'
     for (let i = 0; i <= 46; i++) {
       const s = (i / 46) * 2 - 1
       const tongue = long * (0.24 + 0.13 * Math.sin(i * 2.4 + t * 6) + 0.09 * Math.sin(i * 5.1 - t * 9))
       const [out, along] = [tongue, s * long * 0.5 + s * tongue * 0.55]
-      const [x0, y0] = tall ? [mx + s * long * 0.48, my] : [mx, my + s * long * 0.48]
-      const [x1, y1] = tall ? [mx + along, my + out] : [mx - out, my + along]
+      const [x0, y0] = tall ? [px + s * long * 0.48, py] : [px, py + s * long * 0.48]
+      const [x1, y1] = tall ? [px + along, py + out] : [px - out, py + along]
       for (const [k, thick, tint] of [[1, 0.035, '#ff5a12'], [0.65, 0.05, '#ff9a35'], [0.35, 0.05, '#ffe0a0']] as const) {
         g.strokeStyle = tint
         g.globalAlpha = 0.24
@@ -299,7 +337,7 @@ const eclipse: Scene = {
       }
     }
     g.globalAlpha = 1
-    paddle(g, mx, my, long, tall, '#ff9a35', flash(0))
+    paddle(g, px, py, long, tall, '#ff9a35', flash(0))
     paddle(g, ...place(field, 1, duel.paddle(1, t)), long, tall, '#ff6a4a', flash(1))
     g.globalCompositeOperation = 'source-over'
     for (let i = 0; i < (tall ? 6 : 11); i++) {

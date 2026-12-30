@@ -146,8 +146,9 @@ export class Court {
         if (!quiet) s.note(-3, { vol: 0.16, pan, dur: 0.7 })
       } else if (e.type === 'mote') {
         this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
+        if (m.hides(e)) this.skies.flare(e.x, e.y, MOTE[e.kind])
         const { name, told } = POWERUPS[e.kind]
-        this.say(`${name} · ${e.kind === 'charge' && !m.terms.boosts ? 'stamina full' : told}`, e.x, e.y - 0.08, MOTE[e.kind])
+        this.say(`${name} · ${e.kind === 'charge' && !m.terms.boosts ? 'stamina full' : told}`, e.x, e.y - 0.08, m.hides(e) ? mix(MOTE[e.kind], WHITE, 0.7) : MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
       } else if (e.type === 'gather') {
         this.dust.burst(wx, wy, 26, 0.5, 0.004, WHEAT, 0.8)
@@ -344,7 +345,7 @@ export class Court {
     const guide = lit ? MOTE.lantern : this.marked ? YOU : this.you
     if (this.marker && (!night || lit) && m.wait <= 0)
       for (const b of m.balls) {
-        if ((b.dir > 0 && !m.sky.nest) || (!lit && (m.hides(b) || (b.dark && b.x < m.net)))) continue
+        if ((b.dir > 0 && !m.sky.nest) || m.hides(b) || (!lit && b.dark && b.x < m.net)) continue
         const path: [number, number][] = []
         const l = m.trace(b, !lit, path)
         // An egg can send it to the other side.
@@ -372,12 +373,13 @@ export class Court {
       const a = m.shown(b, who)
       const strong = b.kind === 'comet' || b.kind === 'stall'
       const trail = this.trails.get(b.id)
-      // The moon itself hides what is behind it of a trail.
-      const seen = m.hides(b) ? 1 : a
+      // The moon itself hides what is behind it of a trail, but not what reaches past its edge.
+      const seen = m.unveiled(b, who)
+      const clear = m.moon ? trail?.pts.filter((p) => !m.hides(this.tall ? { x: -p.y, y: p.x } : p)) : trail?.pts
       // The player's own shots.
-      if (trail && !m.hitter(b) && !b.loose && m.rally) {
-        if (this.wears.aurora) aurora(g, trail.pts, this.tall, seen)
-        if (this.wears.meteor) sparks(g, trail.pts, 0.0135 + b.r, seen, a)
+      if (clear && !m.hitter(b) && !b.loose && m.rally) {
+        if (this.wears.aurora) aurora(g, clear, this.tall, seen)
+        if (this.wears.meteor) sparks(g, clear, 0.0135 + b.r, seen, a)
       }
       if (trail && m.terms.runaway && !b.loose) this.hazards.heat(g, trail.pts, 0.0135 + b.r, clamp((b.quick / m.terms.pace - 1) / m.terms.cap), a)
       trail?.draw(g, ((strong ? 0.015 : 0.011) + b.r * 0.8) * (m.terms.perseids && b.loose ? 1.5 : 1), c, (strong ? 0.9 : 0.6) * seen)
@@ -387,7 +389,7 @@ export class Court {
       if (b.ride && m.rally) ridden(g, (trail?.pts ?? []).filter((p) => (this.tall ? -p.y : p.x) * b.dir > -END - BOW), X(x, y), Y(x, y), 0.0135 + b.r, laneOf(b.ride.lane), a)
     }
     for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
-    if (m.moon) this.skies.moon(g, X(m.moon.x, m.moon.y), Y(m.moon.x, m.moon.y), lit)
+    if (m.moon) this.skies.eclipse(g, X, Y, m.moon.py + (m.moon.y - m.moon.py) * k)
 
     this.hazards.shields(g, X, Y, m, [this.you, this.foe], light)
     if (this.wears.corona) corona(g, X, Y, m.p[0].py + (m.p[0].y - m.p[0].py) * k, this.starlings.half(m, 0), this.you)

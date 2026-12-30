@@ -156,7 +156,7 @@ Eight holidays come back every year, each with a match by its own rules. Finishi
 | | Holiday | What happens | Earns |
 | --- | --- | --- | --- |
 | Perseids | `perseids` | Every five seconds a meteor crosses the whole court towards each player. Missing it costs nothing, but once somebody returns it, it counts like any other ball. First to 11. | Meteor ball |
-| Eclipse | `halloween` | The moon crosses the middle of the court and hides balls, their landing marks and power-ups. With a Lantern you see through it. | Corona paddle |
+| Eclipse | `halloween` | The moon slides to and fro over the sun in the middle of the court, and for a moment covers all of it. Nothing shows behind it: no ball, trail, landing mark or power-up. Only a power-up that somebody gets there shines through. Without Lantern. | Corona paddle |
 | Harvest | `thanksgiving` | Every hit of a rally ripens fruit on vines, and a ball takes along up to four that it flies through once they are ripe. Each makes the point worth one more, for whoever wins it. First to 15. | Autumn gust |
 | First snow | `christmas` | Snow lies on the whole court, and the ball leaves a track in it. Fresh tracks are fast, and drifts take up to 45% of a ball’s speed. | Aurora trail |
 | Double star | `valentines` | Two balls circle each other as they fly, and a paddle that meets both sends them back together. A boost parts them: one races ahead and the other follows. If the paddle meets only one, that one plays on alone. Each ball counts one point. First to 9, without Split. | Rose touch |

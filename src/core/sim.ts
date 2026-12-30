@@ -39,9 +39,11 @@ const WELL = 600
 const METEOR = { r: -0.005, fall: 0.7, back: 0.75 }
 /** The same for the Perseids, which cross the whole court. */
 const PERSEID = { r: -0.004, fall: 1.35, back: 0.8 }
-/** The moon's size, and how far it goes in a second. */
-export const MOON = 0.21
-const ORBIT = 0.15
+/** The sun in the middle of the court, and the moon that slides over it: how big they are, how far from it the moon turns back, and the seconds that it takes from there to the other side. It is bigger than the sun, so that for a moment it covers all of it. */
+export const SUN = 0.34
+export const MOON = 0.4
+const TURN = SUN + MOON + 0.12
+const PASS = 9
 /** Snow lies in squares of this size. It takes this many ticks to get as deep as it gets, and then takes this much of a ball's speed. */
 export const DRIFTS = { cols: 20, rows: 12, size: 0.1 }
 const SETTLE = 60 * 20
@@ -319,7 +321,7 @@ function termsOf(custom: string) {
     /** How many boosts a player can store. */
     boosts: o.boosts === 'normal' ? 1 : Number(o.boosts),
     /** The kinds of power-ups. Charge comes only if there is something to refill. */
-    motes: KINDS.filter((kind) => kind !== 'charge' || o.stamina !== 'off' || o.boosts !== '0').filter((kind) => kind !== 'split' || o.event !== 'double'),
+    motes: KINDS.filter((kind) => kind !== 'charge' || o.stamina !== 'off' || o.boosts !== '0').filter((kind) => kind !== 'split' || o.event !== 'double').filter((kind) => kind !== 'lantern' || o.event !== 'eclipse'),
     /** Seconds between two power-ups, and how many can wait on the court. */
     every: 5 / often,
     most: 2 * often,
@@ -376,8 +378,8 @@ export class Match {
   motes: Mote[] = []
   well: Well | null = null
   sky: Sky
-  /** It hides whatever is behind it. A new one replaces it, it never changes. */
-  moon: Star | null = null
+  /** How far across the court the moon is, and where it was a tick ago. It hides whatever is behind it. A new one replaces it, it never changes. */
+  moon: { y: number; py: number } | null = null
   /** The newest is the last. A new list replaces this one, it never changes. */
   shells: Shell[] = []
   /** What grows on the court. A new list replaces this one, it never changes. */
@@ -532,19 +534,20 @@ export class Match {
   half(who: 0 | 1) { return this.terms.half * (1 + GROWTH * this.p[who].flock) }
   lim(who: 0 | 1) { return this.p[who].flock ? W - 0.02 - this.half(who) : this.terms.lim }
 
-  /** The moon crosses from the top to the bottom and from one end towards the other, in front of the middle. Then it comes back from the other end. */
+  /** The moon slides to and fro along the centre line, so that it covers as much for one player as for the other. It is slowest over the sun. At a serve the ball is still in the clear. */
   private rise() {
-    const way = 2 * (W + MOON)
-    const gone = this.since * TICK * ORBIT + MOON
-    const y = gone % way
-    this.moon = { x: this.tide * (Math.floor(gone / way) % 2 ? -1 : 1) * 0.3 * ((2 * y) / way - 1), y: y - W - MOON }
+    const passes = this.since * TICK / PASS + 0.1
+    const u = 2 * (passes % 1) - 1
+    const y = (Math.floor(passes) % 2 ? -1 : 1) * TURN * u * (0.35 + 0.65 * u * u)
+    this.moon = { y, py: this.since ? this.moon!.y : y }
   }
-  /** The moon hides this ball from both players. */
-  hides({ x, y }: Star) { return !!this.moon && (x - this.moon.x) * (x - this.moon.x) + (y - this.moon.y) * (y - this.moon.y) < MOON * MOON }
-  /** How much of a ball can be seen, from 0 to 1. `who` is the player who looks: whoever a veiled ball flies to can't see it past the net. */
-  shown(b: Ball, who: 0 | 1 | null = null) {
+  /** Where the moon covers the sun, nobody can see anything. */
+  hides({ x, y }: Star) { return !!this.moon && x * x + y * y < SUN * SUN && x * x + (y - this.moon.y) * (y - this.moon.y) < MOON * MOON }
+  /** How much of a ball can be seen, from 0 to 1. `who` is the player who looks. */
+  shown(b: Ball, who: 0 | 1 | null = null) { return this.hides(b) ? 0 : this.unveiled(b, who) }
+  /** The same without the moon: whoever a veiled ball flies to can't see it past the net. */
+  unveiled(b: Ball, who: 0 | 1 | null) {
     const lit = who !== null && this.p[who].lantern > 0
-    if (!lit && this.hides(b)) return 0
     const blind = !lit && who !== null && (b.dir > 0) === (who === 1)
     return b.dark ? 1 - (blind ? 1 : 0.7) * smooth(0, 0.12, (b.x - this.net) * b.dir) : 1
   }

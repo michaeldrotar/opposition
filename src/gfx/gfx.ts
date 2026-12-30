@@ -35,7 +35,7 @@ void main(){
     vec2 t = L > 1e-6 ? d / L : vec2(1.0, 0.0); vec2 n = vec2(-t.y, t.x);
     vec2 m = (A.xy + A.zw) * 0.5;
     w = m + t * q.x * (L * 0.5 + pad) + n * q.y * pad;
-  } else if (B.w > 2.5) {
+  } else if (B.w > 2.5 && B.w < 3.5) {
     vec2 d = A.zw - A.xy; float L = max(length(d), 1e-6); vec2 t = d / L;
     w = (A.xy + A.zw) * 0.5 + d * 0.5 * q.x + vec2(-t.y, t.x) * q.y * pad;
   } else w = A.xy + q * pad;
@@ -59,6 +59,8 @@ void main(){
     float ang = atan(p.y, p.x);
     d = (vC.y >= 6.2831 || ang <= half_) ? abs(length(p) - vB.x) : length(p - e * vB.x);
     d -= vB.y;
+  } else if (vB.w > 3.5) {
+    d = max(length(vP - vA.xy) - vB.x, length(vP - vA.zw) - vC.y); if (vB.y > 0.0) d = abs(d) - vB.y;
   } else if (vB.w > 2.5) {
     vec2 t = normalize(vA.zw - vA.xy); vec2 p = vP - vA.xy; d = abs(p.x * -t.y + p.y * t.x) - vB.x;
   } else {
@@ -362,6 +364,11 @@ export class Gfx {
   /** Regular polygon with circumradius `r`. `th` > 0 draws only the outline. */
   poly(x: number, y: number, r: number, sides: number, rot: number, c: RGB, a = 1, th = 0, glow = 0, gs = 0.6, occ = 0) {
     this.push(x, y, sides, 0, r, th, glow, 2, rot, 0, gs, occ, c, a)
+  }
+
+  /** What two circles have in common. `th` > 0 draws only the outline. */
+  lens(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number, c: RGB, a = 1, th = 0, glow = 0, gs = 0.6, occ = 0) {
+    this.push(x0, y0, x1, y1, r0, th, glow, 4, 0, r1, gs, occ, c, a)
   }
 
   /** Text, drawn above everything in world position; `size` is in CSS pixels. */
