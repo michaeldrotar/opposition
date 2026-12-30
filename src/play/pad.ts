@@ -61,6 +61,8 @@ interface Game {
   upright: () => boolean
   back: () => void
   pause: () => void
+  /** Open the settings on the main menu, or close them. */
+  menu: () => void
   settings: () => void
   /** Turn the details on or off. */
   details: () => void
@@ -91,14 +93,15 @@ export class Pad {
     addEventListener('gamepadconnected', () => void load().catch(() => {}))
   }
 
-  /** What to press, for the lists of controls: in a match and in menus. */
-  controls(): Record<'pad' | 'menu', [what: string, how: string][]> {
+  /** What to press, for the lists of controls: in a match, in menus and only on the main menu. */
+  controls(): { pad: [what: string, how: string][]; menu: [what: string, how: string][]; home: [what: string, how: string] } {
     const id = this.used?.id ?? ''
     const { select, back } = buttonsOf(id)
     const look = lookOf(id)
     return {
       pad: [['Move', 'Left stick or d-pad'], ['Boost', `${look[BOTTOM]} or shoulder button`], ['Pause', look[MENU]], ['Settings', look[VIEW]]],
       menu: [['Select', look[select]], ['Back', look[back]], ['Details', look[TOP]]],
+      home: ['Settings', look[MENU]],
     }
   }
   /** Some controller can vibrate, as far as the browser knows. */
@@ -170,6 +173,7 @@ export class Pad {
         else focus.press()
       }
       if (pressed[TOP]) game.details()
+      if (pressed[MENU]) game.menu()
     }
     const scroll = steer(gamepad.axes[3] ?? 0)
     if (scroll) document.getElementById('sheet')!.scrollTop += scroll * 16

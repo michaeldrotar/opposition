@@ -74,7 +74,7 @@ describe('a controller', () => {
     const hands = new Hands({ addEventListener() {} } as unknown as HTMLElement, () => 0, () => playing)
     hands.boost = () => void did.push('boost')
     const say = (what: string) => () => void did.push(what)
-    const pad = new Pad(hands, { playing: () => playing, upright: () => false, back: say('back'), pause: say('pause'), settings: say('settings'), details: say('details'), lost: say('lost') })
+    const pad = new Pad(hands, { playing: () => playing, upright: () => false, back: say('back'), pause: say('pause'), menu: say('menu'), settings: say('settings'), details: say('details'), lost: say('lost') })
     Object.assign(pad.focus, { keep() {}, forget() {}, press: say('select'), go: (way: Way) => void did.push(way) })
     let now = 0
     const step = (held: Record<number, number> = {}) => {
@@ -111,6 +111,13 @@ describe('a controller', () => {
     const { step } = plugged({ id })
     expect(step({ 0: 1 })).toEqual([bottom])
     expect(step({ 1: 1 })).toEqual([right])
+  })
+  it('opens the settings with Start in a menu, once it is awake', () => {
+    const { step, hands } = plugged()
+    hands.use('mouse')
+    expect(step({ 9: 1 })).not.toContain('menu')
+    step()
+    expect(step({ 9: 1 })).toContain('menu')
   })
   it('is left out if its buttons may be elsewhere', () => {
     expect(plugged({ mapping: '' }).hands.means).toBe('mouse')

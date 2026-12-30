@@ -27,7 +27,7 @@ To record the videos in [`public/media`](public/media) again, run `npm i --no-sa
 | Move | Move | Drag anywhere | Arrow keys or WASD | Left stick or d-pad |
 | Boost | Click | Boost button, or tap with a second finger | Space | Bottom button, or any shoulder button |
 | Pause | Button | Button | Esc | Right middle button |
-| Settings | Gear | Gear | Esc on the main menu | Left middle button |
+| Settings | Gear | Gear | Esc on the main menu | Left middle button, or the right one on the main menu |
 | Details of a game’s rules | Details, at the top | Details, at the top | `I` | Top button |
 
 What moves behind the menus and on the front page skips frames on a screen that shows 120 a second or more. **Limit frame rate in background**, a setting that is off by default, draws 30 frames a second while the page has no focus, in matches too. Everything else goes on at its full rate, so online matches play out the same.

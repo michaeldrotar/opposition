@@ -213,6 +213,7 @@ function start() {
     upright: () => court.tall,
     back: () => escape(),
     pause: () => { if (mode === 'play' || mode === 'pause') escape() },
+    menu: () => { if (mode === 'home' && !leaving) $('gear').click() },
     settings: () => $('gear').click(),
     details: () => details.toggle(),
     lost: () => { if (mode === 'play' && ending <= 0 && (online?.duel?.canPause ?? true)) hold() },
@@ -220,7 +221,7 @@ function start() {
   const details = new Details($('sheet'), $('details'))
   const desk = () => (saved.followMouse ? CONTROLS.desk : [['Move', 'Arrow keys'], ...CONTROLS.desk.slice(1)]) as typeof CONTROLS.desk
   /** The controls for what is in use, wherever they are listed. */
-  const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? Object.values(pad.controls()).flat() : touch ? CONTROLS.touch : [...desk(), ['Details', 'I']])
+  const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? [...pad.controls().pad, ...pad.controls().menu] : touch ? CONTROLS.touch : [...desk(), ['Details', 'I']])
   /** Whether the focus is what the player goes by, instead of a pointer. */
   const focused = () => hands.means === 'keys' || hands.means === 'pad'
   /** On the main menu, with nothing to go back to. */
@@ -229,7 +230,7 @@ function start() {
     const on = hands.means === 'pad'
     document.body.classList.toggle('pad', on)
     const [select, goes, more] = on ? pad.controls().menu : KEYS
-    $('legend').innerHTML = list(mode === 'play' ? (on ? pad.controls().pad : desk()) : !focused() ? [] : !atHome() ? [select, goes] : on ? [select] : [select, ['Settings', '<kbd>Esc</kbd>']])
+    $('legend').innerHTML = list(mode === 'play' ? (on ? pad.controls().pad : desk()) : !focused() ? [] : !atHome() ? [select, goes] : [select, on ? pad.controls().home : ['Settings', '<kbd>Esc</kbd>']])
     $('details').innerHTML = `Details${hands.means === 'touch' ? '' : more[1]}<i></i>`
     // Nothing else on the screen changes, because a finger may be on it.
     const keys = document.querySelector('.keys')
