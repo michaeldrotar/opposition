@@ -323,7 +323,7 @@ export class Court {
       const side = i ? 0.13 : -0.13
       const c = this.cheer[i]
       const [x, y] = this.tall ? [-W + 0.1, -side * 0.75] : [side, -W + 0.12]
-      g.text(`${m.score[i]}`, x, y, big * (1 + 0.3 * c), mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200)
+      g.text(`${m.score[i]}`, x, y, big * (1 + 0.3 * c), mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200, big)
     }
 
     for (const star of m.sky.stars) this.star(g, star, MOTE.charge, Math.max(0.35, light(star.x, star.y)))
