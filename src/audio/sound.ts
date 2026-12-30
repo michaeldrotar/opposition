@@ -16,6 +16,11 @@ const SCALES: Record<number, number[]> = {
 
 export interface NoteOpts { vol?: number; dur?: number; type?: OscillatorType; pan?: number; delay?: number }
 
+/** How often a second the sound is worked out. That takes a third less work than the usual 48000, and dulls only what is above about 14 kHz. */
+const RATE = 32000
+/** How loud noise and echoes are. At a lower rate, the same noise has more of what is heard. */
+const [NOISE, ECHO] = [0.82, 0.41]
+
 export class Sound {
   private ctx: AudioContext | null = null
   private out!: GainNode
@@ -52,7 +57,7 @@ export class Sound {
   unlock() {
     if (this.ctx) return this.run()
     try {
-      const c = (this.ctx = new AudioContext())
+      const c = (this.ctx = new AudioContext({ sampleRate: RATE }))
       this.out = c.createGain()
       const limit = c.createDynamicsCompressor()
       this.out.connect(limit).connect(c.destination)
@@ -65,12 +70,12 @@ export class Sound {
       const buf = c.createBuffer(2, len, c.sampleRate)
       for (let ch = 0; ch < 2; ch++) {
         const d = buf.getChannelData(ch)
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2
+        for (let i = 0; i < len; i++) d[i] = NOISE * (Math.random() * 2 - 1) * (1 - i / len) ** 3.2
       }
       rev.buffer = buf
       this.hiss = buf
       this.wet = c.createGain()
-      this.wet.gain.value = 0.5
+      this.wet.gain.value = ECHO
       this.fx.connect(this.wet).connect(rev).connect(this.out)
       this.tune.connect(this.wet)
       this.bells = this.fx
@@ -279,7 +284,8 @@ export class Sound {
     const near = c.createGain()
     const wet = c.createGain()
     const echo = c.createConvolver()
-    near.gain.value = wet.gain.value = 0.5
+    near.gain.value = 0.5
+    wet.gain.value = ECHO
     echo.buffer = this.hiss
     near.connect(this.calls)
     near.connect(wet).connect(echo).connect(this.calls)
