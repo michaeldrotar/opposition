@@ -13,6 +13,7 @@ const USUAL: Record<string, { month: number; day: number; before: number; after:
   perseids: { month: 8, day: 12, before: 2, after: 2 },
   halloween: { month: 10, day: 31, before: 14, after: 1 },
   christmas: { month: 12, day: 25, before: 24, after: 1 },
+  'st-patricks': { month: 3, day: 17, before: 2, after: 0 },
 }
 const CHANGED = 'https://www.stayputgames.com/api/holidays'
 /** What an admin changes counts here after this time at the latest. */

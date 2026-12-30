@@ -1,5 +1,6 @@
 import { randoms } from '../core/sim'
 import type { Event } from '../core/holidays'
+import { moonbow } from './scenes/st-patricks'
 
 /**
  * The first screen while a holiday is on, drawn behind its words: a court from edge to edge,
@@ -718,7 +719,9 @@ const plain: Scene = {
   },
 }
 
-const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids }
+const SCENES: Record<string, Scene> = { halloween: eclipse, christmas: snow, 'new-year': midnight, perseids, 'st-patricks': moonbow }
+/** For the scenes that have a file of their own. */
+export { ball, chance, clamp, ease, fill, glow, land, lerp, paddle, shade, stars, trail, type G, type Scene }
 
 /** Draw the holiday behind its words, in `root`. It stands still until it is told to `play`. */
 export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event) {

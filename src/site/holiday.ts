@@ -2,6 +2,7 @@ import { giftOf } from '../art'
 import { COSMETICS, daysTo, firstDay, lastDay, type Event } from '../core/holidays'
 import { followHolidays, holidaysOn, holidaySoon, now } from '../net/holidays'
 import { moving } from './moving'
+import { arched } from './scenes/st-patricks.words'
 
 /** While a holiday is on, the first screen celebrates it. Before that, one line on the usual one says when it starts. */
 const hero = document.getElementById('hero')!
@@ -22,6 +23,7 @@ const bills: Record<string, (event: Event) => string> = {
   christmas: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="ground">${SNOW}${twist(e)}${win(e)}${act(e)}</div>`,
   'new-year': (e) => `<div class="year"></div><div class="words"><div class="sign"><p class="hail">${e.greeting} ${e.day.slice(0, 4)}</p><h2>${e.name}</h2></div><div class="about">${twist(e)}${win(e)}</div>${act(e)}</div>`,
   perseids: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="words">${twist(e)}${win(e)}${act(e)}</div>`,
+  'st-patricks': (e) => `<div class="sign"><h2>${arched(e.name)}</h2>${hail(e)}</div><div class="lake">${twist(e)}${win(e)}${act(e)}</div>`,
 }
 
 /** Another holiday that is on, or the one that starts next. */

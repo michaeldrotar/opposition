@@ -29,6 +29,11 @@ export interface Level extends Star {
 /** Raise this whenever an AI would play the same match differently. The database plays matches against AIs again to check them. */
 export const MINDS = 1
 
+/** How far from the other paddle a shot has to land to be worth as much as one that gets there a second earlier. */
+const SOON = 0.15
+/** The same for one that comes back. */
+const TRAP = 0.6
+
 /** One for each star, from the coolest. */
 export const LEVELS: Level[] = [
   { label: 'Newcomer', about: 'Chases the ball and wears itself out.', react: 0.65, miss: 0.185, read: 0, chase: 0.85, aim: 0, spin: 0.1, attack: 0, save: 0 },
@@ -44,7 +49,7 @@ export const MANY = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'
 export const [FIRST, LAST] = [LEVELS[0], LEVELS.at(-1)!].map(({ label }) => label.toLowerCase())
 
 interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean }
-interface Landing { y: number; dy: number; t: number }
+interface Landing { y: number; dy: number; t: number; dir?: 1 | -1 }
 /** What it saw of a ball, and when: the ball as it was, where it will land, and what that depends on. */
 interface Sight { ball: Ball; sky: Match['sky']; land: Landing; seen: number; by: unknown[]; straight?: number }
 
@@ -91,7 +96,7 @@ export class Bot {
 
     const sight = this.sights.get(ball)!
     /** Where it seemed to go. That is only worked out when it matters, because this takes most of a bot's time. */
-    const straight = (sight.straight ??= sight.ball.bend || sight.by[1] ? trace(sight.ball, true, undefined, null, sight.sky).y : sight.land.y)
+    const straight = (sight.straight ??= sight.ball.bend || sight.by[1] || sight.sky.bow ? trace(sight.ball, true, undefined, null, sight.sky).y : sight.land.y)
     /** How close the ball had come when it last saw it. */
     const near = 1 - Math.min(1, sight.land.t / 1.6)
     const guess = round(straight + round(land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near))
@@ -120,10 +125,12 @@ export class Bot {
     for (const b of g.balls) {
       if ((b.dir > 0) !== (this.side === 1) || g.shown(b, this.side) <= DIM) continue
       const last = this.sights.get(b)
-      const by = [g.terms, g.well, g.sky.snow?.cleared, b.quick, g.wait > 0]
+      const by = [g.terms, g.well, g.sky.snow?.cleared, b.quick, g.wait > 0, !!b.ride]
       // As long as none of these change, it flies on as expected until it gets there, or waits to be served.
       const t = last?.by.every((v, i) => v === by[i]) ? (g.wait > 0 ? last.land.t : Math.round((last.land.t - now + last.seen) / TICK) * TICK) : 0
-      const land = t > 0 ? { ...last!.land, t } : g.trace(b)
+      const land: Landing = t > 0 ? { ...last!.land, t } : g.trace(b)
+      // The rainbow will take it back.
+      if (land.dir !== b.dir) { this.sights.delete(b); continue }
       this.sights.set(b, { ball: { ...b }, sky: g.sky, land, seen: now, by })
     }
   }
@@ -137,14 +144,24 @@ export class Bot {
     if (me.charge >= 1 && r() < l.attack) kind = r() < 0.55 ? 'comet' : 'stall'
     const along = land.dy >= 0 ? 1 : -1
     const m = kind === 'set' ? 0 : kind === 'cut' || kind === 'stall' ? -along : along
+    // The rainbow, where it will be by then.
+    const { bow } = g.sky
+    const sky = bow ? { ...g.sky, bow: { ...bow, now: bow.now + Math.round(land.t / TICK) } } : g.sky
     let off = (r() - 0.5) * 1.1
-    let far = -1
+    let far = bow ? -99 : -1
+    const worth: [off: number, d: number][] = []
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
-      const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r)).y
-      const d = Math.abs(to - this.across) * l.aim + r() * 0.7 * (1 - l.aim)
-      if (d > far) { far = d; off = o }
+      const to = trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r), false, undefined, g.well, sky)
+      const d = Math.abs(to.y - this.across) * l.aim + r() * 0.7 * (1 - l.aim)
+      if (bow) worth.push([o, d + (to.dir === ball.dir ? -TRAP : -SOON * to.t) * l.aim])
+      else if (d > far) { far = d; off = o }
     }
+    // The ends are small, so a shot has to be a good one as well if it goes a bit to one side.
+    worth.forEach(([o, d], i) => {
+      const sum = 2 * d + (worth[i - 1] ?? worth[i])[1] + (worth[i + 1] ?? worth[i])[1]
+      if (sum > far) { far = sum; off = o }
+    })
     // Two dice make small mistakes common and big ones rare.
     return { ball, kind, m, off, err: (r() + r() - 1) * l.miss * 2, from: now + l.react * (0.7 + 0.6 * r()), save: r() < l.save }
   }

@@ -2,10 +2,12 @@ import type { Gfx, RGB } from '../gfx/gfx'
 import { clamp, ease, light, mix, near, Particles, scale, SPACE, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
 import { FACE, lightOn, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
+import { BOW, END } from '../core/moonbow'
 import { KINDS, POWERUPS, type MoteKind } from '../core/powerups'
 import type { Cosmetic } from '../core/holidays'
 import { Fireworks } from './fireworks'
 import { Hazards } from './hazards'
+import { Bounces, laneOf, Moonbow, ridden } from './moonbow'
 import { Skies } from './skies'
 import { aurora, corona, sparks } from './wear'
 
@@ -51,6 +53,8 @@ export class Court {
   private fireworks = new Fireworks()
   private skies = new Skies()
   private hazards = new Hazards()
+  private moonbow = new Moonbow()
+  private bounces = new Bounces()
   /** How dark it has become, from 0 to 1. Chaos can turn the light off and on between two points. */
   private dusk: number | null = null
   private dust = new Particles(700)
@@ -90,6 +94,8 @@ export class Court {
     this.fireworks.clear()
     this.skies.clear()
     this.hazards.clear()
+    this.moonbow.clear()
+    this.bounces.clear()
     this.dusk = null
   }
 
@@ -122,12 +128,19 @@ export class Court {
         }
       } else if (e.type === 'wall') {
         this.ripples.push({ x: e.x, side: Math.sign(e.y), t: 0 })
+        if (this.wears.rainbow && m.rally && m.balls.some((b) => b.dir > 0 && !b.loose && Math.abs(b.x - e.x) < 0.08)) this.bounces.add(e.x, e.y)
         if (!quiet) s.note(-3, { vol: 0.16, pan, dur: 0.7 })
       } else if (e.type === 'mote') {
         this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
         const { name, told } = POWERUPS[e.kind]
         this.say(`${name} · ${e.kind === 'charge' && !m.terms.boosts ? 'stamina full' : told}`, e.x, e.y - 0.08, MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
+      } else if (e.type === 'ride') {
+        const c = laneOf(e.lane)
+        this.moonbow.board(e.x, e.lane)
+        this.dust.burst(wx, wy, 26, 0.5, 0.004, c, 0.9)
+        if (e.back) this.say('Sent back', e.x, e.y - 0.13, mix(c, WHITE, 0.4), 20)
+        if (!quiet) for (let i = 0; i < 5; i++) s.note(e.back ? 9 - i * 2 : 3 + i * 2, { vol: 0.16, pan: pan * (1 - i / 2), dur: 0.35, delay: i * 0.065, type: 'triangle' })
       } else if (e.type === 'boost') {
         this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
         if (!quiet) s.note(-5, { vol: 0.3, dur: 0.5, type: 'triangle' })
@@ -158,6 +171,8 @@ export class Court {
     this.late = m.winner === null ? 0 : this.late + dt / TICK
     this.skies.update(m, dt)
     this.hazards.update(dt)
+    this.moonbow.update(dt)
+    this.bounces.update(dt)
     const night = m.terms.night ? 1 : 0
     this.dusk = near(this.dusk ?? night, night, 4, dt)
     for (const r of this.ripples) r.t += dt
@@ -225,6 +240,8 @@ export class Court {
     this.fireworks.draw(g, X, Y, m, k + this.late)
     this.skies.snow(g, X, Y)
     this.hazards.draw(g, X, Y, m, k, light)
+    this.moonbow.draw(g, X, Y, m, k)
+    this.bounces.draw(g, X, Y)
 
     const N = 56
     for (const s of [-1, 1])
@@ -327,6 +344,7 @@ export class Court {
       // Out on one side, it is already coming in on the other.
       const ys = open && Math.abs(y) > W - 0.03 ? [y, y - Math.sign(y) * 2 * W] : [y]
       for (const v of ys) g.disc(X(x, v), Y(x, v), 0.0135 + b.r, scale(mix(c, WHITE, b.loose ? 0.2 : 0.55), 1.5), a, strong ? 0.15 : 0.1, 0.5)
+      if (b.ride && m.rally) ridden(g, (trail?.pts ?? []).filter((p) => (this.tall ? -p.y : p.x) * b.dir > -END - BOW), X(x, y), Y(x, y), 0.0135 + b.r, laneOf(b.ride.lane), a)
     }
     for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
     if (m.moon) this.skies.moon(g, X(m.moon.x, m.moon.y), Y(m.moon.x, m.moon.y), lit)
