@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { Bot, LEVELS } from '../src/core/bots'
-import { judge, seedOf, toMoves, VERSION } from '../src/core/referee'
 import { bodiesOf } from '../src/core/pair'
 import { FACE, Match, shoot, type Ball, type Input } from '../src/core/sim'
 import { TWISTS } from '../src/core/twists'
@@ -73,16 +71,5 @@ describe('Double star', () => {
     expect(apart(ball).map(({ x, y }) => ({ x, y }))).toEqual(bodiesOf(ball))
     expect(new Set(apart(ball).map(({ id }) => id)).size).toBe(2)
     expect(apart({ ...ball, turn: undefined })).toHaveLength(1)
-  })
-  it('plays out the same when the database checks it', () => {
-    const began = 1_800_000_000_000
-    const m = new Match(seedOf(began), { custom })
-    const [you, ai] = [new Bot(LEVELS[5], 0, 9), new Bot(LEVELS[3], 1, seedOf(began))]
-    const moves: Input[] = []
-    while (m.winner === null) {
-      moves.push(you.think(m))
-      m.step(moves.at(-1)!, ai.think(m))
-    }
-    expect(judge({ version: VERSION, custom, level: 3, began, moves: toMoves(moves) })).toBe(m.winner === 0)
   })
 })

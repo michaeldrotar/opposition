@@ -28,9 +28,6 @@ export interface Level extends Star {
   save: number
 }
 
-/** Raise this whenever an AI would play the same match differently. The database plays matches against AIs again to check them. */
-export const MINDS = 1
-
 /** How far from the other paddle a shot has to land to be worth as much as one that gets there a second earlier. */
 const SOON = 0.15
 /** The same for one that comes back. */

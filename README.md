@@ -166,7 +166,7 @@ Eight holidays come back every year, each with a match by its own rules. Finishi
 
 - When a holiday begins and ends is in the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays) that all Stay Put Games share. Two can be on at once. Without the schedule there is no holiday, and everything else works as usual.
 - `/play?holiday=halloween` opens the holiday’s screen while it is on, and the start screen otherwise.
-- The game server opens a holiday’s match only by exactly the rules of a holiday, whether one is on or not. A match that has begun can be finished after the holiday, and still earns the reward. [What the game keeps](#what-the-game-keeps) says how that is checked.
+- The game server opens a holiday’s match only by exactly the rules of a holiday, whether one is on or not. A match that began while its holiday was on can be finished after it, and still earns the reward. With `?on=`, only local copies earn one.
 - The landing marks know the dark stars, the gravity, the missing walls, the snow, the eggs and whatever drifts over the court. Spin and a Well still fool them.
 - An egg can send a ball back to whoever hit it, and missing it then costs the point as usual. The better bots know that at once, the others when it comes back.
 - The colour that a ball rides on says how it leaves the rainbow: red goes up, violet goes down. Until it rides, the landing marks show it straight on, and the better bots know. Its two ends go up and down on opposite sides of the court, a serve never rides, and a shot rides only once.
@@ -194,8 +194,6 @@ Its links use `?on=`. `?on=2027-10-31` shows [the homepage](http://localhost:529
 Give it an entry in `HOLIDAYS` in [`src/core/holidays.ts`](src/core/holidays.ts), with its `id` in the schedule. Its rules are those of a custom game, and [`src/core/twists.ts`](src/core/twists.ts) has what only holidays bring. That is enough for the button, the lobby, online play and a plain first screen. Its reward goes into `COSMETICS`.
 
 [`src/art.ts`](src/art.ts) has the pictures for the button and the rewards. [`src/site/holiday.ts`](src/site/holiday.ts) has the words of each first screen, [`src/site/holiday.css`](src/site/holiday.css) its layout and [`src/site/scenes.ts`](src/site/scenes.ts) its scene. Double star has files of its own: its pictures are in [`src/art-valentines.ts`](src/art-valentines.ts), its scene and layout in [`src/site/scenes`](src/site/scenes), and where its two balls are in [`src/core/pair.ts`](src/core/pair.ts). The fruit of Harvest is in [`src/core/harvest.ts`](src/core/harvest.ts), and its scene and layout are beside those of Double star. Starlings keeps its rules in [`src/core/eggs.ts`](src/core/eggs.ts) and its pictures in [`src/art/easter.ts`](src/art/easter.ts), and Moonbow in [`src/core/moonbow.ts`](src/core/moonbow.ts) and [`src/art/st-patricks.ts`](src/art/st-patricks.ts), both with their scene and layout beside the others. [`src/net/holidays.ts`](src/net/holidays.ts) loads the schedule. [`src/play/holidays.ts`](src/play/holidays.ts) draws the game’s screens, [`src/play/skies.ts`](src/play/skies.ts) the moon and the snow, [`src/play/harvest.ts`](src/play/harvest.ts) the fruit and the leaves of Autumn gust, [`src/play/starlings.ts`](src/play/starlings.ts) the eggs and the birds, [`src/play/moonbow.ts`](src/play/moonbow.ts) the rainbow and its reward, [`src/play/fireworks.ts`](src/play/fireworks.ts) the fireworks, [`src/play/valentines.ts`](src/play/valentines.ts) the two of Double star with their reward, and [`src/play/wear.ts`](src/play/wear.ts) the other rewards. With reduced motion, fireworks, flames, falling snow and leaves keep still.
-
-The database only gives the reward of a holiday whose usual dates are in `USUAL` in [`convex/holidays.ts`](convex/holidays.ts). The `day` of one that moves is worked out from the year.
 
 ## Custom games
 
@@ -287,26 +285,13 @@ A player’s name, settings, favorites, recent custom games, the lessons they ha
 
 [`src/play/keeper.ts`](src/play/keeper.ts) is the browser’s side and [`convex/saves.ts`](convex/saves.ts) the database’s:
 
-- Everything is in the browser at once, so playing never waits. Without a connection, up to 100 matches against AIs wait there to be sent.
-- One call sends what is new and gets back how everything stands. There is one when the page opens or comes back after 10 minutes, one after each match against an AI by the standard rules or for a reward, one 10 seconds after the last change to a setting, and one when the page goes out of sight with something left to send.
-- A device sends only what was changed on it, so two devices never undo each other’s changes. For the same setting, the last one that arrives counts.
-- Signing in takes along what somebody had as a guest. An account that exists already keeps its own settings, and gets the guest’s favorites, recent games, lessons, results and rewards on top.
+- Everything is in the browser at once, so playing never waits, with or without a connection.
+- One call sends what is new and gets back how everything stands. There is one when the page opens or comes back after 10 minutes, one 30 seconds after the last change, such as the result of a match, and one when the page goes out of sight with something left to send.
+- A device sends only what was changed on it, so two devices never undo each other’s changes. For the same setting, the last one that arrives counts. Whatever got no answer is sent again under the same ID, and the database takes it once.
+- Signing in adds what somebody had as a guest to their account: favorites, recent games, lessons, results and rewards. An account that has settings already keeps them.
 - Signing out clears all of it from the browser. Whatever couldn’t be sent stays there, unseen, until the same player signs in again.
 
-### What is checked
-
-Settings are the player’s own business, and only have to make sense. Results against AIs and rewards count once the database has played the match again:
-
-- The page sends the player’s moves, when the match began and which AI it was. That moment decides about every chance in the match and in the AI, so [`src/core/referee.ts`](src/core/referee.ts) can play both sides again. The moves aren’t kept.
-- Each match counts once. The database remembers when the last 100 began, for up to 30 days, and takes none from before those.
-- A match against an AI can take up to 8 minutes without its pauses, because the database has to be done within a second.
-- For a holiday’s match online, either player sends both players’ moves.
-- A reward takes its holiday to be on, or over for less than a week, by the database’s clock. [`convex/holidays.ts`](convex/holidays.ts) has a copy of the usual dates from the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays), and asks the studio’s site what an admin has changed when a match arrives outside them. A database on your own computer always gives the reward. With `?on=`, only local copies earn one.
-- Guests have their holiday’s match checked too, and the browser keeps a code for the reward until they sign in.
-- Results from before somebody signed in can’t be checked. They count, and are kept apart from the others as `before`.
-- This doesn’t stop a program from playing for somebody, or both sides of an online match.
-
-Raise `MINDS` in [`src/core/bots.ts`](src/core/bots.ts) whenever an AI would play the same match differently, and `RULES` as for [ranked matches](#ranked-matches). A match that was played with other versions than the database has can’t be checked, and doesn’t count.
+The database takes the browser’s word for all of this, and only leaves out what makes no sense. Only [ranked matches](#ranked-matches) are checked.
 
 ## Counting visits and play
 
