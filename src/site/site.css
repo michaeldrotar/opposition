@@ -530,7 +530,7 @@ figcaption {
   margin-top: auto;
   color: var(--dim);
 }
-.week .icons {
+.week .rows {
   --u: 0.8px;
   --tint: var(--ice);
   margin-top: 4px;
@@ -653,7 +653,7 @@ figcaption {
   margin-top: 5px;
   font: 500 38px/1.15 var(--serif);
 }
-.week.now .icons {
+.week.now .rows {
   --u: 1px;
 }
 .week.now .about {
@@ -735,7 +735,7 @@ figcaption {
     font-size: 15px;
     line-height: 1.2;
   }
-  .week .icons {
+  .week .rows {
     --u: 0.6px;
   }
   .week.now {

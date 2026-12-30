@@ -30,12 +30,13 @@ import { Keeper, storage } from './keeper'
 import { filterForm, fits, sift, siftedBy } from './filter'
 import { alike, leaves, named, opens, stands, waits, type Lobby, type Stage } from './lobbies'
 import { opponents } from './opponents'
+import type { Way as Step } from './focus'
 import { Pad } from './pad'
 import { paddles } from './paddles'
 import { pausing } from './pausing'
 import { intro, press, rulesForm, sameCourt, slide } from './rules'
 import { picks, starred, used, type Shelf } from './shelf'
-import { fit, icons, nameIcons, namesOf } from './tags'
+import { fit, folding, icons, namesOf } from './tags'
 import { about, teaser, weeklyScreen } from './weekly'
 import './style.css'
 
@@ -203,9 +204,11 @@ function start() {
     back: () => escape(),
     pause: () => { if (mode === 'play' || mode === 'pause') escape() },
     settings: () => $('gear').click(),
-    explain: () => tips.explain(),
+    details: () => details.toggle(),
     lost: () => { if (mode === 'play' && ending <= 0 && (online?.duel?.canPause ?? true)) hold() },
   })
+  /** What the rules of a game mean, on its card. */
+  const details = folding($('sheet'), '.entry, .sift', () => (hands.means === 'pad' ? pad.controls().menu[2][1] : document.activeElement?.matches(':focus-visible') ? '<kbd>I</kbd>' : ''), $('sheet'))
   /** The controls for what is in use, wherever they are listed. */
   const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? Object.values(pad.controls()).flat() : CONTROLS[touch ? 'touch' : 'desk'])
   function legend() {
@@ -215,6 +218,7 @@ function start() {
     // Nothing else on the screen changes, because a finger may be on it.
     const keys = document.querySelector('.keys')
     if (keys) keys.innerHTML = controls(touchy())
+    details.mark()
   }
 
   const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] | 0
@@ -275,9 +279,8 @@ function start() {
   let painted = ''
   /** How to find a button or a link again once the screen has been filled in anew. */
   const spotOf = (el?: Element | null) => {
-    if (el?.closest('.icons')) return `[id="${el.id}"]`
-    const { do: act, join, week, holiday } = (el as HTMLElement | null)?.dataset ?? {}
-    return act ? `[data-do="${act}"]` : week ? `[data-week="${week}"]` : holiday ? `[data-holiday="${holiday}"]` : join ? `[data-join="${join}"]` : el instanceof HTMLAnchorElement ? `[href="${el.getAttribute('href')}"]` : null
+    const { do: act, join, week, holiday, fold } = (el as HTMLElement | null)?.dataset ?? {}
+    return act ? `[data-do="${act}"]` : week ? `[data-week="${week}"]` : holiday ? `[data-holiday="${holiday}"]` : join ? `[data-join="${join}"]` : fold ? `[data-fold="${fold}"]` : el instanceof HTMLAnchorElement ? `[href="${el.getAttribute('href')}"]` : null
   }
   function paint(fresh = false) {
     // The lobby is gone, and there is nothing to ask any more.
@@ -300,10 +303,9 @@ function start() {
     const top = sheet.scrollTop
     const typing = document.activeElement?.id === 'code'
     const typed = document.querySelector<HTMLInputElement>('#code')
-    tips.during(() => {
-      sheet.innerHTML = html
-      fit(sheet)
-    }, !fresh)
+    if (fresh) sheet.removeAttribute('style')
+    sheet.innerHTML = html
+    fit(sheet)
     sheet.scrollTop = fresh ? 0 : top
     const input = document.querySelector<HTMLInputElement>('#code')
     if (typed && input && !fresh) {
@@ -311,9 +313,10 @@ function start() {
       if (typing) return input.focus({ preventScroll: true })
     }
     // Whoever is at the buttons above the screen stays there.
-    if (!fresh && $('bar').contains(document.activeElement)) return
+    if (!fresh && $('bar').contains(document.activeElement)) return details.mark()
     if (html) ((at && sheet.querySelector<HTMLElement>(at)) || (sheet.querySelector<HTMLElement>('[data-first]') ?? sheet)).focus({ preventScroll: mode === 'bots' || !fresh, focusVisible: hands.means === 'keys' } as FocusOptions)
     else (document.activeElement as HTMLElement | null)?.blur()
+    details.mark()
   }
 
   /** The lobby at the top of every screen, always in the same place. Only this one is read out when something changes. */
@@ -433,8 +436,8 @@ function start() {
     </section>`
   /** The lists that are shown in full. */
   const opened = new Set<string>()
-  /** What a game changes about the rules. `id` tells the games on a screen apart. */
-  const chips = (custom = '', sort?: GameMode, week?: number, id = 'game') => {
+  /** What a game changes about the rules. */
+  const chips = (custom = '', sort?: GameMode, week?: number, id = `game:${custom}`) => {
     const rule = ruleOf(sort, custom, week)
     const of = sort === 'holiday' ? holidayOf(custom)?.season : `${isPast(week) ? 'Past weekly' : 'Weekly'} challenge`
     return `${sort ? `<span class="chips"><span>${of}</span>${rule && rule.name !== of ? `<span>${rule.name}</span>` : ''}</span>` : ''}${custom ? icons(changesOf(custom), id) : ''}`
@@ -467,7 +470,7 @@ function start() {
     return `
     <section class="found"><h2>Match found</h2>
       <p class="big"><span>${dot(saved.name)}${saved.name}${rank(you)}</span> <small>against</small> <span>${dot(rival!.name)}${rival!.name}${rank(foe)}</span></p>
-      ${chips(match.custom, playing(), rival!.week)}${playing() ? `<p>${about(played())}</p>` : ''}
+      ${chips(match.custom, playing(), rival!.week, 'found')}${playing() ? `<p>${about(played())}</p>` : ''}
       <p>${online?.link.room?.ranked ? 'Your ranked match' : 'Your match'} starts in</p><p id="starts" class="block"></p>
     </section>`
   }
@@ -552,10 +555,10 @@ function start() {
       <h2>Custom</h2>
       <div class="ways"><button data-do="custom" data-first class="main">${ICON.add}<b>Create a game</b><small>Choose the rules, then open it to anybody or a friend</small></button></div>
       <h3 class="title games">Open games<span role="status">${filter && open.length ? `${list.length} of ${open.length}` : list.length ? `${list.length} to join` : ''}</span></h3>
-      ${own ? `<div class="ranks"><div class="game own" style="--c:${colorOf(saved.name)};--s:16px"><button data-do="lobby" aria-label="Your lobby: ${namesOf(changesOf(hosted))}. ${closed}"><i></i><b>${saved.name}</b><em>Your lobby</em></button>${closed && `<p>${closed}</p>`}${chips(hosted, undefined, undefined, 'own')}</div></div>` : ''}
+      ${own ? `<div class="ranks"><div class="game entry own" style="--c:${colorOf(saved.name)};--s:16px"><button data-do="lobby" aria-label="Your lobby: ${namesOf(changesOf(hosted))}. ${closed}"><i></i><b>${saved.name}</b><em>Your lobby</em></button>${closed && `<p>${closed}</p>`}${chips(hosted, undefined, undefined, 'own')}</div></div>` : ''}
       ${filter || open.length ? `<div class="sift">${filter ? '<b>Only games with</b>' : ''}${open.length ? `<button data-do="filter">${ICON.filter}${filter ? 'Change' : 'Filter'}</button>` : ''}${filter ? `${nothing ? '' : '<button data-do="clear" class="link">Clear</button>'}${icons(siftedBy(filter), 'filter')}` : ''}</div>` : ''}
       <div role="status">${nothing ? `<div class="nothing">${ICON.filter}<b>Sorry, no ${own ? 'other ' : ''}games match your filter</b><div class="row"><button data-do="clear" class="main">Clear the filter</button><button data-do="make">Set up a game like this</button></div><p>It opens the form with your filter’s settings filled in.</p></div>` : `<p>${none}</p>`}</div>
-      <div class="ranks">${list.map((g) => `<div class="game" style="--c:${colorOf(g.name)};--s:16px"><button data-join="${g.id}" aria-label="Join ${g.name}: ${namesOf(changesOf(g.custom))}"><i></i><b>${g.name}</b><em>Join</em></button>${chips(g.custom, undefined, undefined, g.id)}</div>`).join('')}</div>
+      <div class="ranks">${list.map((g) => `<div class="game entry" style="--c:${colorOf(g.name)};--s:16px"><button data-join="${g.id}" aria-label="Join ${g.name}: ${namesOf(changesOf(g.custom))}"><i></i><b>${g.name}</b><em>Join</em></button>${chips(g.custom, undefined, undefined, g.id)}</div>`).join('')}</div>
     </section>`
   }
   const entering = () => `
@@ -1193,8 +1196,8 @@ function start() {
     else if (b.dataset.do?.includes(':')) turn(b.dataset.do)
     else if (b.dataset.do) does[b.dataset.do]()
   })
-  const tips = nameIcons($('ui'), '.game, .kept > div, .past > *', () => `<p class="how">${hands.means === 'pad' ? pad.controls().menu[2][1] : '<kbd>I</kbd>'} What each one does</p>`)
   new ResizeObserver(() => fit($('sheet'))).observe($('sheet'))
+  addEventListener('resize', () => $('sheet').removeAttribute('style'))
   $('ui').addEventListener('input', ({ target }) => {
     if (!(target instanceof HTMLInputElement) || target.type !== 'range') return
     choose(slide(target, form))
@@ -1218,11 +1221,11 @@ function start() {
   $('gear').onclick = () => (inSettings ? goBack : does.settings)()
   $('mute').onclick = () => { set({ sound: !saved.sound }); $('mute').blur() }
 
+  const WAYS: Record<string, Step> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' }
   const escape = () => { if (mode === 'pause' && !inSettings) does.resume(); else goBack() }
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown'].includes(e.code))) return
     if (e.code === 'KeyM') return $('mute').click()
-    if (e.code === 'KeyI' && mode !== 'play') return tips.explain()
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (e.repeat) return
       if (e.code === 'Escape') escape()
@@ -1234,12 +1237,10 @@ function start() {
       if (hands.key(e.code, true, e.repeat)) e.preventDefault()
       return
     }
-    // In menus the arrows go from button to button. Those to the sides also stop at each icon.
-    const step = ['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(e.code) ? 1 : ['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code) ? -1 : 0
-    if (!step) return
-    const all = [...document.querySelectorAll<HTMLElement>(mode === 'replay' && !inSettings ? '#film button' : `#sheet :is(button, a, input${['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code) ? ', .icons [id]:not([hidden])' : ', .icons :focus'})`)]
-    const i = all.indexOf(document.activeElement as HTMLElement)
-    all[(i < 0 ? (step > 0 ? 0 : -1) + all.length : i + step + all.length) % all.length]?.focus()
+    // In menus these keys do what the d-pad of a controller does.
+    const way = WAYS[e.code]
+    if (!way) return
+    pad.focus.go(way)
     e.preventDefault()
   })
   addEventListener('popstate', () => { if (!history.state?.inside) goBack() })

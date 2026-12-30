@@ -1,5 +1,5 @@
 import { changesOf, madeOf } from '../core/custom'
-import { icons, namesOf, saidOf } from './tags'
+import { icons, namesOf } from './tags'
 
 /** Settings of custom games that the browser keeps, as texts. None is in both lists. */
 export interface Shelf { favorites: string[]; recent: string[] }
@@ -36,7 +36,7 @@ export function picks(title: string, texts: string[], does: string, on: string, 
         <div class="kept">${texts.slice(0, open ? undefined : few).map((text) => {
           const changes = changesOf(text)
           const strange = changes.filter(({ icon }) => icon.odd).length
-          return `<div${strange > 4 || changes.length - strange > 3 ? ' class="wide"' : ''}><button data-do="${does}:${text}" aria-pressed="${text === on}" aria-label="${saidOf(changes)}">${icons(changes)}</button>${loved ? `<button data-do="star:${text}" class="fav" aria-pressed="${loved.includes(text)}" aria-label="Favorite: ${namesOf(changes)}" title="Favorite">${STAR}</button>` : ''}</div>`
+          return `<div class="entry${strange > 4 || changes.length - strange > 3 ? ' wide' : ''}"><button data-do="${does}:${text}" aria-pressed="${text === on}" aria-label="${namesOf(changes)}"></button>${icons(changes, `${does}:${text}`)}${loved ? `<button data-do="star:${text}" class="fav" aria-pressed="${loved.includes(text)}" aria-label="Favorite: ${namesOf(changes)}" title="Favorite">${STAR}</button>` : ''}</div>`
         }).join('')}</div>
       </div>`
 }
