@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { api } from '../convex/_generated/api'
+import { dayIn } from '../convex/holidays'
 import { customOf } from '../src/core/custom'
 import { daysTo, eventsOf, firstDay, HOLIDAYS, holidayOf, lastDay, onAt, soonAt, type Dated } from '../src/core/holidays'
 import { CHALLENGES } from '../src/core/weekly'
@@ -41,6 +42,19 @@ describe('a holiday', () => {
     const [event] = eventsOf([{ id: 'halloween', name: '', day: '2027-10-31', starts: new Date(2027, 9, 17, 6).getTime(), ends: new Date(2027, 10, 1, 6).getTime() }])
     expect([firstDay(event), lastDay(event)]).toEqual(['October 17', 'October 31'])
     expect(lastDay({ ...event, ends: new Date(2027, 10, 1).getTime() })).toBe('October 31')
+  })
+})
+
+describe('the day of a holiday, as the database knows it', () => {
+  const days = (id: string, years: number[]) => years.map((year) => new Date(dayIn(year, id)).toISOString().slice(0, 10))
+  it('is the same every year', () => {
+    expect(days('halloween', [2027, 2028])).toEqual(['2027-10-31', '2028-10-31'])
+  })
+  it('moves with Easter Sunday', () => {
+    expect(days('easter', [2026, 2027, 2028, 2029, 2030, 2035, 2038, 2049, 2076])).toEqual(['2026-04-05', '2027-03-28', '2028-04-16', '2029-04-01', '2030-04-21', '2035-03-25', '2038-04-25', '2049-04-18', '2076-04-19'])
+  })
+  it('moves with the fourth Thursday of November', () => {
+    expect(days('thanksgiving', [2026, 2027, 2028, 2029, 2030, 2034])).toEqual(['2026-11-26', '2027-11-25', '2028-11-23', '2029-11-22', '2030-11-28', '2034-11-23'])
   })
 })
 

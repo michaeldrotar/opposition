@@ -45,8 +45,12 @@ export const LEVELS: Level[] = [
 export const MANY = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][LEVELS.length]
 export const [FIRST, LAST] = [LEVELS[0], LEVELS.at(-1)!].map(({ label }) => label.toLowerCase())
 
+/** What a shot is worth that an egg sends back, and what an egg is that it opens, as far from the other paddle. */
+const RETURN = 0.1
+const HATCH = 0.2
+
 interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean }
-interface Landing { y: number; dy: number; t: number; turn?: number }
+interface Landing { y: number; dy: number; t: number; turn?: number; dir?: 1 | -1 }
 /** What it saw of a ball, and when: the ball as it was, where it will land, and what that depends on. */
 interface Sight { ball: Ball; sky: Match['sky']; land: Landing; seen: number; by: unknown[]; straight?: number }
 
@@ -59,7 +63,11 @@ export class Bot {
   /** Where it last saw the other paddle. */
   private across = 0
 
+  /** The direction of whatever arrives at this side. */
+  private home: 1 | -1
+
   constructor(private level: Level, private side: 0 | 1, seed: number) {
+    this.home = side ? 1 : -1
     this.rnd = randoms(seed ^ 0x5bd1e995)
   }
 
@@ -68,7 +76,8 @@ export class Bot {
     const me = g.p[this.side]
     const now = g.tick / 60
     this.look(g, now)
-    const { half, lim, walk, open } = g.terms
+    const { walk, open } = g.terms
+    const [half, lim] = [g.half(this.side), g.lim(this.side)]
     /** Without walls, the top is next to the bottom. */
     const round = (y: number) => (open && Math.abs(y) > W ? y - Math.sign(y) * 2 * W : y)
     const go = (y: number): Input => ({ to: Math.round(Math.max(-lim, Math.min(lim, y)) * 1000), boost: this.pressed > 0 })
@@ -76,6 +85,8 @@ export class Bot {
     let land: Landing = { y: 0, dy: 0, t: 99 }
     const mine = [...this.sights].sort(([a], [b]) => Number(a.loose) - Number(b.loose))
     for (const [b, sight] of mine) {
+      // An egg will send it back.
+      if (sight.land.dir !== this.home) continue
       const t = { ...sight.land, t: Math.max(0, sight.land.t - (now - sight.seen)) }
       // A meteor costs nothing, so it comes first only if that leaves time to get to the ball that does.
       const after = b.loose && ball && !ball.loose ? l.react * 1.3 + 0.1 + Math.abs(t.y - land.y) / walk : 0
@@ -93,7 +104,7 @@ export class Bot {
 
     const sight = this.sights.get(ball)!
     /** Where it seemed to go. That is only worked out when it matters, because this takes most of a bot's time. */
-    const straight = (sight.straight ??= sight.ball.bend || sight.by[1] ? trace(sight.ball, true, undefined, null, sight.sky).y : sight.land.y)
+    const straight = (sight.straight ??= sight.ball.bend || sight.by[1] ? this.seems(sight) : sight.land.y)
     /** How close the ball had come when it last saw it. */
     const near = 1 - Math.min(1, sight.land.t / 1.6)
     const guess = round(straight + round(land.y - straight) * (me.lantern ? 1 : l.read) + plan.err * (1 - 0.5 * near))
@@ -116,15 +127,23 @@ export class Bot {
     return go(spot - plan.m * lead + (land.t < 0.06 ? plan.m * 0.05 : 0))
   }
 
+  /** Where a ball would land without its spin. If an egg would send it back then, that is no help. */
+  private seems({ ball, sky, land }: Sight) {
+    const { y, dir } = trace(ball, true, undefined, null, sky)
+    return dir === this.home ? y : land.y
+  }
+
   /** Take in whatever a person could see from this side. It doesn't know of a ball that it never saw. */
   private look(g: Match, now: number) {
     const them = g.p[1 - this.side]
     if (!g.terms.night || lightOn(g.lamps(this.side), this.side ? -FACE : FACE, them.y) > DIM) this.across = them.y
-    for (const b of this.sights.keys()) if (!g.balls.includes(b)) this.sights.delete(b)
+    // The better ones see at once that an egg will send their own shot back to them.
+    const far = !!g.sky.nest && this.level.read > 0.5
+    for (const b of this.sights.keys()) if (!g.balls.includes(b) || (b.dir !== this.home && !far)) this.sights.delete(b)
     for (const b of g.balls) {
-      if ((b.dir > 0) !== (this.side === 1) || g.shown(b, this.side) <= DIM) continue
+      if ((b.dir !== this.home && !far) || g.shown(b, this.side) <= DIM) continue
       const last = this.sights.get(b)
-      const by = [g.terms, g.well, g.sky.snow?.cleared, b.quick, g.wait > 0]
+      const by = [g.terms, g.well, g.sky.snow?.cleared, g.sky.nest?.eggs, b.quick, g.wait > 0]
       // As long as none of these change, it flies on as expected until it gets there, or waits to be served.
       const t = last?.by.every((v, i) => v === by[i]) ? (g.wait > 0 ? last.land.t : Math.round((last.land.t - now + last.seen) / TICK) * TICK) : 0
       const land = t > 0 ? { ...last!.land, t } : g.trace(b)
@@ -148,8 +167,9 @@ export class Bot {
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
       const path: [number, number][] | undefined = wants ? [] : undefined
-      const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r), false, path).y
-      const d = Math.abs(to - this.across) * l.aim + r() * 0.7 * (1 - l.aim) + (path ? wants * yieldOf(g.crop, g.rally + 1, ball.load, path) : 0)
+      const { y: to, dir, opens } = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r), false, path)
+      // One that comes back is no danger to the other player, but one that opens an egg helps.
+      const d = ((dir === this.home ? RETURN : Math.abs(to - this.across)) + HATCH * opens) * l.aim + r() * 0.7 * (1 - l.aim) + (path ? wants * yieldOf(g.crop, g.rally + 1, ball.load, path) : 0)
       if (d > far) { far = d; off = o }
     }
     // Two dice make small mistakes common and big ones rare.

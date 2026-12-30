@@ -4,6 +4,7 @@ import { followHolidays, holidaysOn, holidaySoon, now } from '../net/holidays'
 import { moving } from './moving'
 import './scenes/valentines.css'
 import './scenes/thanksgiving.css'
+import './scenes/easter.css'
 
 /** While a holiday is on, the first screen celebrates it. Before that, one line on the usual one says when it starts. */
 const hero = document.getElementById('hero')!
@@ -26,6 +27,7 @@ const bills: Record<string, (event: Event) => string> = {
   thanksgiving: (e) => `<div class="sign"><h2><span class="hidden">${e.greeting}. ${e.name}</span><svg viewBox="0 0 1000 356" aria-hidden="true"><path id="inner" d="M-100 396A1160 1160 0 0 1 1100 396" fill="none"/><path id="outer" d="M-100 230A1080 1080 0 0 1 1100 230" fill="none"/><text class="greet"><textPath href="#outer" startOffset="50%">${e.greeting}</textPath></text><text><textPath href="#inner" startOffset="50%">${e.name}</textPath></text></svg></h2></div><div class="words">${twist(e)}${act(e)}${win(e)}</div>`,
   perseids: (e) => `<div class="sign">${hail(e)}<h2>${e.name}</h2></div><div class="words">${twist(e)}${win(e)}${act(e)}</div>`,
   valentines: (e) => `<div class="words">${hail(e)}<h2>Double <span>star</span></h2>${twist(e)}${win(e)}${act(e)}</div><div class="dance"></div>`,
+  easter: (e) => `<div class="hole"></div><div class="words">${hail(e)}<h2 aria-label="${e.name}">Starl<i>ı</i>ngs</h2>${twist(e)}${win(e)}${act(e)}</div>`,
 }
 
 /** Another holiday that is on, or the one that starts next. */
