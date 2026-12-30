@@ -32,38 +32,63 @@ it.each(Object.values(TWISTS))('$name is the same for both players', ({ custom }
     a.step(at(a.p[0].y), at(a.p[1].y))
     b.step(at(b.p[0].y), at(b.p[1].y))
     expect(b.balls.map((o) => [mirrored(-o.x), mirrored(o.y)])).toEqual(a.balls.map((o) => [mirrored(o.x), mirrored(o.y)]))
-    if (a.moon) expect([mirrored(-b.moon!.x), b.moon!.y]).toEqual([mirrored(a.moon.x), a.moon.y])
+    expect(b.moon).toEqual(a.moon)
   }
 })
 
 describe('Eclipse', () => {
-  it('crosses the whole court, starting at the edge for every serve', () => {
+  /** A match in which the moon has gone as far as `until` asks for. */
+  const when = (until: (m: Match) => boolean) => {
     const m = playing(eclipse.custom)
-    const ys: number[] = []
-    for (let i = 0; i < 60 * 10; i++) { m.step(rest, rest); ys.push(m.moon!.y) }
-    expect([ys[0] < -0.55, Math.max(...ys) > 0.6]).toEqual([true, true])
+    do m.step(rest, rest); while (!until(m))
+    return m
+  }
+  const middle = { x: 0, y: 0 }
+  const top = { x: 0, y: -0.3 }
+  const bottom = { x: 0, y: 0.3 }
+  const right = { x: 0.33, y: 0 }
+
+  it('covers all of the middle for a while, leaves it, and comes back from the other side', () => {
+    const m = playing(eclipse.custom)
+    const seen: string[] = []
+    for (let i = 0; i < 60 * 20; i++) {
+      m.step(rest, rest)
+      const covered = [top, middle, right, bottom].filter((at) => m.hides(at)).length
+      const now = covered === 4 ? 'all' : !covered ? 'none' : m.hides(top) ? 'top' : 'bottom'
+      if (now !== seen.at(-1)) seen.push(now)
+    }
+    expect(seen.slice(0, 8)).toEqual(['top', 'all', 'bottom', 'none', 'bottom', 'all', 'top', 'none'])
+  })
+  it('leaves a serve in the clear, however far the moon was', () => {
+    const m = when((m) => m.hides(middle))
     m.balls = [shoot(0.9, 0.4, 1, 0, 'set', 0)]
     pass(m, () => m.score[0] > 0)
-    expect(m.moon!.y).toBeLessThan(-0.55)
+    expect(m.shown(m.balls[0], 0)).toBe(1)
   })
-  it('hides what is behind the moon and nothing else', () => {
+  it('never hides what is outside the middle', () => {
     const m = playing(eclipse.custom)
-    for (let i = 0; i < 60 * 4; i++) m.step(rest, rest)
-    const { x, y } = m.moon!
-    expect([m.hides({ x, y }), m.hides({ x: x + 0.2, y }), m.hides({ x: x + 0.22, y }), m.hides({ x: -FACE, y: 0 })]).toEqual([true, true, false, false])
-    expect(new Match(1).hides({ x: 0, y: 0 })).toBe(false)
-  })
-  it('keeps bots from knowing of a ball that they have never seen, unless they have a Lantern', () => {
-    const answer = (lantern: number) => {
-      const m = playing(eclipse.custom)
-      for (let i = 0; i < 60 * 4; i++) m.step(rest, rest)
-      m.balls = [shoot(m.moon!.x, m.moon!.y, 1, 0.7, 'set', 0)]
-      m.p[1].lantern = lantern
-      const bot = new Bot({ ...LEVELS[6], react: 0 }, 1, 1)
-      return bot.think(m).to
+    for (let i = 0; i < 60 * 20; i++) {
+      m.step(rest, rest)
+      expect([m.hides({ x: 0.35, y: 0 }), m.hides({ x: 0, y: 0.35 }), m.hides({ x: -0.25, y: -0.25 })]).toEqual([false, false, false])
     }
-    expect(answer(0)).toBe(0)
-    expect(answer(1)).not.toBe(0)
+  })
+  it('shows neither player a ball behind the moon, not even with a Lantern', () => {
+    const m = when((m) => m.hides(middle))
+    m.p[1].lantern = 1
+    const ball = shoot(0, 0, 1, 0, 'set', 0)
+    expect([m.shown(ball, 0), m.shown(ball, 1)]).toEqual([0, 0])
+  })
+  it('keeps bots from knowing of a ball until it is out', () => {
+    const m = when((m) => m.hides(middle))
+    m.balls = [shoot(0, 0, 1, 0.7, 'set', 0)]
+    const bot = new Bot({ ...LEVELS[6], react: 0 }, 1, 1)
+    const went: [hidden: boolean, to: number][] = []
+    while (m.balls[0].x < 0.5) { went.push([m.hides(m.balls[0]), bot.think(m).to]); m.step(rest, rest) }
+    expect(new Set(went.filter(([hidden]) => hidden).map(([, to]) => to))).toEqual(new Set([0]))
+    expect(went.at(-1)![1]).not.toBe(0)
+  })
+  it('has no Lantern among its power-ups', () => {
+    expect(new Match(1, { custom: eclipse.custom }).terms.motes).toEqual(['quicken', 'split', 'charge', 'well', 'veil'])
   })
 })
 

@@ -1,6 +1,6 @@
-import { DRIFTS, depthOf, MOON, randoms, W, type Match } from '../core/sim'
+import { DRIFTS, depthOf, MOON, randoms, SUN, W, type Match } from '../core/sim'
 import type { Gfx, RGB } from '../gfx/gfx'
-import { clamp, ease, near, TAU } from '../scenes/fx'
+import { clamp, ease, mix, near, TAU } from '../scenes/fx'
 import { calm } from './fireworks'
 
 /** Turns a place on the court into one on the screen. */
@@ -19,10 +19,17 @@ const spot = (n: number) => (n * 0.618034) % 1
 export class Skies {
   /** How deep the snow looks. It gives way over a moment. */
   private depth: number[] = []
+  /** What shines through the moon, and for how many seconds already. */
+  private flares: { x: number; y: number; c: RGB; t: number }[] = []
 
-  clear() { this.depth = [] }
+  clear() {
+    this.depth = []
+    this.flares = []
+  }
 
   update(m: Match, dt: number) {
+    for (const f of this.flares) f.t += dt
+    this.flares = this.flares.filter((f) => f.t < 1.2)
     const { snow } = m.sky
     if (!snow) this.depth = []
     else this.depth = snow.cleared.map((_, i) => { const to = depthOf(snow, i); return near(this.depth[i] ?? to, to, 9, dt) })
@@ -54,16 +61,29 @@ export class Skies {
     }
   }
 
-  /** In front of the balls and power-ups. `through`: this player has a Lantern, and can see what is behind it. */
-  moon(g: Gfx, x: number, y: number, through: boolean) {
+  /** Something happened behind the moon, so bright that it shines through. */
+  flare(x: number, y: number, c: RGB) { this.flares.push({ x, y, c, t: 0 }) }
+
+  /** In front of the balls and power-ups: the sun, which they are seen through, and the moon where it covers the sun. The more it covers, the longer the sun's flames are. */
+  eclipse(g: Gfx, X: Place, Y: Place, moon: number) {
     const t = calm?.matches ? 0 : g.t
-    g.ring(x, y, MOON, 0.004, FIRE, 0.8, 0.13, 0.6)
-    for (let i = 0; i < 72; i++) {
-      const a = (i * TAU) / 72 + 0.04 * Math.sin(t * 0.7 + i * 2.3)
-      const r = MOON + 0.012 + 0.06 * spot(i * 5) ** 2 * (1 + 0.35 * Math.sin(t * 1.3 + i * 1.7))
-      g.strip(x + Math.cos(a) * MOON, y + Math.sin(a) * MOON, x + Math.cos(a) * r, y + Math.sin(a) * r, 0.003, FIRE, 0.16, 0.03, 0.4)
+    const cover = 1 - clamp((Math.abs(moon) - MOON + SUN) / (2 * SUN))
+    g.disc(0, 0, SUN, FIRE, 0.075)
+    g.ring(0, 0, SUN, 0.003, FIRE, 0.8, 0.12, 0.35 + 0.35 * cover)
+    for (let i = 0; i < 120; i++) {
+      const a = (i * TAU) / 120 + 0.03 * Math.sin(t * 0.7 + i * 2.3)
+      const r = SUN + 0.01 + (0.03 + 0.09 * cover) * (0.25 + spot(i * 5) ** 2) * (1 + 0.35 * Math.sin(t * 1.3 + i * 1.7))
+      g.strip(Math.cos(a) * SUN, Math.sin(a) * SUN, Math.cos(a) * r, Math.sin(a) * r, 0.003, FIRE, 0.1 + 0.08 * cover, 0.03, 0.4)
     }
-    g.disc(x, y, MOON, [0, 0, 0], 1, 0, 0, through ? 0.45 : 1)
-    g.ring(x, y, MOON, 0.0022, PALE, 0.9)
+    const [x, y] = [X(0, moon), Y(0, moon)]
+    if (cover) {
+      g.lens(0, 0, SUN, x, y, MOON, [0, 0, 0], 1, 0, 0, 0, 1)
+      g.lens(0, 0, SUN, x, y, MOON, PALE, 0.75, 0.0018)
+    }
+    for (const { x, y, c, t } of this.flares) {
+      const a = ease(clamp(t / 0.1)) * (1 - ease(clamp((t - 0.1) / 1.1)))
+      g.disc(X(x, y), Y(x, y), 0.03, mix(c, [1, 1, 1], 0.3), 1.2 * a, 0.36, 0.6)
+      g.ring(0, 0, SUN, 0.004, c, a, 0.14, 0.7)
+    }
   }
 }
