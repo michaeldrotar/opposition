@@ -22,7 +22,7 @@ export const HOLIDAYS: Holiday[] = [
   { ...TWISTS.perseids, id: 'perseids', season: 'Perseids', greeting: 'The sky is falling', cosmetic: 'meteor', color: '#cbbcff' },
   { ...TWISTS.eclipse, id: 'halloween', season: 'Halloween', greeting: 'Happy Halloween', cosmetic: 'corona', color: '#ffab5e' },
   { ...TWISTS.harvest, id: 'thanksgiving', season: 'Thanksgiving', greeting: 'Happy Thanksgiving', cosmetic: 'leaves', color: '#f0dca4' },
-  { ...TWISTS.snow, id: 'christmas', season: 'Christmas', greeting: 'Merry Christmas', cosmetic: 'aurora', color: '#7ff0d2' },
+  { ...TWISTS.snow, id: 'christmas', season: 'Christmas', greeting: 'Merry Christmas', cosmetic: 'aurora', color: '#a6cfff' },
   { ...TWISTS.midnight, id: 'new-year', season: 'New Year', greeting: 'Happy New Year', cosmetic: 'firework', color: '#ffd46b' },
   { ...TWISTS.double, id: 'valentines', season: 'Valentine’s Day', greeting: 'Happy Valentine’s Day', cosmetic: 'rose', color: '#ff9db4' },
   { ...TWISTS.moonbow, id: 'st-patricks', season: 'St. Patrick’s Day', greeting: 'Happy St. Patrick’s Day', cosmetic: 'rainbow', color: '#8ce88a' },

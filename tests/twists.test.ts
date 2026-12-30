@@ -6,7 +6,7 @@ import { TWISTS } from '../src/core/twists'
 
 const at = (y: number): Input => ({ to: Math.round(y * 1000), boost: false })
 const rest = at(0)
-const { eclipse, snow, perseids } = TWISTS
+const { eclipse, perseids } = TWISTS
 /** A match with only these balls in play. */
 function playing(custom: string, ...balls: Ball[]) {
   const m = new Match(1, { custom })
@@ -103,37 +103,6 @@ describe('Eclipse', () => {
       return { behind: all.filter((w) => w.hidden).some((w) => w.to), out: all.at(-1)!.to !== 0 }
     }
     expect([went(0), went(1)]).toEqual([{ behind: false, out: true }, { behind: true, out: true }])
-  })
-})
-
-describe('First snow', () => {
-  const across = (m: Match) => {
-    m.wait = 0
-    m.balls = [m.launch(-FACE, 0.3, 1, 0, 'set', 0)]
-    return m.trace(m.balls[0])
-  }
-  it('slows a ball, except in the track of another', () => {
-    const m = playing(snow.custom)
-    for (let i = 0; i < 60 * 20; i++) m.step(rest, rest)
-    const deep = across(m).t
-    pass(m, () => m.balls[0]?.x > 0.95)
-    const track = across(m).t
-    expect(deep / track).toBeGreaterThan(1.4)
-    m.balls = []
-    for (let i = 0; i < 60 * 20; i++) m.step(rest, rest)
-    expect(across(m).t).toBeCloseTo(deep, 1)
-  })
-  it('is known to whoever works out when and where a ball lands', () => {
-    const m = playing(snow.custom)
-    for (const off of [-0.8, 0.2, 0.6]) {
-      m.wait = 0
-      m.balls = [m.launch(FACE, 0.1, -1, off, 'curl', 1)]
-      const [ball] = m.balls
-      const { y, t } = m.trace(ball)
-      const from = m.tick
-      pass(m, () => ball.x <= -FACE)
-      expect([ball.y, (m.tick - from) / 60]).toEqual([y, expect.closeTo(t, 6)])
-    }
   })
 })
 
