@@ -69,9 +69,9 @@ function paddleAt(side: 0 | 1, t: number) {
 interface Court { field: Field; small: number; big: number; long: number; slot: number }
 function courtOf(v: View): Court {
   const { x, y, w, h } = v.box('.field')
-  const big = v.tall ? h * 0.13 : clamp(h * 0.145, 34, 74)
+  const big = v.tall ? Math.min(h * 0.13, w * 0.12) : clamp(h * 0.145, 16, 74)
   const slot = v.tall ? 22 : 44
-  return { field: { x0: x + slot / 2, x1: x + w - slot / 2, y0: y + big, y1: y + h - big, up: false }, small: v.tall ? 5 : 9, big, long: h * (v.tall ? 0.27 : 0.25), slot }
+  return { field: { x0: x + slot / 2, x1: x + w - slot / 2, y0: y + big, y1: y + h - big, up: false }, small: v.tall ? 5 : 9, big, long: v.tall ? Math.min(h * 0.27, w * 0.32) : h * 0.25, slot }
 }
 
 /** The night under the snow, the snow itself, and what is cut out of it. Each is as large as the picture. */
@@ -87,13 +87,24 @@ function clean(c: HTMLCanvasElement, w: number, h: number) {
 }
 
 const BULBS = ['#ff4b4b', '#ffc04a', '#5aa8ff', '#ff86c0']
-/** Lights on a string that somebody has left lying in the snow, between the court and the words. */
+/** Lights on a string that somebody has left lying in the snow, between the court and the words. They and their glow, as wide as `r`, stay in the strip that the page has for them. */
 function string({ w, box, tall }: View) {
-  const { y, h } = box('.field')
-  const line = (k: number) => y + h + (tall ? 14 : 28) + (tall ? 4 : 11) * Math.sin(k * 9 + 0.7) + (tall ? 3 : 6) * Math.sin(k * 23)
-  const n = tall ? 9 : Math.round(w / 84)
-  return { line, bulbs: Array.from({ length: n }, (_, i) => { const k = (i + 0.5) / n; return { x: k * w, y: line(k), turn: (chance(i + 5) - 0.5) * 1.6 + (i % 2 ? Math.PI : 0), color: BULBS[i % BULBS.length] } }) }
+  const { y, h } = box('.lights')
+  const size = clamp(h / 140, 0.62, 1)
+  const line = (k: number) => y + h * (0.2 + 0.08 * Math.sin(k * 9 + 0.7) + 0.04 * Math.sin(k * 23))
+  const n = h ? (tall ? 9 : Math.round(w / 84)) : 0
+  const bulbs = Array.from({ length: n }, (_, i) => {
+    const k = (i + 0.5) / n
+    const turn = (chance(i + 5) - 0.5) * 1.6 + (i % 2 ? Math.PI : 0)
+    const lit = { x: k * w - Math.sin(turn) * 17 * size, y: line(k) + Math.cos(turn) * 17 * size }
+    return { x: k * w, y: line(k), turn, lit, r: Math.min(84 * size, y + h - 6 - lit.y), color: BULBS[i % BULBS.length] }
+  })
+  return { line, size, bulbs }
 }
+
+/** How far it is from there to the nearest words. */
+const WORDS = ['h1', '.game p', '.game a', '.hail', 'h2', '.twist', '.win', '.play', '.until', '.also']
+const free = ({ box }: View, x: number, y: number) => Math.min(...WORDS.map((of) => { const b = box(of); return b.h ? Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h)) : Infinity }))
 
 /** A branch of a fir that lies in the snow, with snow on it. */
 function fir(g: G, x: number, y: number, long: number, turn: number, seed: number) {
@@ -222,6 +233,7 @@ export const firstSnow: Scene = {
     for (let i = 0; i < steps; i++) {
       const k = i / steps
       const [x, y] = [w * (0.88 - 0.5 * k), h - 34 - 13 * Math.sin(k * 5)]
+      if (free(v, x - 8, y) < 34) continue
       for (const [dx, dy, long, thick] of [[0, -7, 9, 4], [0, 7, 9, 4], [-17, -2.5, 4.5, 3.4], [-24, 3, 4.5, 3.4]]) {
         for (const [d, color] of [[1.6, '#ffffff'], [0, '#86a6d8']] as const) {
           g.fillStyle = color
@@ -231,14 +243,17 @@ export const firstSnow: Scene = {
         }
       }
     }
-    const size = clamp(w / 1440, 0.7, 1.15)
-    if (wide) {
+    // As large as the words leave room for.
+    let size = clamp(w / 1440, 0.7, 1.15)
+    const near = (size: number) => [0, 0.25, 0.5, 0.75, 1].some((k) => free(v, w + 34 - 215 * size * k, h - 8 - 88 * size) < 10 || free(v, w + 34 - 215 * size, h - 8 - 88 * size * k) < 10)
+    while (size > 0.4 && near(size)) size -= 0.05
+    if (wide && !near(size)) {
       fir(g, w + 34, h - 8, 210 * size, Math.PI + 0.06, 4)
       fir(g, w + 30, h - 6, 96 * size, Math.PI + 0.7, 9)
     }
     // The string lies half in the snow.
-    const { line, bulbs } = string(v)
-    for (const [d, color, thick] of [[3, 'rgba(84, 120, 186, .5)', 5], [0, '#1c4a4c', tall ? 1.6 : 2.6]] as const) {
+    const { line, size: scale, bulbs } = string(v)
+    if (bulbs.length) for (const [d, color, thick] of [[3, 'rgba(84, 120, 186, .5)', 5], [0, '#1c4a4c', tall ? 1.6 : 2.6]] as const) {
       g.strokeStyle = color
       g.lineWidth = thick
       g.beginPath()
@@ -249,7 +264,7 @@ export const firstSnow: Scene = {
       g.save()
       g.translate(x, y)
       g.rotate(turn)
-      g.scale(tall ? 0.62 : 1, tall ? 0.62 : 1)
+      g.scale(scale, scale)
       g.fillStyle = '#123638'
       g.fillRect(-4, 0, 8, 8)
       g.fillStyle = color
@@ -295,8 +310,10 @@ export const firstSnow: Scene = {
     c.fill()
     for (let i = 1; i < track.length; i++) {
       const [a, b] = [track[i - 1], track[i]]
-      if (b.r < 1) continue
-      c.lineWidth = b.r * 2
+      // After a boost, the small one after a big one begins closer to the paddle.
+      const r = Math.min(a.r, b.r)
+      if (r < 1) continue
+      c.lineWidth = r * 2
       c.beginPath()
       c.moveTo(a.x, a.y)
       c.lineTo(b.x, b.y)
@@ -307,10 +324,10 @@ export const firstSnow: Scene = {
       for (let j = 0; j < Math.max(2, long / 14); j++) {
         const k = chance(b.n * 3 + j * 17)
         const side = j % 2 ? 1 : -1
-        const [x, y] = [lerp(a.x, b.x, k) - ((b.y - a.y) / long) * b.r * side * 0.94, lerp(a.y, b.y, k) + ((b.x - a.x) / long) * b.r * side * 0.94]
-        const r = b.r * (0.07 + 0.17 * chance(b.n + j * 5))
-        c.moveTo(x + r, y)
-        c.arc(x, y, r, 0, TAU)
+        const [x, y] = [lerp(a.x, b.x, k) - ((b.y - a.y) / long) * r * side * 0.94, lerp(a.y, b.y, k) + ((b.x - a.x) / long) * r * side * 0.94]
+        const lump = r * (0.07 + 0.17 * chance(b.n + j * 5))
+        c.moveTo(x + lump, y)
+        c.arc(x, y, lump, 0, TAU)
       }
       c.fill()
     }
@@ -354,12 +371,9 @@ export const firstSnow: Scene = {
     // The lights shine onto the snow, and take turns doing it.
     g.globalCompositeOperation = 'multiply'
     const { bulbs } = string(v)
-    bulbs.forEach(({ x, y, color, turn }, i) => {
-      const lit = 0.55 + 0.45 * Math.sin(t * 0.9 + i * 2.1)
-      glow(g, x - Math.sin(turn) * 16, y + Math.cos(turn) * 16, tall ? 34 : 84, color, 0.75 * lit)
-    })
+    bulbs.forEach(({ lit, r, color }, i) => glow(g, lit.x, lit.y, r, color, 0.75 * (0.55 + 0.45 * Math.sin(t * 0.9 + i * 2.1))))
     g.globalCompositeOperation = 'lighter'
-    bulbs.forEach(({ x, y, color, turn }, i) => glow(g, x - Math.sin(turn) * (tall ? 11 : 18), y + Math.cos(turn) * (tall ? 11 : 18), tall ? 10 : 20, color, 0.35 + 0.5 * Math.sin(t * 0.9 + i * 2.1)))
+    bulbs.forEach(({ lit, r, color }, i) => glow(g, lit.x, lit.y, Math.min(20, r), color, 0.35 + 0.5 * Math.sin(t * 0.9 + i * 2.1)))
     g.globalCompositeOperation = 'source-over'
 
     for (const side of [0, 1] as const) {
@@ -407,10 +421,14 @@ export const firstSnow: Scene = {
       const flown = 1 - Math.exp(-ago * 4.2)
       if (a) for (let i = 0; i < (tall ? 16 : 30); i++) {
         const angle = (chance(i + 70) - 0.5) * 2.7
-        const far = big * (1 + 7.5 * chance(i + 21) ** 1.4 * FULL) * flown
-        const high = Math.max(0, Math.sin(clamp(ago / (0.35 + 0.4 * chance(i))) * Math.PI)) * big * 0.9
         const s = big * (0.07 + 0.26 * chance(i + 44) ** 2) * a
-        const [cx, cy] = [hx + out * Math.cos(angle) * far, hy + Math.sin(angle) * far]
+        // It stays on the court, with its shadow and however high it flies.
+        const down = Math.sin(angle)
+        const room = Math.max(0, (down > 0 ? field.y1 + big * 0.5 - hy : hy - field.y0) - 2 * s) / Math.abs(down)
+        const wide = (field.x1 - field.x0) / Math.max(0.01, Math.cos(angle))
+        const far = Math.min(big * (1 + 7.5 * chance(i + 21) ** 1.4 * FULL), Math.min(room, wide) * (0.5 + 0.5 * chance(i + 60))) * flown
+        const high = Math.max(0, Math.sin(clamp(ago / (0.35 + 0.4 * chance(i))) * Math.PI)) * big * 0.9
+        const [cx, cy] = [hx + out * Math.cos(angle) * far, hy + down * far]
         g.fillStyle = `rgba(20, 40, 96, ${0.38 * a})`
         g.beginPath()
         g.arc(cx + s * 0.4 + high * 0.4, cy + s * 0.5 + high * 0.5, s, 0, TAU)
@@ -457,6 +475,8 @@ export const firstSnow: Scene = {
       const fy = ((chance(i) + t * (0.025 + 0.05 * near)) % 1) * (h + 20) - 10
       const fx = (((chance(i + 200) + 0.014 * Math.sin(t * (0.4 + near) + i)) % 1) + 1) % 1
       const s = (tall ? 0.8 : 1.1) + (tall ? 1.6 : 2.6) * near
+      // None falls through the words.
+      g.globalAlpha = clamp((free(v, fx * w, fy) - 6) / 26)
       g.fillStyle = `rgba(90, 128, 194, ${0.16 + 0.2 * near})`
       g.beginPath()
       g.arc(fx * w + s * 0.7, fy + s * 0.9, s, 0, TAU)
@@ -466,5 +486,6 @@ export const firstSnow: Scene = {
       g.arc(fx * w, fy, s, 0, TAU)
       g.fill()
     }
+    g.globalAlpha = 1
   },
 }

@@ -862,6 +862,9 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event)
   }
   const sizes = new ResizeObserver(size)
   sizes.observe(root)
+  // This one gets the room that the words leave.
+  const field = root.querySelector('.field')
+  if (field) sizes.observe(field)
   size()
   void document.fonts.ready.then(size)
   const play = (go: boolean) => {

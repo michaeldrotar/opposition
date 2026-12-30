@@ -1,30 +1,24 @@
 /* First snow: the whole screen is snow. The court is dug into it above the words, and the name is cut out of it. */
 .feast.christmas {
-  /* Where the court is. */
-  --field: 104px 36px max(44svh, 360px);
   --go: #b80f2c;
   --on: #fff;
 }
+/* The words take what they need, the string of lights has a strip of its own above them, and the court gets the rest. */
 .feast.christmas > .bill {
-  position: static;
   display: grid;
+  grid-template: minmax(130px, 1fr) clamp(84px, 15.5svh, 140px) auto / minmax(0, 1fr);
 }
 .christmas .field {
-  position: absolute;
-  inset: var(--field);
+  position: relative;
+  margin: 20px 36px 0;
 }
 .christmas .words {
-  position: relative;
-  align-self: end;
   display: grid;
   grid-template-columns: auto min(470px, 34vw);
   justify-content: space-between;
   gap: 12px clamp(28px, 5vw, 90px);
   align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: calc(44svh - 160px);
-  padding: 0 max(5vw, 26px) 0 max(4vw, 22px);
+  padding: 0 max(5vw, 26px) clamp(0px, 3svh, 44px) max(4vw, 22px);
   color: #0c2148;
 }
 .christmas .hail {
@@ -75,59 +69,62 @@
   background: #0c2148;
   color: #fff;
 }
-/* The icon is in the middle of the court. */
-.feast.christmas > .mark {
-  inset: var(--field);
-}
 @media (max-width: 1100px) and (orientation: portrait) {
   .christmas .words {
     grid-template-columns: 1fr;
-    align-content: center;
-    justify-content: start;
   }
   .christmas h2 {
     font-size: min(17vw, 17svh, 150px);
   }
 }
 @media (max-width: 700px) {
-  .feast.christmas {
-    --deep: clamp(170px, 31svh, 320px);
-    --field: 84px 8px calc(100% - 84px - var(--deep));
+  .feast.christmas > .bill {
+    grid-template-rows: minmax(110px, 1fr) 70px auto;
+  }
+  .christmas .field {
+    margin: 0 8px;
   }
   .christmas .words {
-    align-self: start;
-    min-height: 0;
-    margin-top: calc(var(--deep) + 56px);
     padding: 0 22px 8px;
     gap: 10px;
   }
-  .christmas h2 {
-    font-size: 17.8vw;
-  }
 }
-/* A phone on its side: the words are next to the court. */
-@media (max-height: 500px) and (orientation: landscape) {
-  .feast.christmas {
-    --field: 84px 12px 14px 52%;
+/* On a low screen, such as a phone on its side, the words are next to the court, without the lights. */
+@media (max-height: 640px) and (orientation: landscape) {
+  .feast.christmas > .bill {
+    grid-template: 1fr / 1fr 1fr;
+  }
+  .christmas .lights {
+    display: none;
+  }
+  .christmas .field {
+    grid-area: 1 / 2;
+    margin: 0 12px;
+  }
+  .feast.christmas:not(:has(.also)) .field {
+    margin-bottom: -46px;
   }
   .christmas .words {
+    grid-area: 1 / 1;
     grid-template-columns: 1fr;
-    align-self: center;
-    width: 50%;
-    min-height: 0;
-    margin: 0;
-    padding: 0 0 0 max(4vw, 22px);
-    gap: 4px;
+    align-content: center;
+    padding: 0 8px 0 max(4vw, 22px);
   }
   .christmas h2 {
     font-size: min(8.4vw, 15svh);
   }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .christmas .words {
+    gap: 4px;
+  }
   .christmas .say {
     gap: 6px;
-    font-size: 14px;
   }
-  .christmas .twist,
-  .christmas .win {
+  .christmas .play {
+    min-height: 48px;
+  }
+  .christmas :is(.twist, .win) {
     font-size: 14px;
     line-height: 1.3;
   }
