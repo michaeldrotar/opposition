@@ -35,7 +35,6 @@ import { intro, press, rulesForm, sameCourt, slide } from './rules'
 import { picks, shelfOf, starred, used, type Shelf } from './shelf'
 import { fit, icons, nameIcons, namesOf } from './tags'
 import { about, teaser, weeklyScreen } from './weekly'
-import './block.css'
 import './style.css'
 
 /** `home` leads to `versus`, the standard game, to the `weekly` challenges, to a `holiday` while it is on and to `online`, the custom games to join. `custom` is the screen to make one on. `bots` picks an AI for any of them. `code` is for typing in a friend's. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is the lobby, where a player waits for another. `found` counts down to an online match. `lost` is an online game that has come to an end. */

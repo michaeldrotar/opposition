@@ -104,7 +104,7 @@
   color: var(--ice);
 }
 /* Nothing to switch without WebGL 2. */
-.alone :is(.anomalies, .foot, .switch, .press, .block) {
+.alone :is(.anomalies, .foot, .switch, .press, .mark) {
   display: none;
 }
 .alone .arena {
