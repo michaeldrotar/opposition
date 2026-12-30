@@ -19,14 +19,44 @@ export function steer(stick: number) {
   const far = Math.min(1, Math.max(0, (Math.abs(stick) - REST) / (FULL - REST)))
   return Math.sign(stick) * far ** 1.5 || 0
 }
+const NINTENDOS = /057e|nintendo|joy-con|^pro controller/i
 /** Nintendo confirms with the button on the right and goes back with the one at the bottom. Everybody else has it the other way round. */
-export const buttonsOf = (id: string) => (/057e|nintendo|joy-con|^pro controller/i.test(id) ? { select: RIGHT, back: BOTTOM } : { select: BOTTOM, back: RIGHT })
+export const buttonsOf = (id: string) => (NINTENDOS.test(id) ? { select: RIGHT, back: BOTTOM } : { select: BOTTOM, back: RIGHT })
 
-const glyph = (label: string, inside: string) => `<svg class="glyph" viewBox="0 0 24 24" role="img" aria-label="${label}">${inside}</svg>`
-/** One of the four buttons on the right, by its place: every brand has other letters or shapes on them. */
-const face = (button: number) => glyph(`${button === BOTTOM ? 'Bottom' : button === TOP ? 'Top' : 'Right'} button`, [[12, 19], [19, 12], [5, 12], [12, 5]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3.600"${i === button ? ' class="on"' : ''}/>`).join(''))
-/** One of the two small buttons in the middle. */
-const middle = (button: number) => glyph(button === MENU ? 'Right middle button' : 'Left middle button', [VIEW, MENU].map((b, i) => `<rect x="${2 + i * 11}" y="8.500" width="9" height="7" rx="3.500"${b === button ? ' class="on"' : ''}/>`).join(''))
+const glyph = (label: string, inside: string) => `<svg class="glyph" viewBox="0 0 24 24" role="img" aria-label="${label} button">${inside}</svg>`
+const key = (inside: string) => `<circle class="key" cx="12" cy="12" r="11"/>${inside}`
+const letter = (text: string, color = '#fff') => glyph(text, key(`<text x="12" y="17.200" fill="${color}">${text}</text>`))
+const shape = (name: string, color: string, draw: string) => glyph(name, key(`<g stroke="${color}">${draw}</g>`))
+/** A word that is on the controller next to a small button. */
+const word = (name: string) => `<span class="glyph word" role="img" aria-label="${name} button">${name}</span>`
+const LINES = '<path d="M7 8.500h10M7 12h10M7 15.500h10"/>'
+const PILL = '<rect class="key" x="1" y="5" width="22" height="14" rx="7"/>'
+
+type Look = Record<number, string>
+const XBOX: Look = {
+  0: letter('A', '#7ddc5a'), 1: letter('B', '#ff7468'), 2: letter('X', '#6db4ff'), 3: letter('Y', '#ffd34d'),
+  [VIEW]: glyph('View', key('<path d="M9.500 9V6.500h8v6.500H15M6.500 10.500h8V17h-8z"/>')), [MENU]: glyph('Menu', key(LINES)),
+}
+const NINTENDO: Look = { 0: letter('B'), 1: letter('A'), 2: letter('Y'), 3: letter('X'), [VIEW]: glyph('Minus', key('<path class="bold" d="M7 12h10"/>')), [MENU]: glyph('Plus', key('<path class="bold" d="M7 12h10M12 7v10"/>')) }
+const SONY: Look = {
+  0: shape('Cross', '#8fb8ff', '<path d="M7.500 7.500l9 9M16.500 7.500l-9 9"/>'), 1: shape('Circle', '#ff8078', '<circle cx="12" cy="12" r="5.200"/>'),
+  2: shape('Square', '#f0a0dc', '<path d="M7.500 7.500h9v9h-9z"/>'), 3: shape('Triangle', '#6fe0bd', '<path d="M12 6.300l5.600 9.700H6.400z"/>'),
+  [VIEW]: glyph('Create', `${PILL}<path d="M12 8.500v7M7.500 9.500l2 5.500M16.500 9.500l-2 5.500"/>`), [MENU]: glyph('Options', PILL + LINES),
+}
+/** Where a button is, for controllers that nobody knows what is on. */
+const PLACES: Look = {
+  ...Object.fromEntries(['Bottom', 'Right', 'Left', 'Top'].map((name, button) => [button, glyph(name, [[12, 19], [19, 12], [5, 12], [12, 5]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3.600"${i === button ? ' class="on"' : ''}/>`).join(''))])),
+  ...Object.fromEntries(['Left middle', 'Right middle'].map((name, n) => [n ? MENU : VIEW, glyph(name, [0, 1].map((i) => `<rect x="${2 + i * 11}" y="8.500" width="9" height="7" rx="3.500"${i === n ? ' class="on"' : ''}/>`).join(''))])),
+}
+/** What is on the buttons of a controller, by its number in the standard mapping. A single Joy-Con is held on its side, where its letters are elsewhere. */
+export function lookOf(id: string): Look {
+  if (/057e.*200[67]|joy-con \((l|r)\)/i.test(id)) return PLACES
+  if (NINTENDOS.test(id)) return NINTENDO
+  if (/054c.*0268|playstation\(r\)3/i.test(id)) return { ...SONY, [VIEW]: word('Select'), [MENU]: word('Start') }
+  if (/054c.*(05c4|09cc)|dualshock/i.test(id)) return { ...SONY, [VIEW]: word('Share'), [MENU]: word('Options') }
+  if (/054c|playstation|dualsense/i.test(id)) return SONY
+  return /045e|xbox|xinput/i.test(id) ? XBOX : PLACES
+}
 
 interface Game {
   playing: () => boolean
@@ -35,8 +65,8 @@ interface Game {
   back: () => void
   pause: () => void
   settings: () => void
-  /** Say what the icons mean. */
-  explain: () => void
+  /** Open or close the details of what has the focus. */
+  details: () => void
   /** The controller that was in use is gone. */
   lost: () => void
 }
@@ -53,7 +83,7 @@ interface State { down: boolean[]; x: number; y: number }
 export class Pad {
   /** The one in use has been unplugged, and nothing was played since. */
   lost = false
-  private focus = new Focus()
+  readonly focus = new Focus()
   /** What every controller looked like a frame ago. */
   private was = new Map<number, State>()
   private used: Gamepad | null = null
@@ -71,10 +101,12 @@ export class Pad {
 
   /** What to press, for the lists of controls: in a match and in menus. */
   controls(): Record<'pad' | 'menu', [what: string, how: string][]> {
-    const { select, back } = buttonsOf(this.used?.id ?? '')
+    const id = this.used?.id ?? ''
+    const { select, back } = buttonsOf(id)
+    const look = lookOf(id)
     return {
-      pad: [['Move', 'Left stick or d-pad'], ['Boost', `${face(BOTTOM)} or shoulder button`], ['Pause', middle(MENU)], ['Settings', middle(VIEW)]],
-      menu: [['Select', face(select)], ['Back', face(back)], ['What icons mean', face(TOP)]],
+      pad: [['Move', 'Left stick or d-pad'], ['Boost', `${look[BOTTOM]} or shoulder button`], ['Pause', look[MENU]], ['Settings', look[VIEW]]],
+      menu: [['Select', look[select]], ['Back', look[back]], ['Details', look[TOP]]],
     }
   }
   /** Some controller can vibrate, as far as the browser knows. */
@@ -165,7 +197,7 @@ export class Pad {
       if (el instanceof HTMLInputElement && el.type !== 'range') void this.type(el)
       else focus.press()
     }
-    if (pressed[TOP] && !fresh) this.game.explain()
+    if (pressed[TOP] && !fresh) this.game.details()
     const scroll = steer(used!.axes[3] ?? 0)
     if (scroll) document.getElementById('sheet')!.scrollTop += scroll * 16
     if (!this.game.playing()) focus.keep()
