@@ -55,7 +55,7 @@ export const OPTIONS = {
   shields: anomaly('on', ANOMALIES.shields),
   chaos: anomaly('on', ANOMALIES.chaos),
   /** Only for a holiday. */
-  event: { label: 'Event', draw: '', choices: [['normal', 'None'], ['eclipse', TWISTS.eclipse.name], ['snow', TWISTS.snow.name], ['perseids', TWISTS.perseids.name], ['midnight', TWISTS.midnight.name]] },
+  event: { label: 'Event', draw: '', choices: [['normal', 'None'], ['eclipse', TWISTS.eclipse.name], ['snow', TWISTS.snow.name], ['perseids', TWISTS.perseids.name], ['midnight', TWISTS.midnight.name], ['harvest', TWISTS.harvest.name]] },
 } as const
 
 export type Option = keyof typeof OPTIONS

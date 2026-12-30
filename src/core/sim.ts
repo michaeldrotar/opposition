@@ -1,5 +1,6 @@
 import { customOf, readOptions } from './custom'
 import { ANOMALIES, type Anomaly } from './anomalies'
+import { gathered, grow, type Fruit } from './harvest'
 import { KINDS, type MoteKind } from './powerups'
 
 /**
@@ -96,6 +97,8 @@ export interface Ball {
   r: number
   /** A meteor that nobody has hit yet. Missing it costs nothing. */
   loose: boolean
+  /** How much fruit it carries. Each is worth another point. */
+  load: number
   /** Where it was a tick ago, for drawing between ticks. */
   px: number; py: number
 }
@@ -138,7 +141,8 @@ export type MatchEvent =
   | { type: 'wall'; x: number; y: number }
   | { type: 'mote'; who: 0 | 1; kind: MoteKind; x: number; y: number }
   | { type: 'shield'; who: 0 | 1; x: number; y: number }
-  | { type: 'point'; who: 0 | 1; x: number; y: number }
+  | { type: 'gather'; who: 0 | 1; x: number; y: number; load: number }
+  | { type: 'point'; who: 0 | 1; x: number; y: number; worth: number }
   | { type: 'boost'; who: 0 | 1; y: number }
   | { type: 'serve' }
   | { type: 'over'; who: 0 | 1 }
@@ -179,7 +183,7 @@ export const lightOn = (lamps: Lamp[], x: number, y: number) => Math.min(1, lamp
  */
 export function shoot(x: number, y: number, dir: 1 | -1, off: number, kind: ShotKind, m: number, quick = 1): Ball {
   const a = clamp(off, -1, 1) * 0.82
-  return { id: 0, x, y, px: x, py: y, dx: cos(a) * dir, dy: sin(a), dir, kind, bend: SHOTS[kind].bend * m, quick, dark: false, r: 0, loose: false }
+  return { id: 0, x, y, px: x, py: y, dx: cos(a) * dir, dy: sin(a), dir, kind, bend: SHOTS[kind].bend * m, quick, dark: false, r: 0, loose: false, load: 0 }
 }
 
 /** Only ever across the court, so that no ball turns back. */
@@ -317,6 +321,8 @@ function termsOf(custom: string) {
     snow: o.event === 'snow',
     /** Every hit sets one off, which gives light for a moment. */
     fireworks: o.event === 'midnight',
+    /** Fruit ripens on the court. */
+    harvest: o.event === 'harvest',
     zones: o.zones === 'slow',
     twister: o.twister === 'on',
     /** Each paddle has a shield behind it at every serve. */
@@ -349,6 +355,8 @@ export class Match {
   moon: Star | null = null
   /** The newest is the last. A new list replaces this one, it never changes. */
   shells: Shell[] = []
+  /** What grows on the court. A new list replaces this one, it never changes. */
+  crop: Fruit[] = []
   /** Where the centre line is, and which way it drifts first after this serve. */
   net = 0
   private tide: 1 | -1 = 1
@@ -445,6 +453,7 @@ export class Match {
     this.lay()
     for (const p of this.p) p.shield = this.terms.shields
     if (this.terms.moon) this.rise()
+    this.crop = this.terms.harvest ? grow([], 0, this.tide, () => this.rnd()) : []
     this.rainIn = 2.5
     this.toward = back
     this.well = null
@@ -644,6 +653,7 @@ export class Match {
       const dy = m.y - b.y
       if (m.age > 0 && dx * dx + dy * dy < 0.0072) this.take(m, b, by)
     }
+    if (this.crop.length && !b.loose) this.gather(b, by)
     if (b.x * b.dir < FACE - b.r) return false
     const i = by ? 0 : 1
     const p = this.p[i]
@@ -660,7 +670,7 @@ export class Match {
       const dark = p.veil > 0
       if (dark) p.veil--
       if (p.lantern > 0) p.lantern--
-      this.balls[this.balls.indexOf(b)] = { ...this.launch(b.dir * FACE, y, b.dir > 0 ? -1 : 1, (y - p.y) / reached, kind, m, quick, b.r), id: ++this.ids, dark }
+      this.balls[this.balls.indexOf(b)] = { ...this.launch(b.dir * FACE, y, b.dir > 0 ? -1 : 1, (y - p.y) / reached, kind, m, quick, b.r), id: ++this.ids, dark, load: b.load }
       p.dash = 0
       p.hot = 0
       // The plain shot pays for the others.
@@ -669,19 +679,20 @@ export class Match {
         p.charge = Math.min(boosts, p.charge + 0.12)
       }
       if (this.terms.fireworks) this.firework(b.dir * FACE, y)
+      if (this.terms.harvest && this.rally % 2 === 0) this.crop = grow(this.crop, this.rally, this.tide, () => this.rnd())
       this.events.push({ type: 'hit', who: i, kind, x: b.dir * FACE, y, rally: this.rally })
     } else if (p.shield && !b.loose && b.x * b.dir > SHIELD.x) {
       p.shield = false
       // It bounces off like off a wall, and doesn't count as a hit.
-      this.balls[this.balls.indexOf(b)] = { ...this.launch(b.dir * SHIELD.x, b.y, b.dir > 0 ? -1 : 1, b.dy, 'set', 0, SHIELD.back, b.r), id: ++this.ids }
+      this.balls[this.balls.indexOf(b)] = { ...this.launch(b.dir * SHIELD.x, b.y, b.dir > 0 ? -1 : 1, b.dy, 'set', 0, SHIELD.back, b.r), id: ++this.ids, load: b.load }
       this.events.push({ type: 'shield', who: i, x: b.dir * SHIELD.x, y: b.y })
     } else if (b.x * b.dir > 1.06 && !this.guess) {
       if (b.loose) {
         this.balls = this.balls.filter((x) => x !== b)
         return false
       }
-      this.score[by]++
-      this.events.push({ type: 'point', who: by, x: b.x, y: b.y })
+      this.score[by] += 1 + b.load
+      this.events.push({ type: 'point', who: by, x: b.x, y: b.y, worth: 1 + b.load })
       this.balls = this.balls.filter((x) => x !== b)
       if (this.score[by] >= this.target) {
         this.balls = []
@@ -710,8 +721,16 @@ export class Match {
     else if (m.kind === 'veil') {
       b.dark = true
       p.veil = 2
-    } else if (this.balls.length < 3) this.balls.push({ ...b, id: ++this.ids, dy: -b.dy || 0.3, bend: -b.bend })
+    } else if (this.balls.length < 3) this.balls.push({ ...b, id: ++this.ids, load: 0, dy: -b.dy || 0.3, bend: -b.bend })
     this.events.push({ type: 'mote', who, kind: m.kind, x: m.x, y: m.y })
+  }
+
+  /** The ball takes along whatever is ripe where it is. */
+  private gather(b: Ball, who: 0 | 1) {
+    const fruit = gathered(this.crop, this.rally, b.load, b)
+    if (!fruit) return
+    this.crop = this.crop.filter((f) => f !== fruit)
+    this.events.push({ type: 'gather', who, x: fruit.x, y: fruit.y, load: ++b.load })
   }
 }
 
