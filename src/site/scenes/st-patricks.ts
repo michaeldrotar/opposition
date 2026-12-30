@@ -2,7 +2,7 @@ import { randoms } from '../../core/sim'
 import { ball, chance, clamp, ease, fill, glow, land, lerp, paddle, shade, stars, trail, type G, type Scene, type View } from '../scenes'
 import { ARCHES } from './st-patricks.words'
 
-/* Moonbow: a rainbow at night over a lake, which makes a whole circle of it. The ball rides over it to the other side, or bounces off the water, where the reward springs up. */
+/* Moonbow: a rainbow at night over a lake, which makes a whole circle of it. Two play below it: into its near end for a fast shot, into its far end by mistake, which brings the ball back, or past both of them. Where a shot of the left one bounces off the water, the reward springs up. */
 
 const TAU = Math.PI * 2
 /** From the inside to the outside. */
@@ -98,44 +98,119 @@ function ring(g: G, x: number, y: number, r: number, lit: number) {
   }
 }
 
-/** Shots by turns from the left and the right: over the rainbow or off the water. How long each part of one takes. */
-const [TO, RIDE, OFF, LOW] = [0.42, 1.45, 0.42, 1.9]
-const RIDES = [true, false, false, true]
-const long = (n: number) => (RIDES[n % 4] ? TO + RIDE + OFF : LOW)
-const ROUND = [0, 1, 2, 3].reduce((sum, n) => sum + long(n), 0)
-interface Shot { n: number; side: 0 | 1; ride: boolean; ago: number; lane: number; at: number }
-function shotAt(t: number): Shot {
-  const round = Math.floor(t / ROUND)
-  let ago = t - round * ROUND
-  let i = 0
-  while (i < 3 && ago >= long(i)) ago -= long(i++)
-  const n = round * 4 + i
-  return { n, side: (i % 2) as 0 | 1, ride: RIDES[i], ago, lane: chance(n + 3), at: 0.42 + 0.16 * chance(n + 8) }
-}
-interface Court { arch: Arch; x: [number, number]; long: number; tall: boolean }
-const courtOf = (v: View): Court => {
+/** How a shot flies: into the near end and over to the other player, into the far end and back to who hit it, off the water, or just across. */
+type Way = 'near' | 'far' | 'water' | 'across'
+/** The rally, which starts again after its last shot. Who hits, and where: above the rings, -1 is as high as it gets, or below them, 1. `lane` is the colour that it rides on, from the inside, 0. Outer ones leave upwards and inner ones downwards, as in the game. */
+const RALLY: { side: 0 | 1; at: number; way: Way; lane?: number }[] = [
+  { side: 0, at: 0.4, way: 'near', lane: 0.12 },
+  { side: 1, at: 0.7, way: 'across' },
+  { side: 0, at: -0.2, way: 'far', lane: 0.3 },
+  { side: 0, at: 0.8, way: 'across' },
+  { side: 1, at: -0.2, way: 'near', lane: 0.97 },
+  { side: 0, at: -1, way: 'water' },
+  { side: 1, at: -0.7, way: 'far', lane: 0.15 },
+  { side: 1, at: 0.3, way: 'across' },
+  { side: 0, at: -0.2, way: 'water' },
+  { side: 1, at: -0.2, way: 'across' },
+]
+/** How long a ball takes from one paddle to the other, and how much faster it leaves the rainbow if it went into its near end. */
+const [ACROSS, KICK] = [1.5, 2.2]
+
+type Point = [number, number]
+interface Court { arch: Arch; x: Point; long: number; ring: number; size: number; surface: number; tall: boolean }
+function courtOf(v: View): Court {
   const arch = archOf(v)
-  const out = v.tall ? 13 : clamp(v.w * 0.032, 20, 60)
-  return { arch, x: [out, v.w - out], long: v.tall ? 66 : clamp(v.h * 0.165, 84, 160), tall: v.tall }
+  const long = v.tall ? 66 : clamp(v.h * 0.165, 84, 160)
+  const out = Math.min(arch.x - (v.tall ? 13 : clamp(v.w * 0.032, 20, 60)), arch.a * 1.45)
+  return { arch, x: [arch.x - out, arch.x + out], long, ring: arch.thick * 0.86, size: long * 0.066, surface: arch.y + long * 0.69, tall: v.tall }
 }
-/** How high a paddle meets the ball of a shot. */
-const meet = ({ arch, long }: Court, n: number) => arch.y - long * (0.28 + 0.75 * chance(n + 40))
-/** The surface that the ball bounces off, a bit into the lake. */
-const surface = ({ arch, long }: Court) => arch.y + long * 0.3
-function spot(c: Court, t: number): [number, number] {
-  const { n, side, ride, ago, lane, at } = shotAt(t)
-  const [from, to] = [[c.x[side], meet(c, n)], [c.x[1 - side], meet(c, n + 1)]]
-  if (!ride) {
-    const q = ago / LOW
-    const [mx, my] = [lerp(from[0], to[0], at), surface(c)]
-    return q < at ? [lerp(from[0], mx, q / at), lerp(from[1], my, q / at)] : [lerp(mx, to[0], (q - at) / (1 - at)), lerp(my, to[1], (q - at) / (1 - at))]
-  }
-  const way = (k: number) => (side ? 1 - k : k)
-  if (ago < TO) { const [x, y] = on(c.arch, way(0), lane); return [lerp(from[0], x, ago / TO), lerp(from[1], y, ago / TO)] }
-  if (ago < TO + RIDE) return on(c.arch, way((ago - TO) / RIDE), lane)
-  const [x, y] = on(c.arch, way(1), lane)
-  const q = (ago - TO - RIDE) / OFF
-  return [lerp(x, to[0], q), lerp(y, to[1], q)]
+/** Where a ball is hit, so that it can pass the rings above or below. */
+function heightOf({ arch: { y, a }, x, ring, size, long, surface }: Court, at: number) {
+  const clear = ring + size + 5
+  const [out, foot] = [(x[1] - x[0]) / 2, (x[1] - x[0]) / 2 - a]
+  // Off the water in the middle of the lake it has to come over both of them.
+  const f = foot / (out * 0.92)
+  const over = (clear + (surface - y) * f) / (1 - f)
+  if (at < 0) return y - over + at * long * 0.45
+  // Below the near one, on its way up over the far one.
+  const g = foot / (out * 2)
+  const under = Math.min((clear + (over + long * 0.09) * g) / (1 - g), surface - y)
+  return y + lerp(under, surface - y, at)
+}
+
+interface Shot { side: 0 | 1; way: Way; lane: number; from: Point; to: Point; start: number; long: number; /** When it goes into the rainbow and comes out, or when it touches the water, and where that is. */ on: number; off: number; touch: Point }
+/** Every shot of the rally on this court, and how long all of them take. */
+function rallyOf(c: Court) {
+  const { arch, x, ring, surface } = c
+  const pace = (x[1] - x[0]) / ACROSS
+  const round = Math.PI * Math.sqrt(((arch.a - arch.thick / 2) ** 2 + (arch.b - arch.thick / 2) ** 2) / 2)
+  let start = 0
+  const shots = RALLY.map(({ side, at, way, lane = 0.5 }, n): Shot => {
+    const next = RALLY[(n + 1) % RALLY.length]
+    const [from, to]: Point[] = [[x[side], heightOf(c, at)], [x[next.side], heightOf(c, next.at)]]
+    const shot: Shot = { side, way, lane, from, to, start, long: ACROSS, on: Infinity, off: Infinity, touch: to }
+    if (way === 'water') {
+      // It leaves the water as steeply as it came.
+      const q = (surface - from[1]) / (2 * surface - from[1] - to[1])
+      Object.assign(shot, { on: q * ACROSS, touch: [lerp(from[0], to[0], q), surface] })
+    } else if (way !== 'across') {
+      const foot = way === 'near' ? side : 1 - side
+      const touch: Point = [on(arch, foot, 0.5)[0], arch.y + (0.5 - lane) * ring]
+      const [out] = on(arch, 1 - foot, lane)
+      shot.touch = touch
+      shot.on = Math.abs(touch[0] - from[0]) / pace
+      shot.off = shot.on + round / (pace * (way === 'near' ? (1 + KICK) / 2 : 1.2))
+      shot.long = shot.off + Math.abs(to[0] - out) / (pace * (way === 'near' ? KICK : 1.2))
+    }
+    start += shot.long
+    return shot
+  })
+  return { shots, long: start }
+}
+type Rally = ReturnType<typeof rallyOf>
+/** The shots up to this moment, the last one first, and how long ago each was hit. */
+function lately({ shots, long }: Rally, t: number, n: number): { shot: Shot; ago: number }[] {
+  const at = ((t % long) + long) % long
+  const last = shots.findLastIndex(({ start }) => start <= at)
+  return Array.from({ length: n }, (_, i) => {
+    const k = last - i
+    return { shot: shots[(k + shots.length) % shots.length], ago: at - shots[(k + shots.length) % shots.length].start + (k < 0 ? long : 0) }
+  })
+}
+const between = (from: Point, to: Point, k: number): Point => [lerp(from[0], to[0], k), lerp(from[1], to[1], k)]
+/** Where on the rainbow it enters, 0 or 1. */
+const footOf = ({ way, side }: Shot) => (way === 'near' ? side : 1 - side)
+/** How far along the rainbow it is by then. Into the near end it gets faster all the way. */
+const along = ({ way }: Shot, q: number) => (way === 'near' ? (q * (2 + (KICK - 1) * q)) / (1 + KICK) : q)
+const rides = ({ way }: Shot) => way === 'near' || way === 'far'
+function spot({ arch }: Court, rally: Rally, t: number): Point {
+  const [{ shot, ago }] = lately(rally, t, 1)
+  const { way, from, to, touch, lane } = shot
+  if (way === 'across') return between(from, to, ago / shot.long)
+  if (ago < shot.on) return between(from, touch, ago / shot.on)
+  if (way === 'water') return between(touch, to, (ago - shot.on) / (shot.long - shot.on))
+  const foot = footOf(shot)
+  if (ago > shot.off) return between(on(arch, 1 - foot, lane), to, (ago - shot.off) / (shot.long - shot.off))
+  const k = along(shot, (ago - shot.on) / (shot.off - shot.on))
+  // From where it came into the ring onto its colour.
+  const [start, at] = [on(arch, foot, lane), on(arch, foot ? 1 - k : k, lane)]
+  const still = 1 - ease(clamp(k / 0.1))
+  return [at[0] + (touch[0] - start[0]) * still, at[1] + (touch[1] - start[1]) * still]
+}
+/** Where the middle of a paddle is: at its last hit, then with the ball for a while, and in time at its next one. */
+function reach(c: Court, rally: Rally, side: 0 | 1, t: number): [y: number, ago: number] {
+  const mine = rally.shots.filter((shot) => shot.side === side)
+  const at = ((t % rally.long) + rally.long) % rally.long
+  const k = mine.findLastIndex(({ start }) => start <= at)
+  const [last, next] = [mine[(k + mine.length) % mine.length], mine[(k + 1) % mine.length]]
+  const ago = at - last.start + (k < 0 ? rally.long : 0)
+  const all = (next.start - last.start + rally.long) % rally.long
+  // The ball is off its middle, further in than out.
+  const hold = ({ from: [, y] }: Shot) => y + c.long * (y < c.arch.y ? 0.16 : -0.24)
+  const home = c.arch.y - c.long * 0.5
+  const follow = home + clamp((spot(c, rally, t)[1] - home) * 0.45, -c.long * 0.6, c.long * 0.4)
+  const q = ago / all
+  return [lerp(lerp(hold(last), follow, ease(clamp(q / 0.4))), hold(next), ease(clamp((q - 0.42) / 0.57))), ago]
 }
 
 /** A tower as they stand by lakes in Ireland, round and with a pointed roof. */
@@ -188,7 +263,7 @@ function clover(g: G, x: number, y: number, s: number) {
 /** The rainbow on its own, to mirror it in the lake. */
 let mirror: HTMLCanvasElement | undefined
 export const moonbow: Scene = {
-  still: 1.32,
+  still: 0.85,
   back(g, v) {
     const { w, h, tall } = v
     const arch = archOf(v)
@@ -245,6 +320,7 @@ export const moonbow: Scene = {
     const { w, h, tall } = v
     const c = courtOf(v)
     const { arch: { x, y, a, b, thick } } = c
+    const rally = rallyOf(c)
     // The lake moves, and the rainbow in it.
     const step = 3
     if (mirror) for (let d = 0; d < Math.min(b, h - y); d += step) {
@@ -266,27 +342,29 @@ export const moonbow: Scene = {
     const words = ['.twist', '.win', '.act'].map(v.box)
     const [left, top] = [Math.min(...words.map((o) => o.x)), Math.min(...words.map((o) => o.y))]
     shade(g, { x: left, y: top, w: Math.max(...words.map((o) => o.x + o.w)) - left, h: Math.max(...words.map((o) => o.y + o.h)) - top }, '#032a25', tall ? 0.62 : 0.75, tall ? 50 : 70)
-    if (tall) boat(g, w * 0.42 + 14 * Math.sin(t * 0.07), h - 50, 30, t)
-    else boat(g, x - a * 1.24 + 14 * Math.sin(t * 0.07), y + (top - y) * 0.62, clamp(w * 0.022, 18, 36), t)
+    // Out of the way of the ball.
+    boat(g, w * (tall ? 0.42 : 0.1) + 14 * Math.sin(t * 0.07), h - (tall ? 50 : 34), tall ? 30 : clamp(w * 0.022, 18, 36), t)
 
-    const now = shotAt(t)
-    const color = now.ride && now.ago > TO ? hex(now.lane) : '#ffd75e'
-    const size = c.long * 0.066
+    const past = lately(rally, t, 4)
+    const [now] = past
+    const color = rides(now.shot) && now.ago > now.shot.on ? hex(now.shot.lane) : '#ffd75e'
     // The colour that it rides on lights up behind it.
-    for (const back of [0, long(((now.n - 1) % 4 + 4) % 4)]) {
-      const s = back ? shotAt(t - now.ago - 0.001) : now
-      const ago = back ? now.ago + long(s.n % 4) : now.ago
-      if (!s.ride) continue
+    for (const { shot, ago } of past) {
+      if (!rides(shot)) continue
+      const foot = footOf(shot)
       g.globalCompositeOperation = 'lighter'
       g.lineCap = 'butt'
       for (let i = 0; i < 90; i++) {
+        // When it was there, the other way round from how far it was.
+        const passed = clamp((ago - shot.on) / (shot.off - shot.on))
         const k = i / 90
-        const since = ago - TO - k * RIDE
-        const lit = since < 0 ? 0 : Math.max(0, 1 - since / 1.6) ** 1.6
+        if (k > along(shot, passed)) break
+        const q = shot.way === 'near' ? (Math.sqrt(1 + (KICK ** 2 - 1) * k) - 1) / (KICK - 1) : k
+        const lit = Math.max(0, 1 - (ago - shot.on - q * (shot.off - shot.on)) / 1.6) ** 1.6
         if (lit < 0.02) continue
-        const [from, to] = [on(c.arch, s.side ? 1 - k : k, s.lane), on(c.arch, s.side ? 1 - k - 1 / 90 : k + 1 / 90, s.lane)]
+        const [from, to] = [on(c.arch, foot ? 1 - k : k, shot.lane), on(c.arch, foot ? 1 - k - 1 / 90 : k + 1 / 90, shot.lane)]
         for (const [thickness, alpha] of [[0.34, 0.35], [0.12, 0.9]]) {
-          g.strokeStyle = tint(s.lane, alpha * lit)
+          g.strokeStyle = tint(shot.lane, alpha * lit)
           g.lineWidth = thick * thickness
           g.beginPath()
           g.moveTo(...from)
@@ -296,19 +374,19 @@ export const moonbow: Scene = {
       }
     }
     g.globalCompositeOperation = 'source-over'
-    /** How long ago a ball went through the ring at this foot. */
-    const since = (foot: 0 | 1) => (now.ride ? now.ago - (foot === now.side ? TO : TO + RIDE) : -1)
     for (const foot of [0, 1] as const) {
       const [fx, fy] = on(c.arch, foot, 0.5)
-      const s = since(foot)
-      ring(g, fx, fy, thick * 0.86, s < 0 ? 0 : Math.exp(-s * 2.5) * ease(clamp(s * 9)))
+      const lit = past.map(({ shot, ago }) => {
+        const since = rides(shot) ? ago - (foot === footOf(shot) ? shot.on : shot.off) : -1
+        return since < 0 ? 0 : Math.exp(-since * 2.5) * ease(clamp(since * 9))
+      })
+      ring(g, fx, fy, c.ring, Math.max(...lit))
     }
     // Where it touched the lake: rings on the water, and after a shot of this player the reward.
-    for (const back of [0, 1]) {
-      const s = back ? shotAt(t - now.ago - 0.001) : now
-      const gone = (back ? now.ago + long(((now.n - 1) % 4 + 4) % 4) : now.ago) - (s.ride ? 0 : s.at * LOW)
-      if (s.ride || gone < 0 || gone > 2.6) continue
-      const [px, py] = [lerp(c.x[s.side], c.x[1 - s.side], s.at), surface(c)]
+    for (const { shot, ago } of past) {
+      const gone = ago - shot.on
+      if (shot.way !== 'water' || gone < 0 || gone > 2.6) continue
+      const [px, py] = shot.touch
       for (let i = 0; i < 3; i++) {
         const q = gone / 1.8 - i * 0.16
         if (q <= 0 || q >= 1) continue
@@ -318,27 +396,23 @@ export const moonbow: Scene = {
         g.ellipse(px, py, c.long * 0.95 * q, c.long * 0.17 * q, 0, 0, TAU)
         g.stroke()
       }
-      if (s.side) continue
+      if (shot.side) continue
       const open = 1 - (1 - clamp(gone / 0.5)) ** 3
       const fade = 1 - ease(clamp((gone - 1.5) / 1))
-      const r = c.long * (tall ? 0.6 : 0.74)
+      const r = c.long * 0.6
       for (const [up, alpha] of [[-1, 1], [1, 0.4]]) for (let i = 0; i < 7; i++) {
         g.strokeStyle = tint(i / 6, 0.95 * alpha * fade)
         g.lineWidth = r * 0.068
         g.beginPath()
-        g.ellipse(px, py, r * (0.52 + i * 0.066), r * (0.52 + i * 0.066) * (up > 0 ? 0.6 : 1), 0, (up * Math.PI) / 2 - (Math.PI / 2) * open, (up * Math.PI) / 2 + (Math.PI / 2) * open)
+        g.ellipse(px, py, r * (0.52 + i * 0.066), r * (0.52 + i * 0.066) * (up > 0 ? 0.3 : 1), 0, (up * Math.PI) / 2 - (Math.PI / 2) * open, (up * Math.PI) / 2 + (Math.PI / 2) * open)
         g.stroke()
       }
     }
-    trail(g, Array.from({ length: 40 }, (_, i) => spot(c, t - 0.5 + (0.5 * i) / 39)), c.long * 0.13, color, 0.95)
-    ball(g, ...spot(c, t), size, color)
+    trail(g, Array.from({ length: 40 }, (_, i) => spot(c, rally, t - 0.5 + (0.5 * i) / 39)), c.long * 0.13, color, 0.95)
+    ball(g, ...spot(c, rally, t), c.size, color)
     for (const side of [0, 1] as const) {
-      // Each has the time of two shots to get to the next one.
-      const own = now.side === side
-      const [from, to] = own ? [now.n, now.n + 2] : [now.n - 1, now.n + 1]
-      const all = own ? long(now.n % 4) + long((now.n + 1) % 4) : long((((now.n - 1) % 4) + 4) % 4) + long(now.n % 4)
-      const gone = own ? now.ago : all - long(now.n % 4) + now.ago
-      paddle(g, c.x[side], lerp(meet(c, from), meet(c, to), ease(clamp((gone / all - 0.12) / 0.7))), c.long, false, side ? '#ffb35e' : '#7fd0ff', own ? Math.exp(-now.ago * 5) : 0)
+      const [py, ago] = reach(c, rally, side, t)
+      paddle(g, c.x[side], py, c.long, false, side ? '#ffb35e' : '#7fd0ff', Math.exp(-ago * 5))
     }
     g.globalCompositeOperation = 'source-over'
   },
