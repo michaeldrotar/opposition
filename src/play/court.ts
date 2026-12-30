@@ -353,14 +353,14 @@ export class Court {
   /** What Chaos has picked for the next point. */
   private announce(g: Gfx, { twist, wait }: Match) {
     const a = ease(clamp(wait / 0.3))
-    const { name, about, tall } = twist!
+    const { name, about } = twist!
     const top = this.tall ? -0.6 : -0.29
     // The small court above a menu only has room for the name.
     const wide = 2 * g.cam.s
     const small = !this.tall && wide < 560
     g.text(name, 0, top, small ? 22 : 34, [1, 0.95, 0.8], a, 'center', 500)
     if (small) return
-    const lines = ((this.tall && tall) || about).match(this.tall ? /.{1,34}(?= |$)/g : /.+/g) ?? []
+    const lines = about.match(this.tall ? /.{1,34}(?= |$)/g : /.{1,60}(?= |$)/g) ?? []
     lines.forEach((line, i) => g.text(line.trim(), 0, top + (32 + i * 22) / g.cam.s, 17, [0.62, 0.74, 1], a, 'center', 400))
   }
 
