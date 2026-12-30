@@ -6,7 +6,7 @@ import { followAccount } from '../net/account'
 import { editWeek } from '../net/lobby'
 import { away, datesOf, dayOf, followWeeks, pastWeeks, thisWeek } from '../net/weeks'
 import { intro, press, rulesForm, slide } from '../play/rules'
-import { fit, icons, nameIcons } from '../play/tags'
+import { fit, rowsOf } from '../play/tags'
 import { moving } from '../site/moving'
 
 /** The page for admins that changes what a week is, with the form that the game has for the rules. The database checks that whoever saves is one. */
@@ -21,7 +21,7 @@ function list() {
     <time datetime="${dayOf(week)}">${titleOf(week)}</time>
     <h2>${week.name}</h2>
     <p>${week.about}</p>
-    ${icons(changesOf(week.custom), dayOf(week)) || '<p class="plain">The standard game</p>'}
+    ${rowsOf(changesOf(week.custom)) || '<p class="plain">The standard game</p>'}
     <p class="row"><a class="button" href="#${dayOf(week)}" aria-label="Edit ${week.name}">Edit</a><a href="/play?weekly${week === thisWeek() ? '' : `=${dayOf(week)}`}" aria-label="Play ${week.name}">Play</a></p>
   </li>`).join('')
   fit($('weeks'))
@@ -106,7 +106,6 @@ $('week').addEventListener('submit', async (e) => {
   }
 })
 
-nameIcons($('weeks'), 'li')
 new ResizeObserver(() => fit($('weeks'))).observe($('weeks'))
 addEventListener('hashchange', turn)
 void followAccount(() => {})

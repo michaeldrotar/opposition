@@ -1,7 +1,7 @@
 import { changesOf } from '../core/custom'
 import { WEEK, type Week } from '../core/weekly'
 import { away, dayOf, datesOf, followWeeks, pastWeeks, thisWeek, weekOf } from '../net/weeks'
-import { fit, icons, nameIcons } from '../play/tags'
+import { fit, rowsOf } from '../play/tags'
 import { glow } from './glow'
 
 /** This week and the past ones, as tiles. The one that somebody points at, focuses or taps shows a match by its rules behind its text. */
@@ -12,7 +12,7 @@ function tile(week: Week) {
   return `<li><div class="week${on ? ' now' : ''}" data-week="${week.began}">${on ? '<div class="glow" aria-hidden="true"></div>' : ''}
     <time datetime="${dayOf(week)}">${on ? '<em>This week</em> ' : ''}${datesOf(week)}</time>
     <h4>${week.name}</h4>
-    ${icons(changesOf(week.custom))}${week.custom.includes('chaos:on') ? '<p class="twist"></p>' : ''}
+    ${rowsOf(changesOf(week.custom))}${week.custom.includes('chaos:on') ? '<p class="twist"></p>' : ''}
     <p class="about">${week.about}</p>
     ${on ? link('/play?weekly', 'Play it now') : link(`/play?weekly=${dayOf(week)}`, `Play it<span class="hidden">: ${week.name}</span>`)}
   </div></li>`
@@ -123,7 +123,6 @@ const ends = () => {
 }
 list.addEventListener('scroll', ends, { passive: true })
 new ResizeObserver(() => { size(); ends() }).observe(list)
-nameIcons(list, '.week')
 
 const update = () => { fill(); ends() }
 update()

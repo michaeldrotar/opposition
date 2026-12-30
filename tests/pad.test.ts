@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Match, TICK, WALK } from '../src/core/sim'
 import { next, type Way } from '../src/play/focus'
 import { Hands } from '../src/play/hands'
-import { steer } from '../src/play/pad'
+import { buttonsOf, lookOf, steer } from '../src/play/pad'
 
 vi.stubGlobal('matchMedia', () => ({ matches: false }))
 vi.stubGlobal('addEventListener', () => {})
@@ -45,5 +45,24 @@ describe('the focus', () => {
   ])('goes %s from %i to %i', (way, from, to) => expect(next(boxes, from, way)).toBe(to))
   it('does not mix a row with what sticks to the bottom of the screen above it', () => {
     expect(next([box(0, 0), box(110, 0), box(0, 10, 320)], 0, 'down')).toBe(2)
+  })
+})
+
+describe('the buttons that are shown', () => {
+  /** What the bottom, right, left, top and the two middle buttons are called. */
+  const names = (id: string) => [0, 1, 2, 3, 8, 9].map((button) => lookOf(id)[button].match(/aria-label="(.+?) button"/)![1])
+  it.each([
+    ['Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'A B X Y View Menu'],
+    ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'A B X Y View Menu'],
+    ['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'Cross Circle Square Triangle Create Options'],
+    ['054c-09cc-Wireless Controller', 'Cross Circle Square Triangle Share Options'],
+    ['PLAYSTATION(R)3 Controller (STANDARD GAMEPAD Vendor: 054c Product: 0268)', 'Cross Circle Square Triangle Select Start'],
+    ['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 'B A Y X Minus Plus'],
+    ['Joy-Con (R) (STANDARD GAMEPAD Vendor: 057e Product: 2007)', 'Bottom,Right,Left,Top,Left middle,Right middle'],
+    ['USB Gamepad (STANDARD GAMEPAD Vendor: 0079 Product: 0011)', 'Bottom,Right,Left,Top,Left middle,Right middle'],
+  ])('are those of %s', (id, all) => expect(names(id)).toEqual(all.split(all.includes(',') ? ',' : ' ')))
+  it('confirm with A on a Nintendo controller, where it is on the right', () => {
+    const id = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)'
+    expect(lookOf(id)[buttonsOf(id).select]).toContain('"A button"')
   })
 })

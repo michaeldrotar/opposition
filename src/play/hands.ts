@@ -5,6 +5,9 @@ export type Means = 'mouse' | 'touch' | 'keys' | 'pad'
 /** Ticks for which a key has to be held before a fast paddle goes at full speed, so that a tap moves it only a little. */
 const PRESS = 15
 
+/** The keys that work the menus. */
+const MENU = /^(Arrow(Up|Down|Left|Right)|Key[WASDI]|Enter|Tab|Space|Escape)$/
+
 const usual = (): Means => (matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse')
 
 /** The player's hands: a mouse, fingers, keys or a controller, turned into the same input. */
@@ -26,11 +29,11 @@ export class Hands {
   private pressed = false
 
   constructor(view: HTMLElement, private across: (x: number, y: number) => number, private live: () => boolean) {
-    // Anything else takes over from a controller at once, in menus too. A mouse that rests is not in use.
-    const other = (e: PointerEvent) => { if (this.means === 'pad' && (e.type === 'pointerdown' || e.movementX || e.movementY)) this.use(e.pointerType === 'mouse' ? 'mouse' : 'touch') }
+    // In menus, whatever is used last counts, and anything takes over from a controller at once. A mouse that rests is not in use.
+    const other = (e: PointerEvent) => { if ((this.means === 'pad' || !this.live()) && (e.type === 'pointerdown' || e.movementX || e.movementY)) this.use(e.pointerType === 'mouse' ? 'mouse' : 'touch') }
     addEventListener('pointerdown', other, true)
     addEventListener('pointermove', other, true)
-    addEventListener('keydown', () => { if (this.means === 'pad') this.use('keys') }, true)
+    addEventListener('keydown', ({ code, target }) => { if (this.means === 'pad' || (!this.live() && MENU.test(code) && !(target as Element).matches('input:not([type="range"])'))) this.use('keys') }, true)
     view.addEventListener('pointerdown', (e) => {
       if (!this.live()) return
       e.preventDefault()

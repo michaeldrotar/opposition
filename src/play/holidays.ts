@@ -24,7 +24,7 @@ export function holidayScreen(back: string, event: Event, waiting: number | null
   return `
     <section class="card menu">${back}
       <div class="holiday banner" style="--c:${event.color}">${sceneOf(event.cosmetic)}<em>${event.greeting}</em><h2>${event.name}</h2><small>${left(event)}</small></div>
-      <p>${about(event)} First to ${points === 'normal' ? 7 : points}.</p>${icons(changesOf(event.custom), 'holiday')}
+      <p>${about(event)} First to ${points === 'normal' ? 7 : points}.</p>${icons(changesOf(event.custom))}
       <p class="prize">${giftOf(event.cosmetic)}<span>${has ? `You’ve earned the <b>${item(event.cosmetic)}</b>. Turn it on or off in the settings.` : `Finish a match, win or lose, to earn the <b>${item(event.cosmetic)}</b>.`}</span></p>
       <div class="ways plain">${opponents(waiting !== null, waiting ? ['Find a player', `${waiting === 1 ? 'Somebody is' : `${waiting} players are`} waiting for you`] : undefined)}
       </div>${waiting === null ? `

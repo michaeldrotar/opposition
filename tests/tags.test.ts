@@ -1,18 +1,21 @@
 import { expect, it } from 'vitest'
 import { changesOf } from '../src/core/custom'
-import { icons, saidOf } from '../src/play/tags'
+import { icons, rowsOf } from '../src/play/tags'
 
-/** The names on each row. */
-const rows = (custom: string) => icons(changesOf(custom)).split('role="group"').slice(1).map((row) => [...row.matchAll(/data-name="([^"]+)"/g)].map(([, name]) => name))
+/** What a screen reader says for each icon, row by row. */
+const rows = (custom: string) => rowsOf(changesOf(custom)).split('role="group"').slice(1).map((row) => [...row.matchAll(/role="img" aria-label="([^"]+)"/g)].map(([, label]) => label))
+const names = (custom: string) => rows(custom).map((row) => row.map((label) => label.split('.')[0]))
 
 it('shows the rules of the game on one row and the anomalies on the next, always in the same order', () => {
-  expect(rows('stars:twin, boosts:0, light:ball, points:9')).toEqual([['First to 9', 'No boosts'], ['Twin wells', 'Long night']])
-})
-it('tells a screen reader once what an icon means, if its name does not', () => {
-  const [, about] = icons(changesOf('points:9, boosts:0')).match(/aria-label="No boosts\. ([^"]+)"/)!
-  expect(icons(changesOf('points:9, boosts:0'))).toContain('aria-label="First to 9."')
-  expect(saidOf(changesOf('points:9, boosts:0'))).toBe(`First to 9. No boosts. ${about}`)
+  expect(names('stars:twin, boosts:0, light:ball, points:9')).toEqual([['First to 9', 'No boosts'], ['Twin wells', 'Long night']])
 })
 it('leaves out a row without any', () => {
-  expect([rows('ball:135'), rows('stars:twin'), rows('')]).toEqual([[['Fast ball']], [['Twin wells']], []])
+  expect([names('ball:135'), names('stars:twin'), icons(changesOf(''))]).toEqual([[['Fast ball']], [['Twin wells']], ''])
+})
+it('lists the same names and texts in the details, which are closed at first', () => {
+  const details = icons(changesOf('stars:twin, points:9, boosts:0'))
+  const listed = [...details.matchAll(/<b>([^<]+)<\/b>(?: <small>([^<]+)<\/small>)?/g)].map(([, name, about]) => (about ? `${name}. ${about}` : `${name}.`))
+  expect(listed).toEqual(rows('stars:twin, points:9, boosts:0').flat())
+  expect(listed[0]).toBe('First to 9.')
+  expect(details).toContain('hidden')
 })

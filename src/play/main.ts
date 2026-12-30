@@ -27,15 +27,17 @@ import { Hands, type Means } from './hands'
 import { earns, holidayButtons, holidayScreen, prize } from './holidays'
 import { PAUSE, PLAY } from './icons'
 import { Keeper, storage } from './keeper'
+import { Details } from './details'
 import { filterForm, fits, sift, siftedBy } from './filter'
 import { alike, leaves, named, opens, stands, waits, type Lobby, type Stage } from './lobbies'
 import { opponents } from './opponents'
+import type { Way as Step } from './focus'
 import { Pad } from './pad'
 import { paddles } from './paddles'
 import { pausing } from './pausing'
 import { intro, press, rulesForm, sameCourt, slide } from './rules'
 import { picks, starred, used, type Shelf } from './shelf'
-import { fit, icons, nameIcons, namesOf } from './tags'
+import { icons, namesOf, rowsOf } from './tags'
 import { about, teaser, weeklyScreen } from './weekly'
 import './style.css'
 
@@ -75,10 +77,12 @@ const CONTROLS: Record<'touch' | 'desk', [what: string, how: string][]> = {
   touch: [['Move', 'Drag anywhere'], ['Boost', 'Tap the Boost button']],
   desk: [['Move', 'Mouse or arrow keys'], ['Boost', 'Click or Space'], ['Pause', 'Esc'], ['Sound', 'M']],
 }
+/** Those of the menus, as a controller has them too. */
+const KEYS: [what: string, how: string][] = [['Select', '<kbd>Enter</kbd>'], ['Back', '<kbd>Esc</kbd>'], ['Details', '<kbd>I</kbd>']]
 const list = (controls: [what: string, how: string][]) => controls.map(([what, how]) => `<div><dt>${what}</dt><dd>${how}</dd></div>`).join('')
 
 $('ui').innerHTML = `
-  <header id="bar"><div id="who"></div><dl id="legend">${list(CONTROLS.desk)}</dl><div id="search"><i></i><p id="stands" role="status"></p><time id="since"></time><button data-do="lobby" aria-labelledby="stands" title="Show lobby" hidden></button></div><div class="tools"><button id="mute" class="icon"></button><button id="stop" class="icon"></button><button id="gear" class="icon" aria-label="Settings" title="Settings">${ICON.gear}</button></div></header>
+  <header id="bar"><div id="who"></div><div id="row"><dl id="legend"></dl><button id="details" aria-label="Details" aria-pressed="false" hidden></button></div><div id="search"><i></i><p id="stands" role="status"></p><time id="since"></time><button data-do="lobby" aria-labelledby="stands" title="Show lobby" hidden></button></div><div class="tools"><button id="mute" class="icon"></button><button id="stop" class="icon"></button><button id="gear" class="icon" aria-label="Settings" title="Settings">${ICON.gear}</button></div></header>
   <p id="hint" role="status"></p>
   <div id="count" role="status"></div>
   <button id="boost" aria-label="Boost"><i></i><span>Boost</span></button>
@@ -203,15 +207,20 @@ function start() {
     back: () => escape(),
     pause: () => { if (mode === 'play' || mode === 'pause') escape() },
     settings: () => $('gear').click(),
-    explain: () => tips.explain(),
+    details: () => details.toggle(),
     lost: () => { if (mode === 'play' && ending <= 0 && (online?.duel?.canPause ?? true)) hold() },
   })
+  const details = new Details($('sheet'), $('details'))
   /** The controls for what is in use, wherever they are listed. */
-  const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? Object.values(pad.controls()).flat() : CONTROLS[touch ? 'touch' : 'desk'])
+  const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? Object.values(pad.controls()).flat() : touch ? CONTROLS.touch : [...CONTROLS.desk, ['Details', 'I']])
+  /** Whether the focus is what the player goes by, instead of a pointer. */
+  const focused = () => hands.means === 'keys' || hands.means === 'pad'
   function legend() {
     const on = hands.means === 'pad'
     document.body.classList.toggle('pad', on)
-    $('legend').innerHTML = list(on ? pad.controls()[mode === 'play' ? 'pad' : 'menu'] : CONTROLS.desk)
+    const [select, goes, more] = on ? pad.controls().menu : KEYS
+    $('legend').innerHTML = list(mode === 'play' ? (on ? pad.controls().pad : CONTROLS.desk) : !focused() ? [] : mode === 'home' && !inSettings ? [select] : [select, goes])
+    $('details').innerHTML = `Details${hands.means === 'touch' ? '' : more[1]}<i></i>`
     // Nothing else on the screen changes, because a finger may be on it.
     const keys = document.querySelector('.keys')
     if (keys) keys.innerHTML = controls(touchy())
@@ -275,7 +284,6 @@ function start() {
   let painted = ''
   /** How to find a button or a link again once the screen has been filled in anew. */
   const spotOf = (el?: Element | null) => {
-    if (el?.closest('.icons')) return `[id="${el.id}"]`
     const { do: act, join, week, holiday } = (el as HTMLElement | null)?.dataset ?? {}
     return act ? `[data-do="${act}"]` : week ? `[data-week="${week}"]` : holiday ? `[data-holiday="${holiday}"]` : join ? `[data-join="${join}"]` : el instanceof HTMLAnchorElement ? `[href="${el.getAttribute('href')}"]` : null
   }
@@ -297,14 +305,20 @@ function start() {
     if (!fresh && html === painted) return
     painted = html
     const at = fresh ? null : spotOf(document.activeElement)
-    const top = sheet.scrollTop
+    // The entry that had the focus, by its place in the list.
+    const entries = () => [...sheet.querySelectorAll('.entry')]
+    const nth = entries().indexOf(document.activeElement?.closest('.entry')!)
     const typing = document.activeElement?.id === 'code'
     const typed = document.querySelector<HTMLInputElement>('#code')
-    tips.during(() => {
-      sheet.innerHTML = html
-      fit(sheet)
-    }, !fresh)
-    sheet.scrollTop = fresh ? 0 : top
+    const fill = () => { sheet.innerHTML = html }
+    if (fresh) details.forget()
+    if (!fresh && details.on && entries().length) details.hold(() => (at && sheet.querySelector(at)) || details.card, fill)
+    else {
+      const top = fresh ? 0 : sheet.scrollTop
+      fill()
+      details.update()
+      sheet.scrollTop = top
+    }
     const input = document.querySelector<HTMLInputElement>('#code')
     if (typed && input && !fresh) {
       input.value = typed.value
@@ -312,7 +326,9 @@ function start() {
     }
     // Whoever is at the buttons above the screen stays there.
     if (!fresh && $('bar').contains(document.activeElement)) return
-    if (html) ((at && sheet.querySelector<HTMLElement>(at)) || (sheet.querySelector<HTMLElement>('[data-first]') ?? sheet)).focus({ preventScroll: mode === 'bots' || !fresh, focusVisible: hands.means === 'keys' } as FocusOptions)
+    // If an entry is gone, the focus goes on from the one that took its place.
+    const next = focused() && nth >= 0 ? entries().slice(0, nth + 1).at(-1)?.querySelector('button') : null
+    if (html) ((at && sheet.querySelector<HTMLElement>(at)) || next || (sheet.querySelector<HTMLElement>('[data-first]') ?? sheet)).focus({ preventScroll: mode === 'bots' || !fresh, focusVisible: hands.means === 'keys' } as FocusOptions)
     else (document.activeElement as HTMLElement | null)?.blur()
   }
 
@@ -433,11 +449,11 @@ function start() {
     </section>`
   /** The lists that are shown in full. */
   const opened = new Set<string>()
-  /** What a game changes about the rules. `id` tells the games on a screen apart. */
-  const chips = (custom = '', sort?: GameMode, week?: number, id = 'game') => {
+  /** What a game changes about the rules. */
+  const chips = (custom = '', sort?: GameMode, week?: number) => {
     const rule = ruleOf(sort, custom, week)
     const of = sort === 'holiday' ? holidayOf(custom)?.season : `${isPast(week) ? 'Past weekly' : 'Weekly'} challenge`
-    return `${sort ? `<span class="chips"><span>${of}</span>${rule && rule.name !== of ? `<span>${rule.name}</span>` : ''}</span>` : ''}${custom ? icons(changesOf(custom), id) : ''}`
+    return `${sort ? `<span class="chips"><span>${of}</span>${rule && rule.name !== of ? `<span>${rule.name}</span>` : ''}</span>` : ''}${custom ? icons(changesOf(custom)) : ''}`
   }
   const rules = () => `
     <section class="card menu rules">${back}
@@ -551,11 +567,11 @@ function start() {
     <section class="card menu">${back}
       <h2>Custom</h2>
       <div class="ways"><button data-do="custom" data-first class="main">${ICON.add}<b>Create a game</b><small>Choose the rules, then open it to anybody or a friend</small></button></div>
-      <h3 class="title games">Open games<span role="status">${filter && open.length ? `${list.length} of ${open.length}` : list.length ? `${list.length} to join` : ''}</span></h3>
-      ${own ? `<div class="ranks"><div class="game own" style="--c:${colorOf(saved.name)};--s:16px"><button data-do="lobby" aria-label="Your lobby: ${namesOf(changesOf(hosted))}. ${closed}"><i></i><b>${saved.name}</b><em>Your lobby</em></button>${closed && `<p>${closed}</p>`}${chips(hosted, undefined, undefined, 'own')}</div></div>` : ''}
-      ${filter || open.length ? `<div class="sift">${filter ? '<b>Only games with</b>' : ''}${open.length ? `<button data-do="filter">${ICON.filter}${filter ? 'Change' : 'Filter'}</button>` : ''}${filter ? `${nothing ? '' : '<button data-do="clear" class="link">Clear</button>'}${icons(siftedBy(filter), 'filter')}` : ''}</div>` : ''}
+      <h3 class="title games">Open games<span role="status">${filter && open.length ? `${list.length} of ${open.length}` : list.length ? `${list.length} to join` : ''}</span><span class="cue">Select one for its details</span></h3>
+      ${own ? `<div class="ranks"><div data-card="own" class="game entry own" style="--c:${colorOf(saved.name)};--s:16px"><button data-do="lobby" aria-label="Your lobby: ${namesOf(changesOf(hosted))}. ${closed}"><i></i><b>${saved.name}</b></button><button data-do="lobby" class="act" tabindex="-1">Your lobby</button>${closed && `<p>${closed}</p>`}${chips(hosted)}</div></div>` : ''}
+      ${filter || open.length ? `<div class="sift">${filter ? '<b>Only games with</b>' : ''}${open.length ? `<button data-do="filter">${ICON.filter}${filter ? 'Change' : 'Filter'}</button>` : ''}${filter ? `${nothing ? '' : '<button data-do="clear" class="link">Clear</button>'}<div class="icons">${rowsOf(siftedBy(filter))}</div>` : ''}</div>` : ''}
       <div role="status">${nothing ? `<div class="nothing">${ICON.filter}<b>Sorry, no ${own ? 'other ' : ''}games match your filter</b><div class="row"><button data-do="clear" class="main">Clear the filter</button><button data-do="make">Set up a game like this</button></div><p>It opens the form with your filter’s settings filled in.</p></div>` : `<p>${none}</p>`}</div>
-      <div class="ranks">${list.map((g) => `<div class="game" style="--c:${colorOf(g.name)};--s:16px"><button data-join="${g.id}" aria-label="Join ${g.name}: ${namesOf(changesOf(g.custom))}"><i></i><b>${g.name}</b><em>Join</em></button>${chips(g.custom, undefined, undefined, g.id)}</div>`).join('')}</div>
+      <div class="ranks">${list.map((g) => `<div data-card="${g.id}" class="game entry" style="--c:${colorOf(g.name)};--s:16px"><button data-join="${g.id}" aria-label="Join ${g.name}: ${namesOf(changesOf(g.custom))}"><i></i><b>${g.name}</b></button><button data-join="${g.id}" class="act" tabindex="-1" aria-label="Join ${g.name}">Join</button>${chips(g.custom)}</div>`).join('')}</div>
     </section>`
   }
   const entering = () => `
@@ -1049,7 +1065,9 @@ function start() {
     else if (mode === 'weekly' && past !== undefined) {
       const spot = `[data-week="${past}"]`
       does.weekly()
-      $('sheet').querySelector<HTMLElement>(spot)?.focus()
+      const button = $('sheet').querySelector<HTMLElement>(spot)
+      button?.focus()
+      details.choose(button?.parentElement)
     }
     else if (mode !== 'home') does.home()
   }
@@ -1186,6 +1204,12 @@ function start() {
       part(link.dataset.goal!, () => { quit(); location.assign(link.href) })
     }
     if (!b) return
+    // While the details are on, pressing a card selects it, and only a saved game does more. A click of a key or a controller has no `detail`, and their focus has selected the card already.
+    if (details.on && e.detail && b.matches('.entry > :first-child')) {
+      details.choose(b.parentElement)
+      details.show(b)
+      if (!b.closest('.kept')) return
+    }
     if (b.dataset.level) begin(+b.dataset.level)
     else if (b.dataset.join) { const game = games?.find((g) => g.id === b.dataset.join); if (game) joinGame(game, 'online') }
     else if (b.dataset.week) openWeek(+b.dataset.week)
@@ -1193,8 +1217,13 @@ function start() {
     else if (b.dataset.do?.includes(':')) turn(b.dataset.do)
     else if (b.dataset.do) does[b.dataset.do]()
   })
-  const tips = nameIcons($('ui'), '.game, .kept > div, .past > *', () => `<p class="how">${hands.means === 'pad' ? pad.controls().menu[2][1] : '<kbd>I</kbd>'} What each one does</p>`)
-  new ResizeObserver(() => fit($('sheet'))).observe($('sheet'))
+  // With keys or a controller, whatever has the focus is selected. With a pointer, a card stays selected until another one is pressed.
+  $('sheet').addEventListener('focusin', ({ target }) => { if (focused()) details.choose((target as Element).closest<HTMLElement>('.entry')) })
+  // The focus stays where it is.
+  $('details').addEventListener('mousedown', (e) => e.preventDefault())
+  $('details').addEventListener('click', () => details.toggle())
+  new ResizeObserver(() => details.update()).observe($('sheet'))
+  addEventListener('resize', () => $('sheet').removeAttribute('style'))
   $('ui').addEventListener('input', ({ target }) => {
     if (!(target instanceof HTMLInputElement) || target.type !== 'range') return
     choose(slide(target, form))
@@ -1218,11 +1247,12 @@ function start() {
   $('gear').onclick = () => (inSettings ? goBack : does.settings)()
   $('mute').onclick = () => { set({ sound: !saved.sound }); $('mute').blur() }
 
+  const WAYS: Record<string, Step> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' }
   const escape = () => { if (mode === 'pause' && !inSettings) does.resume(); else goBack() }
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown'].includes(e.code))) return
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLInputElement && !['Escape', 'ArrowUp', 'ArrowDown', ...(e.target.type === 'range' ? ['KeyI'] : [])].includes(e.code))) return
     if (e.code === 'KeyM') return $('mute').click()
-    if (e.code === 'KeyI' && mode !== 'play') return tips.explain()
+    if (e.code === 'KeyI' && mode !== 'play' && !e.repeat) return details.toggle()
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (e.repeat) return
       if (e.code === 'Escape') escape()
@@ -1234,12 +1264,10 @@ function start() {
       if (hands.key(e.code, true, e.repeat)) e.preventDefault()
       return
     }
-    // In menus the arrows go from button to button. Those to the sides also stop at each icon.
-    const step = ['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(e.code) ? 1 : ['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code) ? -1 : 0
-    if (!step) return
-    const all = [...document.querySelectorAll<HTMLElement>(mode === 'replay' && !inSettings ? '#film button' : `#sheet :is(button, a, input${['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code) ? ', .icons [id]:not([hidden])' : ', .icons :focus'})`)]
-    const i = all.indexOf(document.activeElement as HTMLElement)
-    all[(i < 0 ? (step > 0 ? 0 : -1) + all.length : i + step + all.length) % all.length]?.focus()
+    // In menus these keys do what the d-pad of a controller does.
+    const way = WAYS[e.code]
+    if (!way) return
+    pad.focus.go(way)
     e.preventDefault()
   })
   addEventListener('popstate', () => { if (!history.state?.inside) goBack() })
