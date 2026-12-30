@@ -1,6 +1,7 @@
 import { randoms } from './core/sim'
 import type { Cosmetic } from './core/holidays'
 import { rose, valentine } from './art-valentines'
+import { scene as christmas } from './art/christmas'
 import * as easter from './art/easter'
 import { RAINBOW_GIFT, RAINBOW_SCENE } from './art/st-patricks'
 
@@ -19,7 +20,6 @@ const bat = (x: number, y: number, k: number) => `<path transform="translate(${x
 const leaf = (x: number, y: number, k: number, turn: number, color: string) => `<path transform="translate(${x} ${y}) rotate(${turn}) scale(${k})" d="M0 12L.8 4L6 5L5 2.500L10-1.500L8-2.500L8.500-5.500L5-4.500L4-6L2-3.500L2.500-9L0-12L-2.500-9L-2-3.500L-4-6L-5-4.500L-8.500-5.500L-8-2.500L-10-1.500L-5 2.500L-6 5L-.8 4Z" fill="${color}"/>`
 /** Fruit with a stalk and a leaf. `more` is whatever else belongs to it. */
 const fruit = (x: number, y: number, r: number, color: string, more = '') => `<g transform="translate(${x} ${y}) scale(${r / 10})"><path d="M0-9Q1-13 3-14" stroke="#5d7a2c" stroke-width="1.600" fill="none"/><path d="M2-12Q8-17 12-12Q7-8 2-12" fill="#8fb548"/><circle r="10" fill="${color}"/><circle cx="-3.500" cy="-3.500" r="2" fill="#fff" opacity=".7"/>${more}</g>`
-const fir = (x: number, y: number, k: number) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0-40L11-24H6L15-11H8L19 3H-19L-8-11H-15L-6-24H-11ZM-3 3H3V9H-3Z" fill="#0c2f33"/>`
 
 /** Wide and low, with room for words on the left. */
 const SCENES: Record<Cosmetic, string> = {
@@ -27,9 +27,7 @@ const SCENES: Record<Cosmetic, string> = {
     `<defs><radialGradient id="corona"><stop offset=".5" stop-color="#ffdf9e"/><stop offset=".58" stop-color="#ff9a35"/><stop offset=".74" stop-color="#d8430f" stop-opacity=".6"/><stop offset="1" stop-color="#8a1c05" stop-opacity="0"/></radialGradient><linearGradient id="dusk"><stop stop-color="#2a0a05"/><stop offset="1" stop-color="#7a240a"/></linearGradient></defs><rect width="480" height="120" fill="url(#dusk)"/>` +
     dots(26, '#ffb65c', 1.1) + `<circle cx="396" cy="56" r="88" fill="url(#corona)"/><circle cx="396" cy="56" r="45" fill="#080201"/>` +
     bat(300, 30, 0.8) + bat(452, 22, 0.6) + bat(330, 74, 0.5) + `<path d="M0 120V112Q60 104 130 112T270 108T400 113T480 104V120Z" fill="#0b0302"/>`,
-  aurora:
-    `<defs><linearGradient id="night" x2="0" y2="1"><stop stop-color="#071a3a"/><stop offset="1" stop-color="#1f5b7d"/></linearGradient><linearGradient id="side"><stop offset=".3" stop-color="#000"/><stop offset=".65" stop-color="#fff"/></linearGradient><linearGradient id="curtain" x2="0" y2="1"><stop stop-color="#a47bff" stop-opacity="0"/><stop offset=".5" stop-color="#7f8cff" stop-opacity=".55"/><stop offset="1" stop-color="#4dffc3"/></linearGradient></defs><rect width="480" height="120" fill="url(#night)"/><mask id="fades"><rect width="480" height="120" fill="url(#side)"/></mask><g mask="url(#fades)"><path d="M130 14C240-10 270 30 330 6S430 14 480-6V46C430 66 400 42 340 58S250 34 130 62Z" fill="url(#curtain)" opacity=".8"/><path d="M130 40C310 12 350 44 400 24S460 32 480 22V66C450 78 400 62 360 78S300 60 130 80Z" fill="url(#curtain)" opacity=".6"/></g>` +
-    fir(420, 100, 1.05) + fir(452, 104, 0.75) + fir(388, 104, 0.6) + `<path d="M0 108C70 96 150 112 240 102S390 94 480 104V120H0Z" fill="#f1f8ff"/><path d="M0 116C120 106 260 120 480 112V120H0Z" fill="#bfdcf0"/>` + dots(46, '#fff', 1.7, 104),
+  aurora: christmas(dots(46, '#fff', 1.7, 104)),
   firework:
     `<defs><linearGradient id="late" x2="1" y2="1"><stop stop-color="#0a0a2a"/><stop offset="1" stop-color="#321048"/></linearGradient></defs><rect width="480" height="120" fill="url(#late)"/>` +
     dots(30, '#fff', 0.8) + rays(404, 48, 46, 20, '#ffd46b') + rays(322, 34, 26, 16, '#ff7fc4') + rays(456, 92, 24, 16, '#5cf0e0') + rays(340, 90, 17, 12, '#a99bff'),

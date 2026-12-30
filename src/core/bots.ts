@@ -1,5 +1,6 @@
 import { gapOf, PAIR } from './pair'
 import { appetite, yieldOf } from './harvest'
+import { BIG } from './snowball'
 import { DASH, DIM, FACE, lightOn, randoms, TICK, trace, W, type Ball, type Input, type Match, type ShotKind } from './sim'
 import { STARS, type Star } from './stars'
 
@@ -50,9 +51,11 @@ export const [FIRST, LAST] = [LEVELS[0], LEVELS.at(-1)!].map(({ label }) => labe
 /** What a shot is worth that an egg sends back, and what an egg is that it opens, as far from the other paddle. */
 const RETURN = 0.1
 const HATCH = 0.2
+/** How big a snowball is, as a share of the biggest, before the better ones spend a boost on it. */
+const RIPE = 0.7
 
 interface Plan { ball: Ball; kind: ShotKind; m: number; off: number; err: number; from: number; save: boolean }
-interface Landing { y: number; dy: number; t: number; turn?: number; dir?: 1 | -1 }
+interface Landing { y: number; dy: number; t: number; turn?: number; dir?: 1 | -1; r?: number }
 /** What it saw of a ball, and when: the ball as it was, where it will land, and what that depends on. */
 interface Sight { ball: Ball; sky: Match['sky']; land: Landing; seen: number; by: unknown[]; straight?: number }
 
@@ -159,7 +162,10 @@ export class Bot {
     const r = this.rnd
     const me = g.p[this.side]
     let kind: ShotKind = r() < l.spin ? (r() < 0.55 ? 'curl' : 'cut') : 'set'
-    if (me.charge >= 1 && r() < l.attack) kind = r() < 0.55 ? 'comet' : 'stall'
+    // The better ones keep a boost until there is much snow to knock off.
+    const size = g.sky.snow ? Math.max(0, land.r ?? 0) : 0
+    const attack = g.sky.snow && size < RIPE * BIG ? l.attack * (1 - l.aim) : l.attack
+    if (me.charge >= 1 && r() < attack) kind = r() < 0.55 ? 'comet' : 'stall'
     const along = land.dy >= 0 ? 1 : -1
     const m = kind === 'set' ? 0 : kind === 'cut' || kind === 'stall' ? -along : along
     // The rainbow, where it will be by then.
@@ -173,7 +179,7 @@ export class Bot {
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
       const path: [number, number][] | undefined = wants ? [] : undefined
-      const { y: to, dir, t, opens } = trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r), false, path, g.well, sky)
+      const { y: to, dir, t, opens } = trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, g.sky.snow ? (kind === 'comet' || kind === 'stall' ? 0 : size) : ball.r), false, path, g.well, sky)
       // One that comes back is no danger to the other player, but one that opens an egg helps.
       const d = ((dir === this.home && !bow ? RETURN : Math.abs(to - this.across)) + HATCH * opens) * l.aim + r() * 0.7 * (1 - l.aim) + (path ? wants * yieldOf(g.crop, g.rally + 1, ball.load, path) : 0)
       if (bow) worth.push([o, d + (dir === this.home ? -TRAP : -SOON * t) * l.aim])

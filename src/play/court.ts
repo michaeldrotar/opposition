@@ -5,12 +5,14 @@ import { FACE, lightOn, SUN, W, type Ball, type Match, type MatchEvent, type Pla
 import { gapOf } from '../core/pair'
 import { BOW, END } from '../core/moonbow'
 import { KINDS, POWERUPS, type MoteKind } from '../core/powerups'
+import { BIG } from '../core/snowball'
 import type { Cosmetic } from '../core/holidays'
 import { Fireworks } from './fireworks'
 import { Harvest, Leaves, WHEAT } from './harvest'
 import { Hazards } from './hazards'
 import { Bounces, laneOf, Moonbow, ridden } from './moonbow'
 import { Skies } from './skies'
+import { Snowball } from './snowball'
 import { apart, bond, farewell, GOLD, harmony, ROSE, Roses, tint } from './valentines'
 import { Starlings } from './starlings'
 import { aurora, corona, sparks } from './wear'
@@ -56,6 +58,7 @@ export class Court {
   wears: Partial<Record<Cosmetic, boolean>> = {}
   private fireworks = new Fireworks()
   private skies = new Skies()
+  private snowball = new Snowball()
   private hazards = new Hazards()
   private roses = new Roses()
   private harvest = new Harvest()
@@ -101,6 +104,7 @@ export class Court {
     this.dust.list = []
     this.fireworks.clear()
     this.skies.clear()
+    this.snowball.clear()
     this.hazards.clear()
     this.roses.clear()
     this.harvest.clear()
@@ -134,8 +138,10 @@ export class Court {
         this.dust.burst(wx, wy, strong ? 46 : 16, strong ? 0.9 : 0.5, 0.004, c, 0.9, away - 1.1, 2.2)
         this.flash[e.who] = strong ? 1.8 : 1
         this.say(SHOTS[e.kind].name, x * 0.84, e.y - 0.05, mix(SHOT[e.kind], WHITE, 0.25), strong ? 22 : 16)
+        if (e.shed) this.snowball.burst(wx, wy, e.shed / BIG, away, quiet ? null : s, pan)
         if (this.wears.rose && !e.who) this.roses.open(e.x * 0.97, e.y)
         if (quiet) continue
+        if (m.terms.snow && !e.shed) this.snowball.crunch(s, m.balls.at(-1), pan)
         if (m.terms.pair && m.balls.some((b) => b.turn !== undefined)) harmony(s, pan)
         if (m.terms.fireworks) this.fireworks.boom(s, e.rally, pan)
         s.reply(e.who === 0, Math.min(4, Math.floor(e.rally / 6)), { vol: e.who ? 0.32 : 0.5, pan })
@@ -147,6 +153,7 @@ export class Court {
         this.ripples.push({ x: e.x, side: Math.sign(e.y), t: 0 })
         if (this.wears.rainbow && m.rally && m.balls.some((b) => b.dir > 0 && !b.loose && Math.abs(b.x - e.x) < 0.08)) this.bounces.add(e.x, e.y)
         if (!quiet) s.note(-3, { vol: 0.16, pan, dur: 0.7 })
+        if (!quiet && m.terms.snow) this.snowball.crunch(s, m.balls[0], pan, 0.2)
       } else if (e.type === 'mote') {
         this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
         if (m.hides(e)) this.skies.flare(e.x, e.y, MOTE[e.kind])
@@ -200,6 +207,7 @@ export class Court {
     this.fireworks.update(dt)
     this.late = m.winner === null ? 0 : this.late + dt / TICK
     this.skies.update(m, dt)
+    this.snowball.update(m, (x, y) => this.X(x, y), (x, y) => this.Y(x, y), dt)
     this.hazards.update(dt)
     this.roses.update(dt)
     const balls = m.balls.flatMap(apart)
@@ -271,7 +279,9 @@ export class Court {
     const who = this.marker ? 0 : null
     const lamps = night ? m.lamps(who, k + this.late) : []
     const light = (x: number, y: number) => 1 - dusk + dusk * (night ? lightOn(lamps, x, y) : 0)
-    g.shade(NEBULA, [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], [this.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], [...this.you, (0.25 + this.flash[0]) * dim], [...this.foe, (0.25 + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
+    // Between the flakes, only what matters should move, so the clouds are dark there and hardly show.
+    const [clouds, sides] = m.terms.snow ? [[0.05, 0.1, 0.24, 0.3 * dim], 0.08] : [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], 0.25]
+    g.shade(NEBULA, [clouds, [this.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], [...this.you, (sides + this.flash[0]) * dim], [...this.foe, (sides + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
     this.fireworks.draw(g, X, Y, m, k + this.late)
     this.skies.snow(g, X, Y)
     this.roses.draw(g, X, Y)
@@ -369,10 +379,11 @@ export class Court {
         if (this.wears.meteor) sparks(g, clear, 0.0135 + b.r, seen, a)
       }
       if (trail && m.terms.runaway && !b.loose) this.hazards.heat(g, trail.pts, 0.0135 + b.r, clamp((b.quick / m.terms.pace - 1) / m.terms.cap), a)
-      trail?.draw(g, ((strong ? 0.015 : 0.011) + b.r * 0.8) * (m.terms.perseids && b.loose ? 1.5 : 1), c, (strong ? 0.9 : 0.6) * seen)
+      trail?.draw(g, ((strong ? 0.015 : 0.011) + (m.terms.snow ? 0 : b.r * 0.8)) * (m.terms.perseids && b.loose ? 1.5 : 1), c, (strong ? 0.9 : 0.6) * seen)
       // Out on one side, it is already coming in on the other.
       const ys = open && Math.abs(y) > W - 0.03 ? [y, y - Math.sign(y) * 2 * W] : [y]
-      for (const v of ys) g.disc(X(x, v), Y(x, v), 0.0135 + b.r, scale(mix(c, WHITE, b.loose ? 0.2 : 0.55), 1.5), a, strong ? 0.15 : 0.1, 0.5)
+      for (const v of ys) g.disc(X(x, v), Y(x, v), 0.0135 + b.r, scale(mix(c, WHITE, b.loose ? 0.2 : 0.55), 1.5), a, strong ? 0.15 : 0.1, m.terms.snow ? 0.5 * (1 - 0.7 * clamp(b.r / BIG)) : 0.5)
+      if (m.terms.snow) this.snowball.ball(g, b, X(x, y), Y(x, y), X(b.dx, b.dy), Y(b.dx, b.dy), a)
       if (b.ride && m.rally) ridden(g, (trail?.pts ?? []).filter((p) => (this.tall ? -p.y : p.x) * b.dir > -END - BOW), X(x, y), Y(x, y), 0.0135 + b.r, laneOf(b.ride.lane), a)
     }
     for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
@@ -404,6 +415,7 @@ export class Court {
       g.line(X(-FACE - 0.05, t - 0.012), Y(-FACE - 0.05, t - 0.012), X(-FACE - 0.05, t + 0.012), Y(-FACE - 0.05, t + 0.012), 0.002, this.you, 0.7)
     }
     if (!m.moon) this.dust.draw(g)
+    this.snowball.dust(g)
     if (m.twist && m.wait > 0) this.announce(g, m)
     for (const s of this.says) g.text(s.text, X(s.x, s.y), Y(s.x, s.y) - s.t * 0.05, s.size, s.c, 1 - ease(clamp((s.t - 0.6) / 0.5)), 'center', 500)
     g.alpha = 1
@@ -430,7 +442,7 @@ export class Court {
       // Bolder where it shines through the moon.
       path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), m.hides({ x, y }) ? 0.0042 : 0.0024, guide, (m.hides({ x, y }) ? 0.4 : 0.14) + 0.36 * (i / path.length)) })
       // One for each of two that circle each other.
-      if (l.dir < 0) for (const gap of l.turn === undefined ? [0] : [gapOf(l.turn), -gapOf(l.turn)]) g.ring(X(-FACE, l.y + gap), Y(-FACE, l.y + gap), 0.026, 0.0016, guide, 0.75)
+      if (l.dir < 0) for (const gap of l.turn === undefined ? [0] : [gapOf(l.turn), -gapOf(l.turn)]) g.ring(X(-FACE, l.y + gap), Y(-FACE, l.y + gap), 0.026 + Math.max(0, l.r), 0.0016, guide, 0.75)
     }
   }
 

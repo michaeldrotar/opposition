@@ -335,7 +335,7 @@ body:not(.lobby) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 
 /* A holiday that is on. Its button and the top of its screen have a picture and a colour of their own, and its other screens the colour. */
 [data-holiday='halloween'] { --tint: #ffab5e; }
-[data-holiday='christmas'] { --tint: #7ff0d2; }
+[data-holiday='christmas'] { --tint: #a6cfff; }
 [data-holiday='new-year'] { --tint: #ffd46b; }
 [data-holiday='perseids'] { --tint: #cbbcff; }
 [data-holiday='valentines'] { --tint: #ff9db4; }
