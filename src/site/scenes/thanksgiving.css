@@ -1,4 +1,4 @@
-/* Harvest: everything is on a round table, and the name follows its edge. */
+/* Harvest: the words are sewn on the nearest field of a quilt, and the name follows its edge. */
 .thanksgiving {
   --go: #14505a;
   --on: #fff;
@@ -9,12 +9,13 @@
   justify-items: center;
   color: #3b1a1c;
 }
-/* The room above it is for the sky and the dishes. */
-.thanksgiving .sign {
+/* The room above it is for the rally. */
+.thanksgiving .title {
   display: grid;
   justify-items: center;
-  width: clamp(420px, min(56vw, 84vh), 860px);
-  margin-top: clamp(236px, 34vh, 400px);
+  --wide: clamp(400px, min(48vw, 74svh), 800px);
+  width: var(--wide);
+  margin-top: clamp(210px, 100svh - 280px - 0.356 * var(--wide), 580px);
 }
 .thanksgiving h2 {
   width: 100%;
@@ -84,7 +85,11 @@
   inset: clamp(92px, 13vh, 150px) 0 auto;
   margin: 0 auto;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1000px) and (min-height: 501px) {
+  /* The words are in two rows. */
+  .thanksgiving .title {
+    margin-top: clamp(150px, 100svh - 400px - 0.356 * var(--wide), 580px);
+  }
   .thanksgiving .words {
     grid-template-columns: 1fr 1fr;
   }
@@ -92,8 +97,22 @@
     grid-area: 2 / 1 / auto / span 2;
   }
 }
+/* On a phone on its side. */
+@media (max-height: 500px) and (min-width: 701px) {
+  .thanksgiving .title {
+    width: 270px;
+    margin-top: 118px;
+  }
+  .thanksgiving .words {
+    gap: 24px;
+    width: 92vw;
+  }
+  .thanksgiving :is(.twist, .win) {
+    font-size: 14px;
+  }
+}
 @media (max-width: 700px) {
-  .thanksgiving .sign {
+  .thanksgiving .title {
     width: min(92vw, 420px);
     margin-top: clamp(200px, 34svh, 330px);
   }

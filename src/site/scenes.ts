@@ -5,6 +5,7 @@ import { thanksgiving } from './scenes/thanksgiving'
 import { easter } from './scenes/easter'
 import { moonbow } from './scenes/st-patricks'
 import { firstSnow } from './scenes/first-snow'
+import { calm } from './moving'
 
 /**
  * The first screen while a holiday is on, drawn behind its words: a court from edge to edge,
@@ -15,8 +16,8 @@ export type G = CanvasRenderingContext2D
 export interface Box { x: number; y: number; w: number; h: number }
 /** `box` is where some words of the page are. `tall`: a phone, held upright. */
 export interface View { w: number; h: number; tall: boolean; box: (of: string) => Box; event: Event }
-/** `back` doesn’t move and is drawn once. `still` is the moment to show if nothing may move. `top` is the red, green and blue behind the line at the top, if it isn’t almost black. */
-export interface Scene { still: number; top?: string; back: (g: G, v: View) => void; front: (g: G, v: View, t: number) => void }
+/** `back` doesn’t move and is drawn once. `still` is the moment to show if nothing may move, and `start` the one to play from, if that is another. `top` is the red, green and blue behind the line at the top, if it isn’t almost black. */
+export interface Scene { still: number; start?: number; top?: string; back: (g: G, v: View) => void; front: (g: G, v: View, t: number) => void }
 
 export const TAU = Math.PI * 2
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -661,7 +662,9 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event)
   const g = canvas.getContext('2d')!
   const back = document.createElement('canvas')
   let view: View | undefined
-  let t = scene.still
+  const { still, start = still } = scene
+  let t = calm.matches ? still : start
+  let waiting = start !== still
   let last = 0
   let frame = 0
   function size() {
@@ -697,7 +700,9 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event)
   }
   function step(now: number) {
     frame = requestAnimationFrame(step)
-    t += Math.min(0.05, (now - last) / 1000)
+    // A beginning waits for whoever is still further down.
+    if (waiting) { t = start; waiting = root.getBoundingClientRect().top < root.clientHeight / -4 }
+    else t += Math.min(0.05, (now - last) / 1000)
     last = now
     paint()
   }

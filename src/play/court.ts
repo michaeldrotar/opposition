@@ -8,7 +8,7 @@ import { KINDS, POWERUPS, type MoteKind } from '../core/powerups'
 import { BIG } from '../core/snowball'
 import type { Cosmetic } from '../core/holidays'
 import { Fireworks } from './fireworks'
-import { Harvest, Leaves, WHEAT } from './harvest'
+import { Harvest, LADEN, Leaves, WHEAT } from './harvest'
 import { Hazards } from './hazards'
 import { Bounces, laneOf, Moonbow, ridden } from './moonbow'
 import { Skies } from './skies'
@@ -157,7 +157,8 @@ export class Court {
       } else if (e.type === 'mote') {
         this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
         if (m.hides(e)) this.skies.flare(e.x, e.y, MOTE[e.kind])
-        const { name, told } = POWERUPS[e.kind]
+        const { name } = POWERUPS[e.kind]
+        const told = (m.balls.some((b) => b.load) && LADEN[e.kind]) || POWERUPS[e.kind].told
         this.say(`${name} · ${e.kind === 'charge' && !m.terms.boosts ? 'stamina full' : told}`, ...this.beside(m, e.x, e.y - 0.08), MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
       } else if (e.type === 'gather') {
@@ -287,7 +288,7 @@ export class Court {
     this.roses.draw(g, X, Y)
     this.hazards.draw(g, X, Y, m, k, light)
     this.leaves.draw(g, X, Y)
-    this.harvest.draw(g, X, Y, m)
+    this.harvest.draw(g, X, Y, m, who)
     this.moonbow.draw(g, X, Y, m, k)
     this.bounces.draw(g, X, Y)
 

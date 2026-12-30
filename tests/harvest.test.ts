@@ -71,6 +71,25 @@ describe('a bot', () => {
   })
 })
 
+it('the court hides the fruit of a veiled ball only where it hides the ball', () => {
+  const seen = (dark: boolean, who: 0 | 1, x: number) => {
+    const m = new Match(1, { custom })
+    m.crop = []
+    m.balls = [{ ...shoot(x, 0, 1, 0, 'set', 0), load: 2, dark }]
+    const court = new Harvest()
+    let most = 0
+    const g = new Proxy({ t: 0, disc: (...a: number[]) => { most = Math.max(most, a[4]) } } as object, { get: (o, key) => (o as Record<PropertyKey, unknown>)[key] ?? (() => {}) }) as unknown as Gfx
+    for (const at of [x - 0.2, x]) { Object.assign(m.balls[0], { x: at, px: at }); court.update(m, 1, 1 / 60) }
+    court.draw(g, (x) => x, (_, y) => y, m, who)
+    return most
+  }
+  const usual = seen(false, 0, -0.4)
+  expect([seen(true, 0, -0.4), seen(true, 1, -0.4)]).toEqual([usual, usual])
+  // Past the net, whoever hit it still sees it a little.
+  expect(seen(true, 0, 0.6)).toBeGreaterThan(0)
+  expect(seen(true, 0, 0.6)).toBeLessThan(usual)
+  expect(seen(true, 1, 0.6)).toBe(0)
+})
 it('the court shows what the point is worth while the ball carries something', () => {
   const court = new Harvest()
   const written: string[] = []
