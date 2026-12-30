@@ -1,5 +1,6 @@
 import { Focus, type Way } from './focus'
 import type { Hands } from './hands'
+import { fromStudio } from '../net/studio'
 
 /** The buttons of the standard mapping, by where they are: the four on the right, those on the shoulders, the two in the middle and the d-pad. */
 const BOTTOM = 0, RIGHT = 1, SHOULDERS = [4, 5, 6, 7], VIEW = 8, MENU = 9, DPAD: Record<Way, number> = { up: 12, down: 13, left: 14, right: 15 }
@@ -37,6 +38,13 @@ interface Game {
   /** The controller that was in use is gone. */
   lost: () => void
 }
+let keyboard: Promise<{ openKeyboard(field: HTMLInputElement): Promise<boolean> }> | undefined
+/** The studio’s keyboard for controllers. If it can’t be reached, the next try asks again. */
+const load = () => (keyboard ??= fromStudio<Awaited<NonNullable<typeof keyboard>>>('keyboard/keyboard.js').catch((e) => {
+  keyboard = undefined
+  throw e
+}))
+
 interface State { down: boolean[]; x: number; y: number }
 
 /** A controller: it steers through the player's hands like a key does, and works the menus. */
@@ -52,8 +60,12 @@ export class Pad {
   private again = 0
   /** When something can be selected. */
   private calm = 0
+  /** The keyboard has the controller. */
+  private typing = false
 
-  constructor(private hands: Hands, private game: Game) {}
+  constructor(private hands: Hands, private game: Game) {
+    addEventListener('gamepadconnected', () => void load().catch(() => {}))
+  }
 
   /** What to press, for the lists of controls: in a match and in menus. */
   controls(): Record<'pad' | 'menu', [what: string, how: string][]> {
@@ -71,6 +83,7 @@ export class Pad {
 
   /** Once per frame. Browsers tell nothing about a controller unless they are asked. */
   poll(now: number) {
+    if (this.typing) return
     const { hands, game } = this
     const all = pads()
     const seen = document.hasFocus()
@@ -124,6 +137,14 @@ export class Pad {
     else if (pressed[VIEW]) game.settings()
   }
 
+  /** If the keyboard can't load, the field is sent as it is. */
+  private async type(field: HTMLInputElement) {
+    this.typing = true
+    const done = await load().then((it) => it.openKeyboard(field)).catch(() => true)
+    this.typing = false
+    if (done) field.form?.requestSubmit()
+  }
+
   /** Work the menus. `fresh`: something else was in use so far, and the first press only shows where the focus is. */
   private work(now: number, pressed: boolean[], fresh: boolean) {
     const { focus, used } = this
@@ -137,7 +158,11 @@ export class Pad {
       this.way = way
     }
     if (pressed[back] && !fresh) this.game.back()
-    else if (pressed[select] && !fresh && now >= this.calm) focus.press()
+    else if (pressed[select] && !fresh && now >= this.calm) {
+      const el = document.activeElement
+      if (el instanceof HTMLInputElement && el.type !== 'range') void this.type(el)
+      else focus.press()
+    }
     const scroll = steer(used!.axes[3] ?? 0)
     if (scroll) document.getElementById('sheet')!.scrollTop += scroll * 16
     if (!this.game.playing()) focus.keep()

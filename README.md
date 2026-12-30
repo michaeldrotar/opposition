@@ -45,7 +45,7 @@ Any controller that the browser gives the [standard mapping](https://w3c.github.
 - The further the stick leans, the faster the paddle goes, up to the speed of a key. On an upright court left and right move it.
 - If the controller in use disconnects during a match, the match pauses, unless the player has no pause left.
 - Controllers that can vibrate do so lightly when the player hits the ball. The settings turn that off.
-- The leaderboard and the front page scroll with a stick, and the button that goes back returns to the game if the player came from there. Typing a code and signing in take a keyboard, and the link to the account page is left out for controllers.
+- The leaderboard and the front page scroll with a stick, and the button that goes back returns to the game if the player came from there. Selecting a text field opens the [on-screen keyboard](https://github.com/michaeldrotar/stay-put-games#readme) that all Stay Put Games share. Signing in takes a real keyboard, and the link to the account page is left out for controllers.
 
 Pausing an online match stops it for both players, and a countdown of three seconds comes before it goes on. It works the same in every online match:
 

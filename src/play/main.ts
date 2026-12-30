@@ -16,7 +16,7 @@ import { followHolidays, holidaysOn } from '../net/holidays'
 import { canMeet, dropCode, findGame, followGames, followInvitation } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
 import { star } from '../star'
-import { toCode, type GameMode, type Invitation, type Kind, type OpenGame, type Way } from '../net/room'
+import { CODE_LETTERS, toCode, type GameMode, type Invitation, type Kind, type OpenGame, type Way } from '../net/room'
 import { Session, type Ending } from '../net/session'
 import { ACCOUNT_PAGE, mayDevelop } from '../net/studio'
 import { dayOf, followWeeks, isPast, pastWeeks, thisWeek, weekOf } from '../net/weeks'
@@ -565,7 +565,7 @@ function start() {
     <section class="card">${back}
       <h2><label for="code">Enter a code</label></h2>
       <p>Your friend sees it next to their link.</p>
-      <form id="enter"><input id="code" data-first placeholder="Five letters" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="main">Join</button></form>
+      <form id="enter" novalidate><input id="code" pattern="[${CODE_LETTERS}]{5}" data-first placeholder="Five letters" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="main">Join</button></form>
       <p class="ask" role="status">${wrong}</p>
     </section>`
   /** What was wrong with the code that was typed in. */

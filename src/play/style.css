@@ -373,3 +373,13 @@ h3 + .option { margin-top: 8px; }
 @media (max-width: 700px) { #who .rank span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 1399px) { #who:has(.rank) ~ #legend { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { #search i { animation: none !important; } }
+
+stay-put-keyboard {
+  --keyboard-font: 'Outfit Variable', system-ui, sans-serif; --keyboard-radius: 12px;
+  --keyboard-background: rgba(7, 10, 22, 0.96); --keyboard-color: var(--ink); --keyboard-line: var(--line); --keyboard-key: #1a2140;
+  --keyboard-focus: var(--tint); --keyboard-focus-color: #060a18;
+}
+stay-put-keyboard::part(panel) { border: 1px solid var(--line); border-bottom: 0; }
+stay-put-keyboard::part(key) { font-weight: 400; }
+stay-put-keyboard::part(key):focus { box-shadow: 0 0 22px 2px var(--tint); }
+stay-put-keyboard::part(done) { border-color: var(--tint); }
