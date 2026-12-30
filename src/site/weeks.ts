@@ -1,14 +1,15 @@
 import { changesOf } from '../core/custom'
-import type { Week } from '../core/weekly'
+import { WEEK, type Week } from '../core/weekly'
 import { away, dayOf, datesOf, followWeeks, pastWeeks, thisWeek, weekOf } from '../net/weeks'
 import { fit, icons, nameIcons } from '../play/tags'
+import { glow } from './glow'
 
 /** This week and the past ones, as tiles. The one that somebody points at, focuses or taps shows a match by its rules behind its text. */
 function tile(week: Week) {
   const on = week === thisWeek()
   // Of all these only one is a stop for the Tab key. The arrow keys go from there to the others.
   const link = (address: string, text: string) => `<a href="${address}" data-stop tabindex="-1">${text}</a>`
-  return `<li><div class="week${on ? ' now' : ''}" data-week="${week.began}">
+  return `<li><div class="week${on ? ' now' : ''}" data-week="${week.began}">${on ? '<div class="glow" aria-hidden="true"></div>' : ''}
     <time datetime="${dayOf(week)}">${on ? '<em>This week</em> ' : ''}${datesOf(week)}</time>
     <h4>${week.name}</h4>
     ${icons(changesOf(week.custom))}${week.custom.includes('chaos:on') ? '<p class="twist"></p>' : ''}
@@ -21,6 +22,13 @@ const unknown = () => `<li><div class="week now empty"><time><em>This week</em><
 
 const list = document.getElementById('weeks')!
 let shown = ''
+/** Whatever depends on the size of the tiles. */
+function size() {
+  fit(list)
+  const now = thisWeek()
+  const face = list.querySelector<HTMLElement>('.week.now')
+  if (now && face) glow(face, changesOf(now.custom), now.began / WEEK)
+}
 /** The newest first. The past ones are in two rows that are read column by column. */
 function fill() {
   const now = thisWeek()
@@ -28,7 +36,7 @@ function fill() {
   if (shown === (shown = html)) return
   drop()
   list.innerHTML = html
-  fit(list)
+  size()
   list.scrollLeft = 0
   stops()[0]?.setAttribute('tabindex', '0')
 }
@@ -114,7 +122,7 @@ const ends = () => {
   ;[list.scrollLeft < 2, list.scrollLeft > list.scrollWidth - list.clientWidth - 2].forEach((end, i) => turns[i].setAttribute('aria-disabled', String(end)))
 }
 list.addEventListener('scroll', ends, { passive: true })
-new ResizeObserver(() => { fit(list); ends() }).observe(list)
+new ResizeObserver(() => { size(); ends() }).observe(list)
 nameIcons(list, '.week')
 
 const update = () => { fill(); ends() }
