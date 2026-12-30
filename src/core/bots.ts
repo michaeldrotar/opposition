@@ -1,4 +1,5 @@
 import { gapOf, PAIR } from './pair'
+import { appetite, yieldOf } from './harvest'
 import { DASH, DIM, FACE, lightOn, randoms, TICK, trace, W, type Ball, type Input, type Match, type ShotKind } from './sim'
 import { STARS, type Star } from './stars'
 
@@ -142,10 +143,13 @@ export class Bot {
     const m = kind === 'set' ? 0 : kind === 'cut' || kind === 'stall' ? -along : along
     let off = (r() - 0.5) * 1.1
     let far = -1
+    const [mine, theirs] = this.side ? [g.score[1], g.score[0]] : g.score
+    const wants = g.terms.harvest ? appetite(mine, theirs, g.target, ball.load) * l.aim : 0
     for (let k = -4; k <= 4; k++) {
       const o = k * 0.19
-      const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r)).y
-      const d = Math.abs(to - this.across) * l.aim + r() * 0.7 * (1 - l.aim)
+      const path: [number, number][] | undefined = wants ? [] : undefined
+      const to = g.trace(g.launch(this.side ? FACE : -FACE, land.y, this.side ? -1 : 1, o, kind, m, 1, ball.r), false, path).y
+      const d = Math.abs(to - this.across) * l.aim + r() * 0.7 * (1 - l.aim) + (path ? wants * yieldOf(g.crop, g.rally + 1, ball.load, path) : 0)
       if (d > far) { far = d; off = o }
     }
     // Two dice make small mistakes common and big ones rare.

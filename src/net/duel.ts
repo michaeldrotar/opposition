@@ -271,7 +271,7 @@ export class Duel {
     for (const e of m.events.splice(0)) {
       const who = 'who' in e ? e.who : null
       if (!sure && (who === 1 || e.type === 'point' || e.type === 'over')) continue
-      const key = `${e.type}${who ?? ''}${e.type === 'hit' ? e.rally : e.type === 'wall' ? Math.sign(e.y) : ''}`
+      const key = `${e.type}${who ?? ''}${e.type === 'hit' ? e.rally : e.type === 'wall' ? Math.sign(e.y) : e.type === 'gather' ? e.load : ''}`
       this.heard = this.heard.filter((h) => this.sure.tick - h.tick < 90)
       // Two balls can score at almost the same moment, and points are never a guess.
       const known = e.type !== 'point' && this.heard.find((h) => h.key === key && Math.abs(h.tick - m.tick) <= SAME)

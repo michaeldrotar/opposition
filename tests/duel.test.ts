@@ -56,7 +56,7 @@ for (const [name, net] of Object.entries({
       expect([a.duel.split, b.duel.split]).toEqual([false, false])
       for (const s of [a, b]) {
         // Every point is told exactly once, and never one that did not happen.
-        expect([count(s.events, 'point', 0), count(s.events, 'point', 1)]).toEqual(s.duel.sure.score)
+        expect([0, 1].map((who) => s.events.reduce((sum, e) => sum + (e.type === 'point' && e.who === who ? e.worth : 0), 0))).toEqual(s.duel.sure.score)
         expect(count(s.events, 'over')).toBe(1)
         // The rival's shield is heard as often as the rival hears it.
         expect(count(s.events, 'shield', 1)).toBe(shields(s.duel, 1))
