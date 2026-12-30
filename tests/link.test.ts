@@ -132,16 +132,22 @@ const wait = async (ms: number, beat: () => void) => {
   }
 }
 const yieldNow = setImmediate
-/** Two players look for a ranked match. */
-function search() {
+/** Two players look for a ranked match, the second once the first is waiting and so is the host. */
+async function search() {
   const ends: Ending[][] = [[], []]
-  const sessions = ['Red Otter', 'Blue Hippopotamus'].map((name, i) => new Session(name, 'rank', { change() {}, begin() {}, end: (why) => ends[i].push(why) }))
+  const sessions: Session[] = []
   const run = (ms: number) => wait(ms, () => {
     for (const session of sessions) {
       session.beat()
       session.duel?.step({ to: 0, boost: false })
     }
   })
+  for (const [i, name] of ['Red Otter', 'Blue Hippopotamus'].entries()) {
+    const session = new Session(name, 'rank', { change() {}, begin() {}, end: (why) => ends[i].push(why) })
+    sessions.push(session)
+    // Making the keys takes real time, and never the same.
+    await vi.waitUntil(async () => { await run(20); return session.link.room }, 10_000)
+  }
   return { ends, sessions, run }
 }
 const players = () => db.run(async (ctx) => (await ctx.db.query('players').collect()).map(({ name, won, lost }) => ({ name, won, lost })))
@@ -151,7 +157,7 @@ for (const [what, is] of [
   ['how the match begins', (news: any) => news?.seed !== undefined],
 ] as const)
   it(`counts a match for nobody if one browser never hears ${what}`, async () => {
-    const { ends, sessions, run } = search()
+    const { ends, sessions, run } = await search()
     withheld = (token, news) => token === sessions[1].link.seat.pass && is(news)
     await run(60_000)
     expect(sessions.map((s) => !!s.duel)).toEqual([true, false])
@@ -160,7 +166,7 @@ for (const [what, is] of [
   })
 
 it('starts a slow match late, and then counts it against whoever leaves', async () => {
-  const { ends, sessions, run } = search()
+  const { ends, sessions, run } = await search()
   withheld = (token, news) => token === sessions[1].link.seat.pass && news?.seed !== undefined
   await run(12_000)
   withheld = () => false
@@ -173,7 +179,7 @@ it('starts a slow match late, and then counts it against whoever leaves', async 
 })
 
 it('stops a match soon if the other player never signs it', async () => {
-  const { ends, sessions, run } = search()
+  const { ends, sessions, run } = await search()
   mangle = (data, byGuest) => (byGuest ? JSON.stringify({ ...JSON.parse(data), seal: null }) : data)
   await run(60_000)
   expect(sessions[0].duel!.sure.tick).toBeLessThan(240)
