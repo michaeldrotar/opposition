@@ -50,7 +50,7 @@ async function celebrate(event: Event) {
   if (!feast.isConnected) return
   const scene = draw(feast, feast.querySelector('canvas')!, event)
   stop = scene.stop
-  moving(feast, 'scene', scene.play)
+  moving(feast, 'scene', scene.play, feast.querySelector<HTMLElement>('.year') ?? feast)
 }
 function update() {
   const [event] = holidaysOn()

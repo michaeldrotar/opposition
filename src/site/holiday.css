@@ -112,7 +112,7 @@
 .feast .foot {
   align-self: end;
   box-sizing: border-box;
-  /* Room for the button that pauses. */
+  /* Room for the icon that plays. */
   min-height: 60px;
   margin: 0;
   padding: 0 80px 16px max(4vw, 20px);
@@ -137,33 +137,24 @@ a.next:hover {
   background: #04060d;
   border-color: #fff;
 }
-/* A press on the picture pauses it. The button for that shows all the time, because so much else can be pressed here. */
-.feast > :not(canvas, .block, .press) {
+/* A press on the picture pauses it, but not one on what else can be pressed here. */
+.feast > :not(canvas, .press, .mark) {
   position: relative;
   z-index: 3;
   pointer-events: none;
 }
-.feast :is(a, .win span, .twist) {
+.feast a {
   pointer-events: auto;
-}
-.feast > .block {
-  display: none;
 }
 .feast > .press {
   border-radius: 0;
 }
-.feast > .press svg {
-  visibility: visible !important;
+/* While it stays, it is below the words instead of on them. Only the number of the new year has its middle free. */
+.feast.waiting > .mark {
   top: auto;
-  right: max(4vw, 20px);
-  bottom: 16px;
-  box-sizing: border-box;
-  width: 44px;
-  height: 44px;
-  padding: 11px;
-  border-radius: 50%;
-  background: rgba(4, 6, 16, 0.78);
-  filter: none;
+  bottom: 10px;
+  width: clamp(60px, 6cqw, 72px);
+  padding: 15px;
 }
 
 /* Eclipse: everything is on the moon. */
@@ -268,7 +259,7 @@ a.next:hover {
   background: #0b2440;
   color: #fff;
 }
-/* The snow goes on below the words, but behind the button that pauses. */
+/* The snow goes on below the words, but behind the button for the whole picture. */
 .christmas::after {
   content: '';
   position: absolute;
@@ -286,6 +277,7 @@ a.next:hover {
   color: #fff;
 }
 .new-year .year {
+  position: relative;
   min-height: clamp(210px, 38vh, 460px);
 }
 .new-year .words {
@@ -383,6 +375,19 @@ a.next:hover {
   }
 }
 
+/* Next to the link to another holiday. */
+@media (max-width: 1100px) and (min-height: 501px) {
+  .feast.waiting:has(.next) > .mark {
+    right: 8px;
+    left: auto;
+  }
+}
+/* On a phone on its side, the end of the scene is out of sight, but the line at the top has room. */
+@media (max-height: 500px) and (min-width: 701px) and (max-width: 1000px) {
+  .feast.waiting > .mark {
+    inset: 10px auto auto 27%;
+  }
+}
 @media (max-width: 1000px) {
   .christmas .ground {
     grid-template-columns: 1fr auto;
@@ -411,10 +416,6 @@ a.next:hover {
   }
   .feast .foot {
     padding: 0 70px 12px 14px;
-  }
-  .feast > .press svg {
-    right: 14px;
-    bottom: 12px;
   }
   .next,
   #hero:not(.party) .next {
