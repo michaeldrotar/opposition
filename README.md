@@ -16,7 +16,7 @@ The first time, `npx convex dev` offers to run a database on your own computer, 
 
 The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), are copies of [Parallax](https://github.com/michaeldrotar/parallax)’s.
 
-To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. The front page plays `pros.mp4`, and shows `chaos.jpg` where there is no WebGL 2. [`scripts/media.ts`](scripts/media.ts) picks the shots, and `npm run media -- find 6 6 "walls:off"` lists moments worth showing by any rules.
+To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. `demo.mp4` is the game’s main video. The front page, [Stay Put Games](https://www.stayputgames.com) and [michaeldrotar.com](https://www.michaeldrotar.com) all play the same copy of it, which [stay-put-games](https://github.com/michaeldrotar/stay-put-games#demo-videos) keeps on Cloudflare. The front page shows `chaos.jpg` where there is no WebGL 2. [`scripts/media.ts`](scripts/media.ts) picks the shots, and `npm run media -- find 6 6 "walls:off"` lists moments worth showing by any rules.
 
 [What the game keeps](#what-the-game-keeps) says where records and settings are. Those from the game’s old address, michaeldrotar.com/opposition, arrive through [`src/moved.ts`](src/moved.ts).
 

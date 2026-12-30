@@ -2,7 +2,7 @@
  * Records the videos, by replaying moments from matches between bots in the real game.
  *   npm i --no-save playwright ffmpeg-static
  *   npm run media              records every film to public/media, each with a still picture
- *   npm run media -- pros      records only that one
+ *   npm run media -- demo      records only that one
  *   npm run media -- find 6 6  lists moments worth showing from matches between two levels, 0 to 6
  *   npm run media -- find 6 6 "walls:off, spin:wild"  the same by other rules
  * Uses the installed Chrome. New rules or bots play out differently: find new moments and put them in FILMS.
@@ -16,28 +16,14 @@ import { Match, Tape, TICK, trace, type MatchEvent } from '../src/core/sim'
 
 /** `bots` are the levels on the left and right, `from` is a tick of the match, and `color` is what the right side wears. `custom`: other rules than the standard ones. */
 interface Shot { seed: number; bots: [number, number]; from: number; secs: number; color: string; custom?: string }
-/** `still` is the second of the film that its picture shows. Without `crf` there is only the picture. */
-interface Film { size: { width: number; height: number }; fps: 30 | 60; crf?: number; still: number; shots: Shot[] }
-const DEMO: Shot[] = [
-  // One curving Comet answers another.
-  { seed: 61, bots: [6, 5], from: 4662, secs: 2.4, color: '#ff6a4a' },
-  // A Stall brakes in front of the other paddle.
-  { seed: 208, bots: [6, 6], from: 8246, secs: 2.6, color: '#ffd766' },
-  // A boost across the court to save the point.
-  { seed: 141, bots: [5, 6], from: 2559, secs: 2.1, color: '#ff8fce' },
-  // Two balls at once, and a Comet off the wall.
-  { seed: 70, bots: [6, 5], from: 7829, secs: 2.5, color: '#5fe08a' },
-  // Split.
-  { seed: 56, bots: [5, 6], from: 6462, secs: 2.4, color: '#ff9a4d' },
-  // The last point, at 6:6.
-  { seed: 13, bots: [6, 5], from: 9017, secs: 2.1, color: '#b98aff' },
-]
+/** Its picture is the first frame, so that nothing jumps when it starts. Without `crf` there is only the picture. */
+interface Film { size: { width: number; height: number }; fps: 30 | 60; crf?: number; shots: Shot[] }
 const ALL = Object.values<Anomaly>(ANOMALIES).filter((m) => m !== ANOMALIES.chaos).map((m) => m.custom)
 const EVERYTHING = ALL.join(', ')
 /** The same by daylight, in which more can be seen at once. */
 const DAY = ALL.filter((custom) => custom !== ANOMALIES.night.custom).join(', ')
-/** The grandmasters, mostly with anomalies, for the front page. Slow ones and those with less to follow come between the wild ones. */
-const PROS: Shot[] = [
+/** The main video, which the front page, stayputgames.com and michaeldrotar.com all play: the grandmasters, mostly with anomalies. Slow ones and those with less to follow come between the wild ones. */
+const DEMO: Shot[] = [
   // Everything at once.
   { seed: 1, bots: [6, 6], from: 735, secs: 2.5, color: '#ffb65c', custom: DAY },
   // In the dark, a Comet swings around a dark star.
@@ -61,9 +47,8 @@ const PROS: Shot[] = [
 ]
 
 const FILMS: Record<string, Film> = {
-  demo: { size: { width: 960, height: 540 }, fps: 30, crf: 23, still: 0, shots: DEMO },
-  pros: { size: { width: 1280, height: 720 }, fps: 60, crf: 29, still: 1.5, shots: PROS },
-  chaos: { size: { width: 1280, height: 720 }, fps: 60, still: 0, shots: [{ seed: 10, bots: [6, 6], from: 947, secs: 1 / 60, color: '#ffb65c', custom: EVERYTHING }] },
+  demo: { size: { width: 1280, height: 720 }, fps: 60, crf: 29, shots: DEMO },
+  chaos: { size: { width: 1280, height: 720 }, fps: 60, shots: [{ seed: 10, bots: [6, 6], from: 947, secs: 1 / 60, color: '#ffb65c', custom: EVERYTHING }] },
 }
 const OUT = fileURLToPath(new URL('../public/media/', import.meta.url))
 
@@ -87,7 +72,7 @@ function play({ seed, bots, from, secs, custom }: Shot) {
   return { inputs: tape.inputs, points }
 }
 
-async function record(name: string, { size, fps, crf, still, shots }: Film) {
+async function record(name: string, { size, fps, crf, shots }: Film) {
   // @ts-ignore Installed only when recording.
   const { chromium } = await import('playwright')
   // @ts-ignore
@@ -127,7 +112,8 @@ async function record(name: string, { size, fps, crf, still, shots }: Film) {
       }`)
       await p.goto(`${server.resolvedUrls!.local[0]}play?dev`)
       await p.addStyleTag({ content: '#ui{display:none!important}' })
-      await p.waitForFunction('window.op && document.fonts.ready.then(() => true)')
+      // A font is only loaded once something uses it, which would be too late for the first frame.
+      await p.waitForFunction('window.op && Promise.all([...document.fonts].map((f) => f.load())).then(() => true)')
       await p.evaluate(({ seed, custom, color, from, inputs, points, size, fps }: any) => {
         const { op, frame } = window as any
         // Without the menu bar, the court has the whole picture.
@@ -167,7 +153,7 @@ async function record(name: string, { size, fps, crf, still, shots }: Film) {
     }
     video.in.end()
     await video.done
-    if (film) await run(['-ss', `${still}`, '-i', film, ...picture]).done
+    if (film) await run(['-i', film, ...picture]).done
   } finally {
     await browser.close()
     await server.close()
