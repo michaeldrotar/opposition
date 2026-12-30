@@ -14,6 +14,7 @@ export const erase = internalMutation({
   args: { user: v.string(), again: v.optional(v.boolean()) },
   handler: async (ctx, { user, again }) => {
     for (const p of await ctx.db.query('players').withIndex('by_user', (q) => q.eq('user', user)).collect()) await ctx.db.delete(p._id)
+    for (const s of await ctx.db.query('saves').withIndex('by_user', (q) => q.eq('user', user)).collect()) await ctx.db.delete(s._id)
     const games = [
       ...(await ctx.db.query('games').withIndex('by_host', (q) => q.eq('host.user', user)).collect()),
       ...(await ctx.db.query('games').withIndex('by_guest', (q) => q.eq('guest.user', user)).collect()),

@@ -273,19 +273,21 @@ function deleted(user: string, secret = btoa('the secret')) {
   const body = JSON.stringify({ type: 'user.deleted', data: { id: user } }), now = new Date()
   return db.fetch('/clerk-events', { method: 'POST', body, headers: { 'svix-id': '1', 'svix-timestamp': `${Math.floor(now.getTime() / 1000)}`, 'svix-signature': new Webhook(secret).sign('1', now, body) } })
 }
-const kept = () => db.run(async (ctx) => JSON.stringify([await ctx.db.query('players').collect(), await ctx.db.query('matches').collect(), await ctx.db.query('games').collect()], (_, v) => (typeof v === 'bigint' ? `${v}` : v)))
+const kept = () => db.run(async (ctx) => JSON.stringify([await ctx.db.query('players').collect(), await ctx.db.query('matches').collect(), await ctx.db.query('games').collect(), await ctx.db.query('saves').collect()], (_, v) => (typeof v === 'bigint' ? `${v}` : v)))
 
 it('deletes everything that is kept with an account, and nothing else', async () => {
   vi.stubEnv('CLERK_WEBHOOK_SIGNING_SECRET', btoa('the secret'))
   await finish('host')
   await finish('guest', 'bo', 'cy')
   await seek('ada')
+  for (const user of ['ada', 'bo']) await db.withIdentity({ subject: user }).mutation(api.saves.sync, { user })
   expect(await kept()).toContain('"ada"')
   expect((await deleted('ada')).status).toBe(204)
   expect(await kept()).not.toContain('"ada"')
   expect(await kept()).not.toContain(names.ada)
   expect(await db.run((ctx) => ctx.db.query('players').collect())).toHaveLength(2)
   expect(await db.run((ctx) => ctx.db.query('matches').collect())).toHaveLength(1)
+  expect(await db.run((ctx) => ctx.db.query('saves').collect())).toHaveLength(1)
   // A page that is still open looks for a match once more.
   await seek('ada')
   await pass(120_000)

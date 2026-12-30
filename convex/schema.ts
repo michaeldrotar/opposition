@@ -18,6 +18,22 @@ export const member = v.object({
 /** What a game is, if it is neither standard nor simply custom. */
 export const gameMode = v.union(v.literal('weekly'), v.literal('holiday'))
 export const side = v.union(v.literal('host'), v.literal('guest'))
+export const saved = v.object({
+  name: v.string(),
+  level: v.number(),
+  sound: v.boolean(),
+  stopOnLift: v.boolean(),
+  burstLeft: v.boolean(),
+  rumble: v.boolean(),
+  taught: v.array(v.string()),
+  favorites: v.array(v.string()),
+  recent: v.array(v.string()),
+  won: v.array(v.number()),
+  lost: v.array(v.number()),
+  cosmetics: v.record(v.string(), v.boolean()),
+})
+/** Whether a holiday comes at all, and how many days before and after its day it is on. */
+export const holiday = v.object({ on: v.optional(v.boolean()), before: v.optional(v.number()), after: v.optional(v.number()) })
 const contender = v.object({
   token: v.string(),
   name: v.string(),
@@ -81,4 +97,20 @@ export default defineSchema({
   /** Everybody with an account who has played a ranked match, once for each season. `placed` puts them on the leaderboard. */
   players: defineTable({ user: v.string(), season: v.number(), name: v.string(), rating: v.number(), won: v.number(), lost: v.number(), placed: v.boolean() })
     .index('by_user', ['user', 'season']).index('by_rating', ['season', 'placed', 'rating']),
+  /** What the game keeps for everybody with an account. */
+  saves: defineTable({
+    user: v.string(),
+    /** The results and the rewards in it have all been checked. */
+    saved,
+    /** Results from before they signed in, which nobody could check, and the browsers that they came from. */
+    before: v.object({ won: v.array(v.number()), lost: v.array(v.number()) }),
+    guests: v.array(v.string()),
+    /** When the latest matches began that count. None that began by `since` can count any more. */
+    counted: v.array(v.number()),
+    since: v.number(),
+  }).index('by_user', ['user']),
+  /** Rewards that somebody without an account has earned. The browser alone knows the `code`, and hands it in once its player signs in. */
+  vouchers: defineTable({ code: v.string(), cosmetic: v.string() }).index('by_code', ['code']),
+  /** What an admin has changed about the holidays that all Stay Put Games share, as last heard from there, and when that was asked for and answered. */
+  holidays: defineTable({ changed: v.record(v.string(), holiday), asked: v.number(), heard: v.number() }),
 })

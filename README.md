@@ -18,7 +18,7 @@ The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`]
 
 To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. The front page plays `pros.mp4`, and shows `chaos.jpg` where there is no WebGL 2. [`scripts/media.ts`](scripts/media.ts) picks the shots, and `npm run media -- find 6 6 "walls:off"` lists moments worth showing by any rules.
 
-Records and settings are kept in the browser. Those from the game’s old address, michaeldrotar.com/opposition, arrive through [`src/moved.ts`](src/moved.ts).
+[What the game keeps](#what-the-game-keeps) says where records and settings are. Those from the game’s old address, michaeldrotar.com/opposition, arrive through [`src/moved.ts`](src/moved.ts).
 
 ## Controls
 
@@ -161,7 +161,7 @@ Four holidays come back every year, each with a match by its own rules. Finishin
 
 - When a holiday begins and ends is in the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays) that all Stay Put Games share. Two can be on at once. Without the schedule there is no holiday, and everything else works as usual.
 - `/play?holiday=halloween` opens the holiday’s screen while it is on, and the start screen otherwise.
-- The game server opens a holiday’s match only by exactly the rules of a holiday. It doesn’t know when one is on, so a match that has begun can always be finished, and still earns the reward.
+- The game server opens a holiday’s match only by exactly the rules of a holiday, whether one is on or not. A match that has begun can be finished after the holiday, and still earns the reward. [What the game keeps](#what-the-game-keeps) says how that is checked.
 - The landing marks know the dark stars, the gravity, the missing walls, the snow and whatever drifts over the court. Spin and a Well still fool them.
 - Bots don’t see behind the moon either. In the dark they know where the other paddle is only while light falls on it.
 - A firework depends only on the hit, so both players of an online match get the same light. It fades slowly enough that the court doesn’t flicker.
@@ -217,9 +217,9 @@ Anomalies can be switched on in any mix:
 Above the form are settings to use again. Pressing one fills in the form. Nothing shows until there are any:
 
 - **Recent** has the last 10 that the player opened a lobby for or played, the newest first and each once. The weekly challenge isn’t among them.
-- **Favorites** are those with a star, as many as the player likes. They don’t count towards the 10.
+- **Favorites** are those with a star: as many as the player likes, or up to 200 with an account. They don’t count towards the 10.
 - A star counts at once, but everything stays in its place until the player leaves the screen. Pressing it again undoes it. A setting that loses its star becomes the newest recent one.
-- The browser keeps both lists. [`src/play/shelf.ts`](src/play/shelf.ts) looks after them, and leaves out what no longer exists.
+- [`src/play/shelf.ts`](src/play/shelf.ts) looks after both lists, and leaves out what no longer exists.
 
 The form keeps the last settings for as long as the session of the browser, also when the page is loaded again. They are gone once its player signs out, on whatever page that happens. **Reset all** brings back the standard rules.
 
@@ -264,6 +264,33 @@ The moving pictures on the front page are the video or the scene of a holiday, t
 When somebody deletes their account, Clerk calls `/clerk-events` at the database's `.convex.site` address, and [`convex/accounts.ts`](convex/accounts.ts) deletes everything kept with it. That needs a [Clerk webhook](https://dashboard.clerk.com/~/webhooks) for `user.deleted`, and its secret as `CLERK_WEBHOOK_SIGNING_SECRET` in the database.
 
 Raise `RULES` in [`src/core/sim.ts`](src/core/sim.ts) whenever the same inputs would play out differently. Only players with the same rules meet.
+
+## What the game keeps
+
+A player’s name, settings, favorites, recent custom games, the lessons they have seen, the AI they picked last, their results against AIs and their rewards stay in the browser. With a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), the game’s own database keeps them too.
+
+[`src/play/keeper.ts`](src/play/keeper.ts) is the browser’s side and [`convex/saves.ts`](convex/saves.ts) the database’s:
+
+- Everything is in the browser at once, so playing never waits. Without a connection, up to 100 matches against AIs wait there to be sent.
+- One call sends what is new and gets back how everything stands. There is one when the page opens or comes back after 10 minutes, one after each match against an AI by the standard rules or for a reward, one 10 seconds after the last change to a setting, and one when the page goes out of sight with something left to send.
+- A device sends only what was changed on it, so two devices never undo each other’s changes. For the same setting, the last one that arrives counts.
+- Signing in takes along what somebody had as a guest. An account that exists already keeps its own settings, and gets the guest’s favorites, recent games, lessons, results and rewards on top.
+- Signing out clears all of it from the browser. Whatever couldn’t be sent stays there, unseen, until the same player signs in again.
+
+### What is checked
+
+Settings are the player’s own business, and only have to make sense. Results against AIs and rewards count once the database has played the match again:
+
+- The page sends the player’s moves, when the match began and which AI it was. That moment decides about every chance in the match and in the AI, so [`src/core/referee.ts`](src/core/referee.ts) can play both sides again. The moves aren’t kept.
+- Each match counts once. The database remembers when the last 100 began, for up to 30 days, and takes none from before those.
+- A match against an AI can take up to 8 minutes without its pauses, because the database has to be done within a second.
+- For a holiday’s match online, either player sends both players’ moves.
+- A reward takes its holiday to be on, or over for less than a week, by the database’s clock. [`convex/holidays.ts`](convex/holidays.ts) has a copy of the usual dates from the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays), and asks the studio’s site what an admin has changed when a match arrives outside them. A database on your own computer always gives the reward. With `?on=`, only local copies earn one.
+- Guests have their holiday’s match checked too, and the browser keeps a code for the reward until they sign in.
+- Results from before somebody signed in can’t be checked. They count, and are kept apart from the others as `before`.
+- This doesn’t stop a program from playing for somebody, or both sides of an online match.
+
+Raise `MINDS` in [`src/core/bots.ts`](src/core/bots.ts) whenever an AI would play the same match differently, and `RULES` as for [ranked matches](#ranked-matches). A match that was played with other versions than the database has can’t be checked, and doesn’t count.
 
 ## Counting visits and play
 
@@ -311,7 +338,7 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 [`src/net/link.ts`](src/net/link.ts) connects the two over WebRTC, with [`convex/games.ts`](convex/games.ts) to list the games and pass on the connection details. If the browsers can’t reach each other directly, they try a Cloudflare TURN relay, and then [`api/relay.ts`](api/relay.ts) over a WebSocket. That relay only works once both players are on the same server, so they reconnect until they are. `/api/ice` gives out the TURN credentials. [`vercel.json`](vercel.json) points it at [stay-put-games](https://github.com/michaeldrotar/stay-put-games#relay-passes), which holds the key.
 
-[Convex](https://convex.dev) holds the weekly challenges and the open games, which disappear when the host leaves or has been silent for 50 seconds. It tells the browsers when something changes, so they never ask over and over: its free allowance is shared with [Margin of Error](https://github.com/michaeldrotar/margin-of-error). A match takes up to about 50 of the million calls a month. Vercel needs `CONVEX_DEPLOY_KEY` to update the database and `VITE_CONVEX_URL` for the relay, both for the production site only.
+[Convex](https://convex.dev) holds the weekly challenges and the open games, which disappear when the host leaves or has been silent for 50 seconds. It tells the browsers when something changes, so they never ask over and over: its free allowance is shared with [Margin of Error](https://github.com/michaeldrotar/margin-of-error). A match online takes up to about 50 of the million calls a month. An account takes about one for each match against an AI and one for each visit. Vercel needs `CONVEX_DEPLOY_KEY` to update the database and `VITE_CONVEX_URL` for the relay, both for the production site only.
 
 After changing the rules, people with the old version open can't play people with the new one until they reload. The game tells them so.
 

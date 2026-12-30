@@ -7,13 +7,15 @@ import { Bot, FIRST, LAST, LEVELS, MANY } from '../core/bots'
 import { changesOf, customOf, madeOf, type Option } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
 import { MEETINGS, PLACEMENT } from '../core/rank'
+import { seedOf, toMoves, VERSION, type Played } from '../core/referee'
+import type { Saved } from '../core/saved'
 import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../core/sim'
 import { COSMETICS, HOLIDAYS, holidayOf, titleOf, type Cosmetic } from '../core/holidays'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, followAccount, signIn } from '../net/account'
 import { followHolidays, holidaysOn } from '../net/holidays'
-import { canMeet, dropCode, findGame, followGames, followInvitation } from '../net/lobby'
+import { canMeet, dropCode, findGame, followGames, followInvitation, keeping } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
 import { star } from '../star'
 import { toCode, type GameMode, type Invitation, type Kind, type OpenGame, type Way } from '../net/room'
@@ -25,6 +27,7 @@ import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
 import { earns, holidayButtons, holidayScreen, prize } from './holidays'
 import { PAUSE, PLAY } from './icons'
+import { Keeper, storage } from './keeper'
 import { filterForm, fits, sift, siftedBy } from './filter'
 import { alike, leaves, named, opens, stands, waits, type Lobby, type Stage } from './lobbies'
 import { opponents } from './opponents'
@@ -32,7 +35,7 @@ import { Pad } from './pad'
 import { paddles } from './paddles'
 import { pausing } from './pausing'
 import { press, rulesForm, sameCourt, slide } from './rules'
-import { picks, shelfOf, starred, used, type Shelf } from './shelf'
+import { picks, starred, used, type Shelf } from './shelf'
 import { fit, icons, nameIcons, namesOf } from './tags'
 import { about, teaser, weeklyScreen } from './weekly'
 import './block.css'
@@ -43,20 +46,14 @@ type Mode = 'home' | 'versus' | 'code' | 'bots' | 'custom' | 'weekly' | 'holiday
 /** Where a game can be chosen. */
 type Root = 'versus' | 'custom' | GameMode
 const MENUS: Mode[] = ['home', 'versus', 'code', 'bots', 'custom', 'weekly', 'holiday', 'online', 'invite', 'account', 'wait', 'lost']
-/** `cosmetics` holds the ones that were earned, and whether each is turned on. */
-interface Saved extends Shelf { name: string; won: number[]; lost: number[]; level: number; sound: boolean; stopOnLift: boolean; burstLeft: boolean; rumble: boolean; taught: string[]; cosmetics: Partial<Record<Cosmetic, boolean>> }
 
 const TITLE = 'Opposition · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const blank = (): Saved => ({ name: randomName(), won: LEVELS.map(() => 0), lost: LEVELS.map(() => 0), level: 0, sound: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], favorites: [], recent: [], cosmetics: {} })
-const saved: Saved = (() => {
-  try {
-    const { custom, ...kept } = JSON.parse(localStorage.getItem('opposition') ?? '{}')
-    return { ...blank(), ...kept, ...shelfOf({ ...kept, custom }) }
-  } catch { return blank() }
-})()
-if (!isName(saved.name)) saved.name = randomName()
-const save = () => { try { localStorage.setItem('opposition', JSON.stringify(saved)) } catch { /* A private window forgets. */ } }
+/** The things of the player, and what the page does when they change without it. */
+const news = { on: () => {}, left: () => {} }
+const keeper = new Keeper(storage(), keeping, () => news.on(), () => news.left())
+const { saved } = keeper
+const save = () => keeper.save()
 /** The renderer works in linear light. */
 
 const ICON = {
@@ -106,6 +103,8 @@ function start() {
   let match = new Match(1)
   let tape = new Tape(1)
   let bots: Bot[] = []
+  /** When this match against an AI began, which decides about its chances. */
+  let began = 0
   /** How far a replay has got. */
   let at = 0
   let speed = 1
@@ -170,8 +169,9 @@ function start() {
   let hostedWeek: number | undefined
   /** Who the last online match was against. They may have left since. */
   let rival: { name: string; wins: number[]; session: Session; sort?: GameMode; week?: number } | null = null
-  /** The bot to play against, or the last one. */
-  const bot = () => LEVELS[saved.level]
+  /** The bot to play against, or the last one. `saved.level` can change with what the player does on another device. */
+  let facing = saved.level
+  const bot = () => LEVELS[facing]
   let stopClock = () => {}
   /** The kind of match, for the counts. Never who the other player is. */
   const kind = () => ({ ...(rival ? { against: 'player', way: typeof way === 'string' ? way : 'join' } : { against: 'ai', rival: bot().name }), ...(tape.setup.custom && { rules: tape.setup.custom }), ...counted(playing(), tape.setup.custom ?? '', older), ...(searching && { searching }) })
@@ -672,8 +672,8 @@ function start() {
   }
   const result = () => {
     const won = match.winner === 0
-    const l = LEVELS[saved.level]
-    const next = LEVELS[saved.level + 1]
+    const l = bot()
+    const next = LEVELS[facing + 1]
     const foe = rival?.name
     const mine = (Object.keys(SHOTS) as ShotKind[]).filter((k) => shots[k]).map((k) => `<li class="${k}">${SHOTS[k].name} <b>${shots[k]}</b></li>`).join('')
     const title = foe ? (won ? `You beat ${foe}` : `${foe} wins`) : won ? (next ? `You beat ${l.name}` : `You beat the ${LAST}`) : `${l.name} wins`
@@ -853,12 +853,13 @@ function start() {
   function begin(level: number, again = false) {
     rival = null
     rematch = again
-    saved.level = level
+    saved.level = facing = level
     save()
-    const s = seed()
+    began = keeper.now()
+    const s = seedOf(began)
     tape = new Tape(s, { custom })
     match = tape.start()
-    bots = [new Bot(LEVELS[level], 1, seed())]
+    bots = [new Bot(LEVELS[level], 1, s)]
     court.dress(YOU, hue(level))
     ready()
   }
@@ -1066,8 +1067,8 @@ function start() {
       }
       step()
     },
-    again: () => { const again = mode === 'over'; begin(saved.level, again) },
-    next: () => begin(saved.level + 1),
+    again: () => { const again = mode === 'over'; begin(facing, again) },
+    next: () => begin(facing + 1),
     back: goBack,
     home: () => visit('home'),
     versus: () => { if (canMeet) visit('versus'); else { visit('home'); does.bots() } },
@@ -1315,6 +1316,14 @@ function start() {
     } else return
     heed(match.events.splice(0))
   }
+  /** The whole match, to be checked. */
+  function filmed(): Played {
+    const [mine, theirs] = [0, 1].map((i) => toMoves(tape.inputs.map((both) => both[i])))
+    const { custom } = match
+    if (!online?.duel) return { version: VERSION, custom, level: facing, began, moves: mine }
+    const { flip } = tape.setup
+    return { version: VERSION, custom, seed: tape.seed, moves: flip ? theirs : mine, theirs: flip ? mine : theirs }
+  }
   function heed(events: MatchEvent[]) {
     if (!events.length) return
     if (mode === 'play' || mode === 'pause') note(events)
@@ -1330,9 +1339,10 @@ function start() {
       if (e.type === 'mote') seen = true
       if (e.type === 'over') {
         if (online?.duel) online.wins[e.who]++
-        else if (!match.custom && !sort) (e.who ? saved.lost : saved.won)[saved.level]++
-        if (reward && !(reward in saved.cosmetics)) wear((earned = reward), true)
-        save()
+        if (reward && !(reward in saved.cosmetics)) earned = reward
+        const counts = !online?.duel && !match.custom && !sort
+        if (counts || earned) keeper.finished(filmed(), { ...(counts && { won: !e.who }), ...(earned && { reward: earned }) })
+        court.wears = saved.cosmetics
         const { score, tick, best } = online?.duel?.live ?? match
         report('match_over', { ...kind(), won: !e.who, score: score[0], score_against: score[1], seconds: Math.round(tick * TICK), longest_rally: best, bursts: boosts, ...Object.fromEntries(Object.entries(shots).map(([shot, n]) => [`shots_${shot}`, n])) })
         ending = 1.1
@@ -1423,7 +1433,11 @@ function start() {
   }
   addEventListener('blur', away)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return away()
+    if (document.hidden) {
+      keeper.away()
+      return away()
+    }
+    keeper.back()
     sound.suspend(false)
     // The browser lets the phone lock again whenever the page is hidden.
     if (online?.duel) stayAwake(true)
@@ -1438,10 +1452,19 @@ function start() {
   show('home')
   const { search: asked } = location
   if (canMeet) {
+    news.on = () => {
+      const { wears } = court
+      set({})
+      // The screen of a holiday goes on showing what it earns.
+      if (mode === 'holiday') court.wears = wears
+    }
+    news.left = () => { if (mode === 'custom') adopt(''); else remember('') }
+    addEventListener('storage', ({ key }) => keeper.changed(key))
     void followAccount(() => {
+      keeper.ready(account === 'in')
       if (mode === 'account' && account === 'in') does.rank()
       else paint()
-    }, () => { if (mode === 'custom') adopt(''); else remember('') })
+    }, (user) => keeper.as(user))
     // From the leaderboard, or back from signing in.
     if (new URLSearchParams(asked).has('ranked')) {
       history.replaceState(history.state, '', location.pathname)
