@@ -33,6 +33,7 @@ export class Sound {
   private last = new Map<string, number>()
   level = 0.7
   music = 0.5
+  private away = false
 
   /** The browser is still waiting for a click or a key before it lets anything be heard. */
   get blocked() {
@@ -41,7 +42,7 @@ export class Sound {
 
   /** Browsers may only allow sound after a gesture. Safe to call at any time. */
   unlock() {
-    if (this.ctx) return void (this.ctx.state === 'suspended' && document.hasFocus() && this.ctx.resume())
+    if (this.ctx) return void (document.hasFocus() && this.suspend(false))
     try {
       const c = (this.ctx = new AudioContext())
       this.out = c.createGain()
@@ -77,10 +78,18 @@ export class Sound {
     if (!this.ctx) return
     this.fx.gain.setTargetAtTime(level * 0.5, this.ctx.currentTime, 0.1)
     this.tune.gain.setTargetAtTime(music * 0.85, this.ctx.currentTime, 0.6)
+    // What is still heard fades out first.
+    if (level + music > 0) this.run()
+    else setTimeout(() => this.run(), 3000)
   }
   suspend(yes: boolean) {
-    if (yes) this.ctx?.suspend()
-    else this.ctx?.resume()
+    this.away = yes
+    this.run()
+  }
+  /** Only while something can be heard. */
+  private run() {
+    if (this.away || this.level + this.music <= 0) void this.ctx?.suspend()
+    else void this.ctx?.resume()
   }
 
   /** Change to a phase's music, from the next bar. */
