@@ -51,7 +51,7 @@ const FIRST = 3 * 86_400_000
 /** When the week began that this moment is in, for everybody at once. */
 export const weekAt = (time: number) => FIRST + Math.floor((time - FIRST) / WEEK) * WEEK
 /** How many past weeks can still be played. */
-export const PAST = 13
+export const PAST = 12
 /** For how many weeks a challenge doesn’t come back. */
 const REST = 12
 

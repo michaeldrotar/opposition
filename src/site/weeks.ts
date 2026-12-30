@@ -4,11 +4,11 @@ import { away, dayOf, datesOf, followWeeks, pastWeeks, thisWeek, weekOf } from '
 import { fit, icons, nameIcons } from '../play/tags'
 
 /** This week and the past ones, as tiles. The one that somebody points at, focuses or taps shows a match by its rules behind its text. */
-function tile(week: Week, shape = '') {
+function tile(week: Week) {
   const on = week === thisWeek()
   // Of all these only one is a stop for the Tab key. The arrow keys go from there to the others.
   const link = (address: string, text: string) => `<a href="${address}" data-stop tabindex="-1">${text}</a>`
-  return `<li class="${shape}"><div class="week${on ? ' now' : ''}" data-week="${week.began}">
+  return `<li><div class="week${on ? ' now' : ''}" data-week="${week.began}">
     <time datetime="${dayOf(week)}">${on ? '<em>This week</em> ' : ''}${datesOf(week)}</time>
     <h4>${week.name}</h4>
     ${icons(changesOf(week.custom))}${week.custom.includes('chaos:on') ? '<p class="twist"></p>' : ''}
@@ -17,15 +17,14 @@ function tile(week: Week, shape = '') {
   </div></li>`
 }
 /** In the place of this week, until it is known. */
-const unknown = () => `<li class="large"><div class="week now empty"><time><em>This week</em></time><p class="about" role="status">${away ? 'The challenge can’t be reached right now.' : 'The challenge is on its way.'}</p></div></li>`
+const unknown = () => `<li><div class="week now empty"><time><em>This week</em></time><p class="about" role="status">${away ? 'The challenge can’t be reached right now.' : 'The challenge is on its way.'}</p></div></li>`
 
 const list = document.getElementById('weeks')!
 let shown = ''
-/** The newest first, in two rows that are read column by column. A last one that is alone in its column takes both rows. */
+/** The newest first. The past ones are in two rows that are read column by column. */
 function fill() {
   const now = thisWeek()
-  const past = pastWeeks()
-  const html = (now ? tile(now, 'large') : unknown()) + past.map((week, i) => tile(week, i === past.length - 1 && past.length % 2 ? 'tall' : '')).join('')
+  const html = (now ? tile(now) : unknown()) + pastWeeks().map(tile).join('')
   if (shown === (shown = html)) return
   drop()
   list.innerHTML = html

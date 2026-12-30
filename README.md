@@ -84,7 +84,7 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 **Weekly challenge**, also at `/play?weekly`, plays by one set of rules, the same for everybody. A week begins on Sunday at 0:00 UTC.
 
-The database picks the challenge when the week begins and records it: when it began, and a copy of its name, texts and rules. Only [an admin](#edit-a-week) changes it after that, so challenges, anomalies and power-ups can come and go in the code at any time. [`convex/crons.ts`](convex/crons.ts) starts that on time, and the first browser that finds a week missing does it too. That also fills in any of the 13 weeks before this one, the oldest first, so all of them are there from the first visit. Two at once still give one challenge for a week. Nobody sees a week before it begins.
+The database picks the challenge when the week begins and records it: when it began, and a copy of its name, texts and rules. Only [an admin](#edit-a-week) changes it after that, so challenges, anomalies and power-ups can come and go in the code at any time. [`convex/crons.ts`](convex/crons.ts) starts that on time, and the first browser that finds a week missing does it too. That also fills in any of the 12 weeks before this one, the oldest first, so all of them are there from the first visit. Two at once still give one challenge for a week. Nobody sees a week before it begins.
 
 The challenge is any of these 24, mostly of one or two [anomalies](#custom-games), but none from the 12 weeks before or after and, if possible, none that shares an anomaly with the week right before or after:
 
@@ -122,7 +122,7 @@ The challenge is any of these 24, mostly of one or two [anomalies](#custom-games
 
 ### Past weeks
 
-The 13 weeks before this one can still be played, against anybody, a friend or an AI. The weekly screen lists them below this week, those where somebody waits for an opponent first. `/play?weekly=2027-01-04` opens the week that began on that day. The game server only opens a weekly match of this week or one of these, by the rules that it has recorded.
+The 12 weeks before this one can still be played, against anybody, a friend or an AI. The weekly screen lists them below this week, those where somebody waits for an opponent first. `/play?weekly=2027-01-04` opens the week that began on that day. The game server only opens a weekly match of this week or one of these, by the rules that it has recorded.
 
 When a part of a week’s rules is gone from [`src/core/custom.ts`](src/core/custom.ts), the week is shown and played without it. If nothing is left, that is the standard game. A choice that stays but comes to mean something else should get another name in the text, so that past weeks don’t change with it.
 
@@ -136,7 +136,7 @@ Every challenge is a custom game. To add one, give it a line in `CHALLENGES`, wi
 
 ### Edit a week
 
-[`/admin/weeks`](https://opposition.stayputgames.com/admin/weeks), which [`/admin`](https://opposition.stayputgames.com/admin) links to, changes the name, the texts and the rules of this week or a past one. It can start from any of the challenges above. [`src/admin/weeks.ts`](src/admin/weeks.ts) makes the page from the choices in `custom.ts`.
+[`/admin/weeks`](https://opposition.stayputgames.com/admin/weeks), which [`/admin`](https://opposition.stayputgames.com/admin) links to, changes the name, the texts and the rules of this week or a past one. It can start from any of the challenges above. The rules are set with the form that **Create a game** has, from [`src/play/rules.ts`](src/play/rules.ts), and two bots play by them beside it. [`src/admin/weeks.ts`](src/admin/weeks.ts) makes the page.
 
 Open pages show the change within a second. Whoever waits for a player then waits by the new rules. A match that has begun goes on by the old ones, and so does its rematch.
 
@@ -144,7 +144,7 @@ Open pages show the change within a second. Whoever waits for a player then wait
 
 ### On the front page
 
-Tiles show this week and the past ones, the newest first. They scroll sideways, by swiping, with the two buttons or with the arrow keys. This week is twice as wide and twice as high as the others, which are in two rows, read column by column. The last one is alone in its column and takes both rows.
+Tiles show this week and the past ones, the newest first. They scroll sideways, by swiping, with the two buttons or with the arrow keys. This week is twice as wide and twice as high as the others, which are in two rows, read column by column.
 
 The week that somebody points at, focuses or taps shows two bots playing by its rules behind its text. [`src/site/weeks.ts`](src/site/weeks.ts) makes the tiles. [`src/site/live.ts`](src/site/live.ts) draws the match with the game’s own [`src/play/court.ts`](src/play/court.ts). It loads when the first week is picked. With reduced motion it is a still picture, and without WebGL 2 there is only the text.
 

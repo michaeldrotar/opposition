@@ -31,7 +31,7 @@ import { opponents } from './opponents'
 import { Pad } from './pad'
 import { paddles } from './paddles'
 import { pausing } from './pausing'
-import { press, rulesForm, sameCourt, slide } from './rules'
+import { intro, press, rulesForm, sameCourt, slide } from './rules'
 import { picks, shelfOf, starred, used, type Shelf } from './shelf'
 import { fit, icons, nameIcons, namesOf } from './tags'
 import { about, teaser, weeklyScreen } from './weekly'
@@ -449,8 +449,6 @@ function start() {
         <div class="row"><button data-do="${canMeet ? 'anybody' : 'bots'}" data-first class="main">${canMeet ? 'Create lobby' : 'Play against AI'}</button></div>
       </div>
     </section>`
-  /** What a screen of rules is for, and a way to undo all that was chosen. */
-  const intro = (text: string, does: string, name: string, any: boolean) => `<div class="title"><p>${text}</p><button data-do="${does}" class="link"${any ? '' : ' aria-disabled="true"'}>${name}</button></div>`
   /** One line of saved settings, or two if there is no `other` list. */
   const kept = (title: string, texts: string[], does: string, on: string, other: boolean, stars = false) =>
     picks(title, texts, does, customOf(on), other ? 2 : 4, opened.has(`more:${title.toLowerCase()}`), stars ? saved.favorites : undefined)
@@ -591,7 +589,7 @@ function start() {
     gone: ['That game is over', 'The other player has left it.'],
     full: ['Somebody was faster', 'That game already has two players.'],
     account: ['You’re signed out', 'Ranked matches need an account.'],
-    past: ['Too long ago', 'Only the challenges of this week and the last three months can be played.'],
+    past: ['Too long ago', 'Only the challenges of this week and the last 12 can be played.'],
     busy: ['It’s busy', 'Too many players are looking right now. Try again in a minute.'],
     left: ['They left', 'The other player has left the game.'],
     lost: ['Connection lost', 'Nothing has been heard from the other player for a while.'],
