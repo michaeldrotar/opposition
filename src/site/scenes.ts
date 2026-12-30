@@ -416,151 +416,301 @@ const snow: Scene = {
   },
 }
 
-/* Midnight: the new year in lights. Every hit sets off a firework, which lights it up. */
+/* Midnight: the new year in lights, over a harbour in the dark. Everything else shows only where light from the ball or a firework falls. */
 
 const HUES = ['#ffd46b', '#ff6fb5', '#5ce8ff', '#b28cff', '#7dffb0']
-const party = new Rally(1.15, 21, 0.85, 0.5)
-/** `k`: how far it has got, from 0 to 1. */
-function firework(g: G, x: number, y: number, r: number, k: number, color: string, turn: number) {
+const BEAT = 1.6
+const party = new Rally(BEAT, 21, 0.85, 0.5)
+interface Light { x: number; y: number; r: number; color: string; a: number }
+const reach = ({ x, y, r, a }: Light, px: number, py: number) => a * clamp(1 - Math.hypot(px - x, py - y) / r) ** 1.4
+/** What a light gives to a surface in the colour of that light. */
+function cast(g: G, { x, y, r, color, a }: Light, k = 1) {
+  const fill = g.createRadialGradient(x, y, 0, x, y, r)
+  for (const [at, alpha] of [[0, 1], [0.22, 0.72], [0.5, 0.26], [1, 0]]) fill.addColorStop(at, color + Math.round(clamp(alpha * a * k) * 255).toString(16).padStart(2, '0'))
+  return fill
+}
+/** `k`: how far it has got, from 0 to 1. Every third one is a willow, whose sparks hang and fall. */
+function firework(g: G, x: number, y: number, r: number, k: number, n: number) {
   if (k <= 0 || k >= 1) return
-  const open = 1 - (1 - k) ** 3
-  const a = Math.min(1, 1.5 * (1 - k))
+  const willow = n % 3 === 2
+  const color = willow ? '#ffc766' : HUES[n % 5]
+  const a = Math.min(1, 1.7 * (1 - k))
   g.globalCompositeOperation = 'lighter'
-  g.lineCap = 'round'
-  glow(g, x, y, r * 1.5, color, 0.5 * a)
-  const n = Math.round(16 + r * 0.09)
-  for (let i = 0; i < n; i++) {
-    const angle = turn + (i * TAU) / n
-    const far = r * open * (i % 2 ? 1 : 0.68)
-    const [dx, dy] = [Math.cos(angle) * far, Math.sin(angle) * far + r * 0.22 * k * k]
-    g.strokeStyle = color
-    g.globalAlpha = a
-    g.lineWidth = Math.max(1.6, r * 0.018)
-    g.beginPath()
-    g.moveTo(x + dx * (0.25 + 0.55 * k), y + dy * (0.25 + 0.55 * k))
-    g.lineTo(x + dx, y + dy)
-    g.stroke()
-    glow(g, x + dx, y + dy, r * 0.075, i % 2 ? '#ffffff' : color, a)
+  g.lineCap = g.lineJoin = 'round'
+  if (k < 0.12) glow(g, x, y, r * 0.8, '#ffffff', 0.8 * (1 - k / 0.12))
+  for (const [ring, hue] of [[1, color], [0.56, willow ? color : HUES[(n + 2) % 5]]] as const) {
+    const sparks = Math.round((willow ? 26 : 20) * (0.6 + 0.4 * ring) + r * 0.05)
+    const at = (i: number, age: number): [number, number] => {
+      const angle = n + ((i + 0.5 * chance(i + n)) * TAU) / sparks
+      const far = r * ring * (0.86 + 0.2 * chance(i * 3 + n)) * (1 - (1 - age) ** 3)
+      return [x + Math.cos(angle) * far, y + Math.sin(angle) * far + r * (willow ? 0.75 : 0.26) * age * age]
+    }
+    // Long, faint tails and a bright end on each.
+    for (const [long, wide, alpha] of [[willow ? 0.5 : 0.26, 0.013, 0.42], [willow ? 0.16 : 0.09, 0.02, 1]]) {
+      g.strokeStyle = hue
+      g.globalAlpha = a * alpha
+      g.lineWidth = Math.max(1.3, r * wide)
+      g.beginPath()
+      for (let i = 0; i < sparks; i++) for (let j = 0; j <= 4; j++) g[j ? 'lineTo' : 'moveTo'](...at(i, Math.max(0, k - long * (1 - j / 4))))
+      g.stroke()
+    }
+    for (let i = 0; i < sparks; i++) glow(g, ...at(i, k), r * 0.075, i % 2 ? '#ffffff' : hue, a * (k < 0.55 ? 1 : 0.35 + 0.65 * chance(i + Math.floor(k * 34))))
   }
   g.globalAlpha = 1
 }
-/** The digits of the year, one after the other or, on a phone, in two rows. The first zero is a clock. */
-function year(g: G, v: View, paint: (draw: (clock: boolean) => void) => void) {
-  const { x, y, w, h } = v.box('.year')
-  const digits = v.event.day.slice(0, 4)
-  const rows = v.tall ? [digits.slice(0, 2), digits.slice(2)] : [digits]
-  const size = Math.min((h / rows.length) * (v.tall ? 1.28 : 1.36), (w / rows[0].length) * (v.tall ? 1.62 : 1.4))
+/** The digits of the year, one after the other or, on a phone, in two rows. */
+function digits({ tall, event, box }: View) {
+  const { x, y, w, h } = box('.year')
+  const all = event.day.slice(0, 4)
+  const rows = tall ? [all.slice(0, 2), all.slice(2)] : [all]
+  const size = Math.min((h / rows.length) * (tall ? 1.28 : 1.36), (w / rows[0].length) * (tall ? 1.62 : 1.4))
+  const base = (j: number) => y + h / 2 + (j - (rows.length - 1) / 2) * size * 0.76 + size * 0.345
+  return { x: x + w / 2, rows, size, base, top: base(0) - size * 0.7, shore: base(rows.length - 1) + size * 0.035 }
+}
+/** All of them in one colour. The first zero is a clock. */
+function year(g: G, v: View, color: string | CanvasGradient) {
+  const { x, rows, size, base } = digits(v)
+  g.fillStyle = g.strokeStyle = color
   g.font = `640 ${size}px 'Fraunces Variable', Georgia, serif`
   g.textAlign = 'center'
   g.textBaseline = 'alphabetic'
-  const cell = size * 0.66
+  g.lineCap = 'round'
   rows.forEach((row, j) => [...row].forEach((digit, i) => {
-    const cx = x + w / 2 + (i - (row.length - 1) / 2) * cell
-    const base = y + h / 2 + (j - (rows.length - 1) / 2) * size * 0.76 + size * 0.345
-    paint((clock) => {
-      if (digit === '0' && !j && i === 1) {
-        const [r, cy] = [size * 0.29, base - size * 0.34]
-        g.lineWidth = size * 0.055
-        g.beginPath()
-        g.arc(cx, cy, r, 0, TAU)
-        g.stroke()
-        if (!clock) return
-        for (let m = 0; m < 12; m++) {
-          g.lineWidth = size * (m % 3 ? 0.012 : 0.024)
-          g.beginPath()
-          const [c, s] = [Math.cos((m * TAU) / 12), Math.sin((m * TAU) / 12)]
-          g.moveTo(cx + c * r * 0.8, cy + s * r * 0.8)
-          g.lineTo(cx + c * r * 0.68, cy + s * r * 0.68)
-          g.stroke()
-        }
-        g.lineCap = 'round'
-        g.lineWidth = size * 0.03
-        g.beginPath()
-        g.moveTo(cx, cy)
-        g.lineTo(cx, cy - r * 0.6)
-        g.moveTo(cx, cy)
-        g.lineTo(cx - r * 0.045, cy - r * 0.4)
-        g.stroke()
-        g.beginPath()
-        g.arc(cx, cy, size * 0.026, 0, TAU)
-        g.fill()
-      } else g.fillText(digit, cx, base)
-    })
+    const cx = x + (i - (row.length - 1) / 2) * size * 0.66
+    if (digit !== '0' || j || i !== 1) return g.fillText(digit, cx, base(j))
+    const [r, cy] = [size * 0.29, base(j) - size * 0.34]
+    const line = (wide: number, ...to: [number, number][]) => {
+      g.lineWidth = size * wide
+      g.beginPath()
+      for (const [dx, dy] of to) g.lineTo(cx + dx * r, cy + dy * r)
+      g.stroke()
+    }
+    g.lineWidth = size * 0.055
+    g.beginPath()
+    g.arc(cx, cy, r, 0, TAU)
+    g.stroke()
+    for (let m = 0; m < 12; m++) {
+      const [c, s] = [Math.cos((m * TAU) / 12), Math.sin((m * TAU) / 12)]
+      line(m % 3 ? 0.012 : 0.024, [c * 0.8, s * 0.8], [c * 0.68, s * 0.68])
+    }
+    line(0.03, [0, 0], [0, -0.6])
+    line(0.03, [0, 0], [-0.045, -0.4])
+    g.beginPath()
+    g.arc(cx, cy, size * 0.026, 0, TAU)
+    g.fill()
   }))
 }
-const midnight: Scene = {
-  still: 2.75,
-  back(g, v) {
-    const { w, h, tall } = v
-    fill(g, v, [[0, '#05051a'], [0.5, '#140b38'], [0.85, '#3a1250'], [1, '#160824']])
-    stars(g, v, tall ? 70 : 170)
-    const dice = randoms(12)
-    for (const [color, high, seed] of [['#1d0d3a', 0.3, 0], ['#0b0619', 0.2, 1]] as const) {
-      for (let x = -20 * seed; x < w; ) {
-        const wide = (tall ? 22 : 44) + dice() * (tall ? 26 : 58)
-        const tower = h * high * (0.35 + 0.75 * dice()) * (tall ? 0.42 : 0.8)
-        g.fillStyle = color
-        g.fillRect(x, h - tower, wide + 1, tower)
-        if (dice() > 0.72) g.fillRect(x + wide / 2 - 1, h - tower * 1.25, 2, tower * 0.3)
-        for (let i = 0; seed && i < 26; i++) {
-          g.fillStyle = dice() > 0.3 ? '#ffd46b' : '#ff9fd0'
-          g.globalAlpha = 0.25 + 0.6 * dice()
-          if (dice() > 0.45) g.fillRect(x + 6 + Math.floor((dice() * (wide - 14)) / 8) * 8, h - tower + 8 + Math.floor((dice() * tower) / 11) * 11, 3, 4)
-          g.globalAlpha = 1
-        }
-        x += wide
-      }
+/** What doesn’t change until the page has another size: the towers, and pictures of them and of the year. */
+const harbours = new WeakMap<View, { towers: Path2D; crowd: Path2D; city: HTMLCanvasElement; gold: HTMLCanvasElement; dark: HTMLCanvasElement }>()
+function harbour(v: View) {
+  const { w, h, tall } = v
+  const { x, size, top, shore, rows } = digits(v)
+  const sharp = tall ? 2 : 1
+  const picture = (draw: (g: G) => void) => {
+    const made = Object.assign(document.createElement('canvas'), { width: Math.ceil(w * sharp), height: Math.ceil(shore * sharp) })
+    const g = made.getContext('2d')!
+    g.scale(sharp, sharp)
+    draw(g)
+    return made
+  }
+  const dice = randoms(12)
+  const towers = new Path2D()
+  const windows: [number, number, number][] = []
+  const unit = tall ? 0.5 : 1
+  for (let at = -10; at < w; ) {
+    const wide = (46 + dice() * 60) * unit
+    const high = size * (0.12 + 0.34 * dice() ** 1.5) * (tall ? 0.8 : 1)
+    const [roof, mid] = [shore - high, at + wide / 2]
+    towers.rect(at, roof, wide - 3 * unit, high)
+    const kind = dice()
+    if (kind < 0.3) { towers.rect(at + wide * 0.18, roof - high * 0.16, wide * 0.6, high * 0.17); towers.rect(mid - 2 * unit, roof - high * 0.4, 3 * unit, high * 0.26) }
+    else if (kind < 0.5) { towers.moveTo(at, roof + 1); towers.lineTo(mid - 1.5 * unit, roof - wide * 0.6); towers.lineTo(at + wide - 3 * unit, roof + 1) }
+    else if (kind < 0.62) towers.ellipse(mid - 1.5 * unit, roof + 1, wide * 0.36, wide * 0.36, 0, Math.PI, TAU)
+    for (let px = at + 8 * unit; px < at + wide - 12 * unit; px += 10 * unit) for (let py = roof + 9 * unit; py < shore - 10 * unit; py += 13 * unit) if (dice() > 0.8) windows.push([px, py, dice()])
+    at += wide
+  }
+  const crowd = new Path2D()
+  const disc = (x: number, y: number, r: number) => { crowd.moveTo(x + r, y); crowd.arc(x, y, r, 0, TAU) }
+  const person = (x: number, y: number, r: number, arms: number[]) => {
+    crowd.moveTo(x + r * 0.84, y)
+    crowd.ellipse(x, y, r * 0.84, r, 0, 0, TAU)
+    crowd.rect(x - r * 0.34, y + r * 0.6, r * 0.68, r)
+    crowd.roundRect(x - r * 1.75, y + r * 1.3, r * 3.5, r * 7, r * 1.1)
+    for (const side of arms) {
+      const [sx, sy, hx, hy] = [x + side * r * 1.4, y + r * 1.9, x + side * r * (1.7 + 0.9 * dice()), y - r * (1 + dice())]
+      crowd.moveTo(sx - r * 0.34, sy)
+      crowd.lineTo(hx - r * 0.2, hy)
+      crowd.lineTo(hx + r * 0.2, hy)
+      crowd.lineTo(sx + r * 0.34, sy)
+      disc(hx, hy, r * 0.32)
     }
+  }
+  const head = tall ? 8 : 11
+  for (let at = -10; at < w + 20; at += head * (2 + 1.7 * dice())) {
+    const r = head * (0.85 + 0.3 * dice())
+    const y = h - r * (1.3 + 1.7 * dice())
+    const luck = dice()
+    person(at, y, r, luck < 0.12 ? [-1] : luck < 0.24 ? [1] : [])
+    // A child on its shoulders.
+    if (luck > 0.9) person(at, y - r * 2.5, r * 0.62, [-1, 1])
+  }
+  const gold = picture((g) => {
+    const light = g.createLinearGradient(x - (rows[0].length * size) / 3, top, x + (rows[0].length * size) / 3, shore)
+    for (const [at, color] of [[0, '#fff0b8'], [0.3, '#ffc14d'], [0.55, '#ff7fb8'], [0.78, '#c78bff'], [1, '#6fe3ff']] as const) light.addColorStop(at, color)
+    year(g, v, light)
+  })
+  const dark = picture((g) => year(g, v, '#04041a'))
+  const city = picture((g) => {
+    g.fillStyle = '#060519'
+    g.fill(towers)
+    for (const [px, py, luck] of windows) {
+      g.fillStyle = luck > 0.3 ? '#ffd46b' : '#ff9fd0'
+      g.globalAlpha = 0.2 + 0.5 * luck
+      g.fillRect(px, py, 3.4 * unit, 5 * unit)
+    }
+  })
+  return { towers, crowd, city, gold, dark }
+}
+const midnight: Scene = {
+  still: BEAT * 2.86,
+  back(g, v) {
+    fill(g, v, [[0, '#03031a'], [0.6, '#0b0729'], [1, '#04041a']])
+    stars(g, v, v.tall ? 60 : 150)
+    harbours.set(v, harbour(v))
   },
   front(g, v, t) {
     const { w, h, tall } = v
-    const { x, y, w: wide, h: high } = v.box('.year')
-    const field: Field = { x0: tall ? 16 : 34, x1: w - (tall ? 16 : 34), y0: y + high * 0.06, y1: y + high * 0.92, up: false }
-    const long = tall ? 74 : clamp(h * 0.17, 80, 160)
+    const { towers, crowd, city, gold, dark } = harbours.get(v)!
+    const { size, top, shore } = digits(v)
+    const long = tall ? 70 : clamp(h * 0.16, 72, 150)
+    const [edge, r] = [tall ? 14 : 34, long * 0.075]
+    const field: Field = { x0: edge, x1: w - edge, y0: top + long * 0.3, y1: shore - long * 0.62, up: false }
+    // The ball meets the front of a paddle.
+    const inner = { ...field, x0: edge + long * 0.065 + r, x1: w - edge - long * 0.065 - r }
     const { n, ago } = party.last(t)
-    // The light of the last hits.
-    const lit = clamp(0.55 + [0, 1, 2].reduce((sum, i) => sum + 0.75 * Math.exp(-(ago + i * 1.15) * 1.3) * clamp((ago + i * 1.15) * 6), 0))
-    g.globalCompositeOperation = 'source-over'
-    const gold = g.createLinearGradient(x, y, x + wide, y + high)
-    for (const [at, color] of [[0, '#fff0b8'], [0.3, '#ffc14d'], [0.55, '#ff7fb8'], [0.78, '#c78bff'], [1, '#6fe3ff']] as const) gold.addColorStop(at, color)
-    year(g, v, (draw) => {
-      g.fillStyle = g.strokeStyle = '#2b1a5c'
-      draw(true)
-      g.globalAlpha = lit
-      g.fillStyle = g.strokeStyle = gold
-      draw(true)
-      g.globalAlpha = 1
+    const at = party.ball(t)
+    const [x, y] = place(inner, at.u, at.v)
+    const lamp: Light = { x, y, r: tall ? w * 0.62 : w * 0.3, color: '#ffb648', a: 1 }
+
+    // Each hit sets off two: one where it was, and one that goes up on the same side.
+    const shows = [0, 1, 2].flatMap((i) => {
+      const [hit, gone] = [party.last(t - i * BEAT), ago + i * BEAT]
+      const inward = hit.side ? -1 : 1
+      const [fx, fy] = place(field, hit.side, hit.v)
+      const sx = (hit.side ? w : 0) + inward * w * (0.14 + 0.24 * chance(hit.n + 5))
+      const sy = lerp(Math.min(top, v.box('.year').y + size * 0.2), top + size * (tall ? 0.55 : 0.32), chance(hit.n + 77))
+      return [
+        { x: fx + inward * long * 0.75, y: fy, r: long * 1.35, k: gone / 1.5, n: Math.abs(hit.n) * 3 },
+        { x: sx, y: sy, r: (tall ? 84 : clamp(w * 0.13, 120, 230)) * (0.8 + 0.4 * chance(hit.n)), k: (gone - 0.5) / 2.3, n: Math.abs(hit.n) * 2 + 1 },
+      ]
     })
-    // One goes off in the sky with every hit, and one where it was.
-    for (let i = 0; i < 4; i++) {
-      const hit = party.last(t - i * 1.15)
-      const gone = ago + i * 1.15
-      const at = place(field, hit.side, hit.v)
-      firework(g, at[0] + (hit.side ? -1 : 1) * long * 0.6, at[1], long * 2.1, gone / 2.1, HUES[(((n - i) % 5) + 5) % 5], n - i)
-      const [sx, sy] = [chance(hit.n + 5), chance(hit.n + 77)]
-      firework(g, w * (0.12 + 0.76 * sx), y + high * (0.02 + 0.6 * sy), (tall ? 90 : 210) * (0.7 + 0.5 * sy), (gone - 0.2) / 2.6, HUES[(((n - i + 2) % 5) + 5) % 5], n * 2 - i)
-    }
-    const color = '#ffd46b'
-    trail(g, flown(party, field, t, 0.4), long * 0.13, color)
-    const { u, v: across } = party.ball(t)
-    ball(g, ...place(field, u, across), long * 0.068, color)
-    const since = party.last(t)
-    for (const side of [0, 1] as const) paddle(g, ...place(field, side, party.paddle(side, t)), long, false, side ? '#ff6fb5' : '#7fb4ff', since.side === side ? Math.exp(-since.ago * 4) : 0)
+    const lights = [lamp, ...shows.filter(({ k }) => k > 0 && k < 1).map(({ x, y, r, k, n }): Light => ({ x, y, r: r * 2.2, color: n % 3 === 2 ? '#ffc766' : HUES[n % 5], a: Math.min(1, k * 14) * (1 - k) ** 2.2 }))]
+
+    // The air around a light glows, and the digits throw their shadow into it.
+    g.globalCompositeOperation = 'lighter'
+    for (const { x, y, r, color, a } of lights) glow(g, x, y, r * 1.3, color, 0.62 * a)
+    glow(g, x, y, lamp.r * 1.5, '#ff7a2e', 0.6)
     g.globalCompositeOperation = 'source-over'
-    shade(g, { ...v.box('.words'), x: 0, w }, '#0d0726', 0.84, tall ? 36 : 90)
-    for (let i = 0; i < (tall ? 34 : 90); i++) {
-      const fall = (chance(i) + t * (0.035 + 0.04 * chance(i + 30))) % 1
+    for (let i = 1; i <= 10; i++) {
+      const s = 1 + i * (tall ? 0.011 : 0.016)
+      g.globalAlpha = 0.2
+      g.drawImage(dark, x * (1 - s), y * (1 - s), w * s, shore * s)
+    }
+    g.globalAlpha = 1
+    g.drawImage(city, 0, 0, w, shore)
+    g.globalCompositeOperation = 'lighter'
+    for (const light of lights) {
+      g.fillStyle = cast(g, light, 0.3)
+      g.fill(towers)
+    }
+
+    // The water carries all the lights on.
+    g.globalCompositeOperation = 'source-over'
+    const water = g.createLinearGradient(0, shore, 0, h)
+    water.addColorStop(0, '#0b0a30')
+    water.addColorStop(0.45, '#050419')
+    water.addColorStop(1, '#0d0b33')
+    g.fillStyle = water
+    g.fillRect(0, shore, w, h - shore)
+    g.globalCompositeOperation = 'lighter'
+    const deep = Math.min(h - shore, size * 0.55)
+    const sharp = gold.height / shore
+    const slices = Math.round(deep / 2.5)
+    for (let i = 0; i < slices; i++) {
+      const k = i / slices
+      g.globalAlpha = 0.42 * (1 - k) ** 1.3
+      g.drawImage(gold, 0, (shore - (k + 1 / slices) * size * 0.75) * sharp, gold.width, ((size * 0.75) / slices) * sharp, (Math.sin(i * 0.55 + t * 2.1) + 0.6 * Math.sin(i * 0.23 - t * 1.3)) * (1 + 7 * k), shore + k * deep, w, deep / slices + 0.5)
+    }
+    for (const light of lights) for (let i = 0; i < 30; i++) {
+      const k = (i + 1) / 30
+      const wide = light.r * (0.1 + 0.34 * k) * (0.65 + 0.35 * Math.sin(t * 2.6 + i * 1.9))
+      g.fillStyle = light.color
+      g.globalAlpha = 0.5 * light.a * (1 - k) * clamp(1.3 - (shore - light.y) / size)
+      g.fillRect(light.x - wide / 2 + Math.sin(t * 1.7 + i * 2.3) * light.r * 0.05, shore + k ** 1.4 * (h - shore) * 0.8, wide, 1 + 2.4 * k)
+    }
+    g.globalAlpha = 1
+    g.globalCompositeOperation = 'source-over'
+    shade(g, tall ? { ...v.box('.words'), x: 0, w } : v.box('.words'), '#04041a', 0.62, tall ? 24 : 70)
+
+    // Those who watch it from the other shore, with the light on the water behind them.
+    g.globalCompositeOperation = 'lighter'
+    for (const light of lights) glow(g, light.x, h + light.r * 0.1, light.r * 0.75, light.color, 0.5 * light.a)
+    g.globalCompositeOperation = 'source-over'
+    g.fillStyle = '#02020e'
+    g.fill(crowd)
+
+    g.globalCompositeOperation = 'source-over'
+    g.globalAlpha = 0.82
+    g.drawImage(gold, 0, 0, w, shore)
+    g.globalAlpha = 1
+    g.globalCompositeOperation = 'lighter'
+    year(g, v, cast(g, { ...lamp, r: lamp.r * 0.8 }, 0.55))
+
+    for (const { x, y, r, k, n } of shows) {
+      firework(g, x, y, r, k, n)
+      // On its way up.
+      if (k < 0 && k > -0.18) trail(g, Array.from({ length: 12 }, (_, i): [number, number] => { const q = clamp(1 + k / 0.18 - (11 - i) * 0.02); return [x + 12 * (1 - q) ** 2, lerp(shore, y, 1 - (1 - q) ** 2)] }), 5, '#ffe2a0', 0.9)
+    }
+
+    // Confetti glitters where the light is.
+    g.globalCompositeOperation = 'source-over'
+    for (let i = 0; i < (tall ? 90 : 240); i++) {
       const px = (chance(i + 99) + 0.02 * Math.sin(t * 1.2 + i)) * w
-      const words = v.box('.words')
-      if (px > words.x - 10 && px < words.x + words.w + 10 && fall * h > words.y - 10 && fall * h < words.y + words.h + 10) continue
+      const py = ((chance(i) + t * (0.03 + 0.04 * chance(i + 30))) % 1) * shore
+      const turn = Math.sin(t * 3 + i)
+      g.globalAlpha = clamp(lights.reduce((sum, light) => sum + 1.5 * reach(light, px, py), 0.05))
       g.save()
-      g.translate(px, fall * h)
+      g.translate(px, py)
       g.rotate(t * (1 + chance(i)) + i)
-      g.scale(1, Math.sin(t * 3 + i))
-      g.fillStyle = HUES[i % 5]
+      g.scale(1, turn)
+      g.fillStyle = turn > 0.75 ? '#ffffff' : HUES[i % 5]
       g.fillRect(-4, -2.5, 8, 5)
       g.restore()
     }
+
+    // A paddle waits in the dark, and hurries to where the ball will be.
+    for (const side of [0, 1] as const) {
+      const k = t / BEAT
+      const from = Math.floor((k - side) / 2) * 2 + side
+      const [was, next] = [party.last((from + 0.5) * BEAT).v, party.last((from + 2.5) * BEAT).v]
+      const calm = lerp(was, next, 0.35)
+      const q = k - from
+      const [px, py] = place(field, side, q < 1 ? lerp(was, calm, ease(clamp((q - 0.1) / 0.8))) : lerp(calm, next, ease(clamp((q - 1.25) / 0.7))))
+      const own = side ? '#ff6fb5' : '#7fb4ff'
+      const lit = clamp(lights.reduce((sum, light) => sum + reach({ ...light, r: light.r * (tall ? 0.7 : 0.9) }, px, py), 0) * 1.3)
+      g.globalCompositeOperation = 'lighter'
+      for (const i of [-0.36, -0.12, 0.12, 0.36]) glow(g, px, py + i * long, long * 0.5, own, 0.8 * lit)
+      g.beginPath()
+      g.roundRect(px - long * 0.065, py - long / 2, long * 0.13, long, long * 0.065)
+      for (const light of lights) {
+        g.fillStyle = cast(g, { ...light, r: light.r * (tall ? 0.7 : 0.9), color: light === lamp ? '#fffaf2' : light.color }, 1.5)
+        g.fill()
+      }
+    }
+    trail(g, flown(party, inner, t, 0.45), r * 2, '#ffd46b')
+    g.globalCompositeOperation = 'lighter'
+    glow(g, x, y, r * 10, '#ffb648', 0.6)
+    ball(g, x, y, r, '#fff0c0')
   },
 }
 

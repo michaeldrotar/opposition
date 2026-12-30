@@ -164,7 +164,7 @@ Eight holidays come back every year, each with a match by its own rules. Finishi
 | Midnight | `new-year` | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
 | Starlings | `easter` | Every ball bounces off the four eggs on the court. The second hit opens one, and the starling in it makes the paddle of whoever hit the ball 20% longer until the next serve, with up to three on one paddle. A long rally gets new eggs. | Starling companion |
 
-- When a holiday begins and ends is in the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays) that all Stay Put Games share. Two can be on at once. Without the schedule there is no holiday, and everything else works as usual.
+- When a holiday begins and ends is in the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays) that all Stay Put Games share. Two can be on at once, and the one that started last comes first. Without the schedule, what the browser remembers of it counts. If it remembers nothing, there is no holiday, and everything else works as usual.
 - `/play?holiday=halloween` opens the holiday’s screen while it is on, and the start screen otherwise.
 - The game server opens a holiday’s match only by exactly the rules of a holiday, whether one is on or not. A match that began while its holiday was on can be finished after it, and still earns the reward. With `?on=`, only local copies earn one.
 - The landing marks know the dark stars, the gravity, the missing walls, the snow, the eggs and whatever drifts over the court. Spin and a Well still fool them.
@@ -179,7 +179,9 @@ Eight holidays come back every year, each with a match by its own rules. Finishi
 
 ### On the homepage
 
-While a holiday is on, it takes the whole first screen, with its own scene and a button straight into its match. If two are on, that is the one whose day is nearest, and a link leads to the other.
+While a holiday is on, it takes the whole first screen, with its own scene and a button straight into its match. If two are on, that is the one that started last, and a link leads to the other.
+
+The usual first screen never shows before it. The browser keeps the schedule and the first screen as it was drawn, and a script in [`index.html`](index.html) puts that in place before anything is painted, as long as the same holidays are on. On a first visit the first screen stays empty until the schedule is known, for up to 2.5 seconds after the page was opened. If it takes longer, the usual one shows, and the holiday is there on the next visit. The start screen of the game waits in the same way.
 
 Harvest has its play icon in the sky, because its words reach down to the end.
 
