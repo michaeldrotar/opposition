@@ -6,7 +6,7 @@ import { POWERUPS } from '../core/powerups'
 import { FACE, HALF, Match, randoms, shoot, SHOTS, TICK, trace, W, type Ball, type MatchEvent, type ShotKind } from '../core/sim'
 import './chaos'
 import './holiday'
-import { calm, moving } from './moving'
+import { calm, film, moving } from './moving'
 import './pictures'
 import './weeks'
 
@@ -47,6 +47,8 @@ class Stage {
   g: CanvasRenderingContext2D
   k = 1
   d = 1
+  /** What never moves, painted once for each size. */
+  private back = document.createElement('canvas')
   constructor(private cv: HTMLCanvasElement) {
     this.g = cv.getContext('2d')!
     this.size()
@@ -58,13 +60,23 @@ class Stage {
     this.cv.width = w * this.d
     this.cv.height = w * 0.64 * this.d
     this.k = (w * this.d) / 2.12
+    this.back.width = this.cv.width
+    this.back.height = this.cv.height
+    const { g } = this
+    this.g = this.back.getContext('2d')!
+    this.paint()
+    this.g = g
   }
   X(x: number) { return this.cv.width / 2 + x * this.k }
   Y(y: number) { return this.cv.height / 2 + y * this.k }
   court() {
+    const { g } = this
+    g.globalCompositeOperation = 'copy'
+    g.drawImage(this.back, 0, 0)
+    g.globalCompositeOperation = 'lighter'
+  }
+  private paint() {
     const { g, k, d } = this
-    g.globalCompositeOperation = 'source-over'
-    g.clearRect(0, 0, this.cv.width, this.cv.height)
     g.drawImage(nebula, this.X(-1), this.Y(-W), 2 * k, 2 * W * k)
     g.globalCompositeOperation = 'lighter'
     for (const [x, y, r, a] of dust) { g.fillStyle = `rgba(220,230,255,${a})`; g.beginPath(); g.arc(this.X(x), this.Y(y), r * d * 0.8, 0, 7); g.fill() }
@@ -201,6 +213,8 @@ function step() {
     trails.set(b, t)
   }
 }
+/** The page is only laid out again for a new text. */
+const put = (id: string, text: string) => { if ($(id).textContent !== text) $(id).textContent = text }
 function drawMatch() {
   const { g } = show
   show.court()
@@ -247,16 +261,21 @@ function drawMatch() {
   }
   for (const s of says) show.say(s.text, clamp(s.x, -0.82, 0.82), clamp(s.y - 0.06 - s.t * 0.05, -0.52, 0.55), s.c, 1 - ease(0.8, 1.3, s.t))
   if (game.winner !== null) show.say(pair[0] === pair[1] ? `${game.winner ? 'Right' : 'Left'} wins` : `${LEVELS[pair[game.winner]].name} wins`, 0, 0, '#ffffff')
-  $('score').textContent = game.score.join(' : ')
+  put('score', game.score.join(' : '))
   const secs = Math.floor(game.tick * TICK)
-  $('clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+  put('clock', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`)
   game.p.forEach((p, i) => {
     $(`s${i}`).style.width = `${p.stamina * 100}%`
     $(`s${i}`).style.opacity = p.tired ? '.4' : '1'
     $(`c${i}`).style.width = `${p.charge * 100}%`
   })
 }
-const play = moving($('match').parentElement!, 'match', (go) => { on = go })
+let acc = 0
+const run = film((_, dt) => {
+  for (acc += Math.min(0.05, dt); acc > TICK; acc -= TICK) step()
+  drawMatch()
+})
+const play = moving($('match').parentElement!, 'match', (go) => run((on = go)))
 /** The levels to choose from, the best at the top. */
 for (const side of [0, 1]) {
   const list = $(`side${side}`)
@@ -352,8 +371,12 @@ function drawBoard() {
   if (t >= LEAD + lands.t + 1.6) time = 0
 }
 
+const fly = film((_, dt) => {
+  time += Math.min(0.05, dt)
+  drawBoard()
+})
 moving($('lab').parentElement!, 'shot', (go) => {
-  flying = go
+  fly((flying = go))
   if (go && whole) {
     whole = false
     time = 0
@@ -361,19 +384,3 @@ moving($('lab').parentElement!, 'shot', (go) => {
 })
 const sizes = new ResizeObserver(() => { show.size(); board.size(); drawMatch(); drawBoard() })
 for (const id of ['match', 'lab']) sizes.observe($(id))
-let last = 0
-let acc = 0
-function frame(now: number) {
-  requestAnimationFrame(frame)
-  const dt = Math.min(0.05, (now - last) / 1000)
-  last = now
-  if (on) {
-    for (acc += dt; acc > TICK; acc -= TICK) step()
-    drawMatch()
-  }
-  if (flying) {
-    time += dt
-    drawBoard()
-  }
-}
-requestAnimationFrame(frame)

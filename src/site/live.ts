@@ -4,7 +4,7 @@ import { Match, TICK } from '../core/sim'
 import type { Rule } from '../core/weekly'
 import { Gfx } from '../gfx/gfx'
 import { Court } from '../play/court'
-import { calm } from './moving'
+import { calm, film } from './moving'
 
 /** A match between two AIs, drawn as in the game but without its sounds. There is only one, which goes wherever it is asked for. */
 const stage = document.createElement('div')
@@ -36,8 +36,6 @@ let told = ''
 /** Seconds to look at the result before the next match. */
 let rest = 0
 let seen = true
-let frame = 0
-let last = 0
 let acc = 0
 let leaving = 0
 
@@ -80,16 +78,15 @@ function draw(now: number, dt: number) {
   const name = match.twist?.name ?? ''
   if (name !== told) tell((told = name))
 }
-function play(now: number) {
-  frame = requestAnimationFrame(play)
-  // Only what somebody can see.
-  const dt = seen && !still() ? Math.min(0.1, (now - last) / 1000) : 0
-  last = now
-  if (!dt) return
+const play = film((now, secs) => {
+  const dt = Math.min(0.1, secs)
   for (acc += dt; acc >= TICK; acc -= TICK) step()
   draw(now, dt)
-}
-new IntersectionObserver((all) => { seen = all.at(-1)!.isIntersecting }).observe(stage)
+})
+/** Only what somebody can see. */
+const go = () => play(stage.isConnected && seen && !still())
+calm.addEventListener('change', go)
+new IntersectionObserver((all) => { seen = all.at(-1)!.isIntersecting; go() }).observe(stage)
 new ResizeObserver(() => { if (still() && stage.clientWidth) draw(performance.now(), 0) }).observe(stage)
 
 /** Play by a rule behind what is in this place, until what this returns is called or another place takes the match. `lost` is called if the browser takes the picture away. */
@@ -102,12 +99,11 @@ export function show(place: HTMLElement, rule: Pick<Rule, 'custom'>, twist: (nam
   gone = lost
   place.prepend(stage)
   begin()
-  last = performance.now()
-  draw(last, 0)
+  draw(performance.now(), 0)
   // It fades in from here.
   void stage.offsetWidth
   stage.classList.add('on')
-  frame = requestAnimationFrame(play)
+  go()
   return () => { if (stage.parentElement === place) hide() }
 }
 /** Go on by other rules at once. */
@@ -118,7 +114,7 @@ export function change(rules: string) {
   skip(1)
   draw(performance.now(), 0)
 }
-export const pause = (is: boolean) => { paused = is }
+export const pause = (is: boolean) => { paused = is; go() }
 /** It goes on while it fades out. */
 function hide() {
   stage.classList.remove('on')
@@ -126,8 +122,8 @@ function hide() {
 }
 function end() {
   clearTimeout(leaving)
-  cancelAnimationFrame(frame)
   stage.classList.remove('on')
   stage.remove()
+  go()
   told = ''
 }

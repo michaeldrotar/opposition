@@ -2,6 +2,7 @@ import { giftOf } from '../art'
 import { COSMETICS, daysTo, lastDay, type Event } from '../core/holidays'
 import { followHolidays, holidaysOn, now, PATIENCE } from '../net/holidays'
 import { moving } from './moving'
+import type { Scene } from './scenes'
 import './scenes/valentines.css'
 import './scenes/thanksgiving.css'
 import './scenes/easter.css'
@@ -51,6 +52,15 @@ function keep(feast: HTMLElement, canvas: HTMLCanvasElement) {
   try { localStorage.setItem(KEPT, JSON.stringify({ key: holidaysOn().map(({ id, day }) => `${id} ${day}`).join(), html: copy.outerHTML })) } catch { /* A private window forgets. */ }
 }
 
+/** The scenes with files of their own. Only the one that is on is loaded. */
+const own: Record<string, () => Promise<Scene>> = {
+  christmas: async () => (await import('./scenes/first-snow')).firstSnow,
+  valentines: async () => (await import('./scenes/valentines')).valentines,
+  'st-patricks': async () => (await import('./scenes/st-patricks')).moonbow,
+  easter: async () => (await import('./scenes/easter')).easter,
+  thanksgiving: async () => (await import('./scenes/thanksgiving')).thanksgiving,
+}
+
 let shown = ''
 let stop = () => {}
 async function celebrate(event: Event) {
@@ -64,7 +74,7 @@ async function celebrate(event: Event) {
     <div class="game"><h1>Opposition</h1><p>A paddle duel with a friend, anybody online or an AI. Free in your browser.</p><a href="/play">Play the usual game</a></div>
     <div class="bill">${(bills[event.id] ?? bills.halloween)(event)}</div>
     <div class="foot">${also(event)}</div>`
-  const scenes = import('./scenes')
+  const scenes = Promise.all([import('./scenes'), own[event.id]?.()])
   const early = hero.querySelector<HTMLElement>('.feast')
   if (early) {
     feast.style.animation = 'none'
@@ -76,10 +86,10 @@ async function celebrate(event: Event) {
     if (shown !== mine) return
     hero.append(feast)
   }
-  const { draw } = await scenes
+  const [{ draw }, picture] = await scenes
   if (!feast.isConnected) return
   const canvas = feast.querySelector('canvas')!
-  const scene = draw(feast, canvas, event)
+  const scene = draw(feast, canvas, event, picture)
   stop = scene.stop
   await document.fonts.ready
   if (!feast.isConnected) return
