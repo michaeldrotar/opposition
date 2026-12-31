@@ -4,7 +4,7 @@ import { Match, TICK } from '../core/sim'
 import type { Rule } from '../core/weekly'
 import { Gfx } from '../gfx/gfx'
 import { Court } from '../play/court'
-import { calm, film } from './moving'
+import { calm, film, nearby } from './moving'
 
 /** A match between two AIs, drawn as in the game but without its sounds. There is only one, which goes wherever it is asked for. */
 const stage = document.createElement('div')
@@ -18,6 +18,12 @@ stage.append(view, words)
 const gfx = new Gfx(view, words)
 const court = new Court({} as Sound)
 court.marker = false
+
+/** Out of sight it is tiny, which is enough to have everything ready to draw. */
+function size(near: boolean) {
+  view.style.width = view.style.height = near ? '' : '64px'
+  stage.style.visibility = near ? '' : 'hidden'
+}
 
 let gone = () => {}
 view.addEventListener('webglcontextlost', () => gone())
@@ -87,6 +93,11 @@ const play = film((now, secs) => {
 const go = () => play(stage.isConnected && seen && !still())
 calm.addEventListener('change', go)
 new IntersectionObserver((all) => { seen = all.at(-1)!.isIntersecting; go() }).observe(stage)
+/** It can come later than other pictures, because there is a still one behind it. */
+const sight = nearby((near) => {
+  size(near)
+  draw(performance.now(), 0)
+}, 0.1)
 new ResizeObserver(() => { if (still() && stage.clientWidth) draw(performance.now(), 0) }).observe(stage)
 
 /** Play by a rule behind what is in this place, until what this returns is called or another place takes the match. `lost` is called if the browser takes the picture away. */
@@ -98,6 +109,8 @@ export function show(place: HTMLElement, rule: Pick<Rule, 'custom'>, twist: (nam
   tell = twist
   gone = lost
   place.prepend(stage)
+  size(false)
+  sight.observe(stage)
   begin()
   draw(performance.now(), 0)
   // It fades in from here.
@@ -123,6 +136,11 @@ function hide() {
 function end() {
   clearTimeout(leaving)
   stage.classList.remove('on')
+  sight.disconnect()
+  if (stage.isConnected) {
+    size(false)
+    gfx.resize()
+  }
   stage.remove()
   go()
   told = ''

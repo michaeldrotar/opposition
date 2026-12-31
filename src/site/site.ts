@@ -6,7 +6,7 @@ import { POWERUPS } from '../core/powerups'
 import { FACE, HALF, Match, randoms, shoot, SHOTS, TICK, trace, W, type Ball, type MatchEvent, type ShotKind } from '../core/sim'
 import './chaos'
 import './holiday'
-import { calm, film, moving } from './moving'
+import { calm, film, moving, nearby } from './moving'
 import './pictures'
 import './weeks'
 
@@ -42,14 +42,16 @@ nebula.height = 192
 }
 const dust = ((r) => [...Array(90)].map(() => [r() * 2 - 1, (r() * 2 - 1) * W, r() * 1.1 + 0.3, r() * 0.6 + 0.2]))(randoms(5))
 
-/** A court on a canvas, in the units of the game. */
+/** What never moves on a court, painted once for each size. Both courts are as large. */
+const back = document.createElement('canvas')
+
+/** A court on a canvas, in the units of the game. It only has a picture while it is `near` the screen. */
 class Stage {
   g: CanvasRenderingContext2D
   k = 1
   d = 1
-  /** What never moves, painted once for each size. */
-  private back = document.createElement('canvas')
-  constructor(private cv: HTMLCanvasElement) {
+  near = false
+  constructor(readonly cv: HTMLCanvasElement) {
     this.g = cv.getContext('2d')!
     this.size()
   }
@@ -57,26 +59,26 @@ class Stage {
     const w = this.cv.clientWidth
     this.d = Math.min(2, devicePixelRatio || 1)
     this.cv.style.height = `${w * 0.64}px`
-    this.cv.width = w * this.d
-    this.cv.height = w * 0.64 * this.d
+    this.cv.width = this.near ? w * this.d : 0
+    this.cv.height = this.near ? w * 0.64 * this.d : 0
     this.k = (w * this.d) / 2.12
-    this.back.width = this.cv.width
-    this.back.height = this.cv.height
-    const { g } = this
-    this.g = this.back.getContext('2d')!
-    this.paint()
-    this.g = g
   }
   X(x: number) { return this.cv.width / 2 + x * this.k }
   Y(y: number) { return this.cv.height / 2 + y * this.k }
   court() {
+    if (!this.near) return
+    if (back.width !== this.cv.width) this.paint()
     const { g } = this
     g.globalCompositeOperation = 'copy'
-    g.drawImage(this.back, 0, 0)
+    g.drawImage(back, 0, 0)
     g.globalCompositeOperation = 'lighter'
   }
   private paint() {
-    const { g, k, d } = this
+    back.width = this.cv.width
+    back.height = this.cv.height
+    const front = this.g
+    const g = (this.g = back.getContext('2d')!)
+    const { k, d } = this
     g.drawImage(nebula, this.X(-1), this.Y(-W), 2 * k, 2 * W * k)
     g.globalCompositeOperation = 'lighter'
     for (const [x, y, r, a] of dust) { g.fillStyle = `rgba(220,230,255,${a})`; g.beginPath(); g.arc(this.X(x), this.Y(y), r * d * 0.8, 0, 7); g.fill() }
@@ -89,8 +91,7 @@ class Stage {
     g.globalAlpha = 0.55
     g.setLineDash([0.045 * k, 0.045 * k])
     this.path([[0, -W], [0, W]])
-    g.setLineDash([])
-    g.globalAlpha = 1
+    this.g = front
   }
   path(p: Point[]) {
     this.g.beginPath()
@@ -383,4 +384,12 @@ moving($('lab').parentElement!, 'shot', (go) => {
   }
 })
 const sizes = new ResizeObserver(() => { show.size(); board.size(); drawMatch(); drawBoard() })
-for (const id of ['match', 'lab']) sizes.observe($(id))
+for (const [stage, draw] of [[show, drawMatch], [board, drawBoard]] as const) {
+  sizes.observe(stage.cv)
+  nearby((near) => {
+    stage.near = near
+    stage.size()
+    draw()
+    if (!show.near && !board.near) back.width = back.height = 0
+  }).observe(stage.cv)
+}
