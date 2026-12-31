@@ -1,37 +1,90 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-/** Stands in for the shared script of the studio. */
-const shared = { signedIn: false, tell: (_: string | null) => {} }
+/** Stands in for the shared script of the studio. `online`: whether it can get a pass. */
+const shared = { signedIn: false, online: true, tell: (_: string | null) => {} }
 const script = `export const available = true
 export const maySignedIn = () => globalThis.shared.signedIn
-export const followUser = async (on) => { globalThis.shared.tell = on; on('me') }
-export const freshPass = async () => 'pass' //`
+export const followUser = async (on) => { if (!globalThis.shared.online) throw new Error('Offline'); globalThis.shared.tell = on; on('me') }
+export const freshPass = async () => { if (!globalThis.shared.online) throw new Error('Offline'); return 'pass' } //`
+/** Stands in for the database's client, which asks for a pass at once and gives up for good without one. */
+const client = { fail: async () => {} }
+vi.mock('../src/net/lobby', () => ({
+  signAs: (token: () => Promise<string | null>, on: (ok: boolean) => void) => {
+    client.fail = async () => { on(!!(await token())) }
+    void client.fail()
+  },
+}))
 
-/** Open a page, and say who it hears is signed in. */
+const page = Object.assign(new EventTarget(), { hidden: false })
+/** Open a page, and say who it hears is signed in and whether the database knows. */
 async function open(signedIn: boolean) {
   vi.resetModules()
   shared.signedIn = signedIn
-  const { followAccount } = await import('../src/net/account')
+  const it = await import('../src/net/account')
   const who = vi.fn()
-  await followAccount(() => {}, who)
-  return who
+  await it.followAccount(() => {}, who)
+  await vi.advanceTimersByTimeAsync(0)
+  return { who, get account() { return it.account } }
 }
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  shared.online = true
   vi.stubEnv('VITE_ACCOUNT', `data:text/javascript,${encodeURIComponent(script)}`)
   vi.stubGlobal('shared', shared)
+  vi.stubGlobal('document', page)
+  vi.stubGlobal('addEventListener', page.addEventListener.bind(page))
 })
+afterEach(() => { vi.useRealTimers() })
 
 it('tells who is signed in, and when they sign out', async () => {
-  const who = await open(true)
+  const { who } = await open(true)
   expect(who.mock.calls).toEqual([['me']])
   shared.tell(null)
   expect(who).toHaveBeenLastCalledWith(null)
 })
 it('tells that nobody is signed in, without asking Clerk', async () => {
   shared.tell = () => { throw new Error('Asked') }
-  expect((await open(false)).mock.calls).toEqual([[null]])
+  expect((await open(false)).who.mock.calls).toEqual([[null]])
 })
-it('tells nothing if that can’t be found out', async () => {
-  vi.stubEnv('VITE_ACCOUNT', 'data:text/javascript,throw 1//')
-  expect(await open(true)).not.toHaveBeenCalled()
+it('tells nothing as long as that can’t be found out', async () => {
+  shared.online = false
+  const page = await open(true)
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(page.who).not.toHaveBeenCalled()
+  expect(page.account).toBe('out')
+  shared.online = true
+  await vi.advanceTimersByTimeAsync(5 * 60_000)
+  expect(page.who.mock.calls).toEqual([['me']])
+  expect(page.account).toBe('in')
+})
+it('signs in to the database again after it lost the connection, by itself or as soon as the browser is online or the page is back', async () => {
+  const it = await open(true)
+  expect(it.account).toBe('in')
+  const lose = async () => {
+    shared.online = false
+    await client.fail()
+    // Long enough for the next try to be minutes away.
+    await vi.advanceTimersByTimeAsync(15 * 60_000)
+    expect(it.account).toBe('out')
+    shared.online = true
+  }
+  await lose()
+  await vi.advanceTimersByTimeAsync(5 * 60_000)
+  expect(it.account).toBe('in')
+  for (const event of ['online', 'visibilitychange', 'pageshow']) {
+    await lose()
+    page.dispatchEvent(new Event(event))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(it.account).toBe('in')
+  }
+  expect(it.who.mock.calls).toEqual([['me']])
+})
+it('stops trying once they have signed out', async () => {
+  const it = await open(true)
+  shared.online = false
+  await client.fail()
+  shared.tell(null)
+  shared.online = true
+  await vi.advanceTimersByTimeAsync(60 * 60_000)
+  expect(it.account).toBe('out')
 })

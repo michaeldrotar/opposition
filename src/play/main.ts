@@ -1509,6 +1509,7 @@ function start() {
     }
     news.left = () => { if (mode === 'custom') adopt(''); else remember('') }
     addEventListener('storage', ({ key }) => keeper.changed(key))
+    addEventListener('online', () => keeper.back())
     void followAccount(() => {
       keeper.ready(account === 'in')
       if (mode === 'account' && account === 'in') does.rank()

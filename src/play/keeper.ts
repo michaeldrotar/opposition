@@ -1,5 +1,6 @@
 import { blank, change, changesFrom, whole, type Changes, type Saved } from '../core/saved'
 import { isName, randomName } from '../net/names'
+import { waitAfter } from '../net/waits'
 import { shelfOf } from './shelf'
 
 /** What goes to the database at once. It counts once, however often it is sent. `guest`: what somebody had before they signed in. */
@@ -71,6 +72,9 @@ export class Keeper {
   private open = false
   private busy = false
   private more = false
+  /** How often in a row it couldn't be asked, and when to try again. */
+  private failed = 0
+  private next = 0
   private heard = -Infinity
   private timer: ReturnType<typeof setTimeout> | undefined
 
@@ -96,11 +100,18 @@ export class Keeper {
   }
   private get news() { return this.base ? changesFrom(this.base, this.saved) : {} }
   private get fresh() { return Object.keys(this.news).length > 0 }
+  /** The database hasn't heard everything, or hasn't said so. */
+  private get unsent() { return this.queue.length > 0 || this.fresh }
 
   save() {
     this.write()
+    this.plan()
+  }
+  /** Send what is new after a pause. What has failed goes again at its own time, however much changes until then. */
+  private plan() {
     clearTimeout(this.timer)
-    if (this.fresh) this.timer = setTimeout(() => void this.sync(), PAUSE)
+    if (!this.open || this.busy || (!this.unsent && !this.failed)) return
+    this.timer = setTimeout(() => void this.sync(), this.failed ? Math.max(0, this.next - Date.now()) : PAUSE)
   }
 
   /** Who is signed in, once that is known. Nobody's things are ever mixed with somebody else's. */
@@ -109,6 +120,7 @@ export class Keeper {
     if (user === last) return
     clearTimeout(this.timer)
     this.open = false
+    this.failed = 0
     this.heard = -Infinity
     // What the database hasn’t heard stays until they are back.
     if (!last) this.bring(user!)
@@ -135,10 +147,10 @@ export class Keeper {
     this.open = open
     if (open) void this.sync()
   }
-  /** The page is back in sight. */
-  back() { if (this.user && Date.now() - this.heard > STALE) void this.sync() }
+  /** The page is back in sight, or online. */
+  back() { if (this.failed || (this.user && Date.now() - this.heard > STALE)) void this.sync() }
   /** The page goes out of sight, and may not come back. */
-  away() { if (this.fresh) void this.sync() }
+  away() { if (this.unsent) void this.sync() }
   /** Another page of the game has changed something here. */
   changed(key: string | null) {
     if (key !== WHO && key !== keyOf(this.user)) return
@@ -160,8 +172,11 @@ export class Keeper {
         this.more = false
         if (await this.tell()) this.more = true
       }
-    } catch { /* It stays here until the next time. */ } finally {
+    } catch {
+      this.next = Date.now() + waitAfter(this.failed++)
+    } finally {
       this.busy = false
+      this.plan()
     }
   }
   /** True if there is more to send. */
@@ -176,8 +191,9 @@ export class Keeper {
     const [batch] = this.queue
     const answer = await this.ask({ user, ...(batch && { batch }) })
     if (this.user !== user) return true
-    if (!answer) return false
+    if (!answer) throw new Error('The database takes this page for somebody else')
     this.heard = Date.now()
+    this.failed = 0
     this.queue = this.queue.filter(({ id }) => id !== batch?.id)
     // Whatever has changed here since then comes on top.
     const before = JSON.stringify(this.saved)
