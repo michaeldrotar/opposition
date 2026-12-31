@@ -104,4 +104,7 @@ export default defineSchema({
     /** The last batches of changes that are in it. A browser sends one again if it got no answer. */
     seen: v.array(v.string()),
   }).index('by_user', ['user']),
+  /** What was kept before, as it was `until` then. `last` are the latest ones and `daily` are at least a day apart. */
+  copies: defineTable({ user: v.string(), kind: v.union(v.literal('last'), v.literal('daily')), until: v.number(), saved })
+    .index('by_user', ['user', 'kind', 'until']),
 })

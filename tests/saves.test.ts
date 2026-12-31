@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../convex/_generated/api'
+import { api, internal } from '../convex/_generated/api'
 import { LEVELS } from '../src/core/bots'
 import { blank, type Changes } from '../src/core/saved'
 import { Keeper, type Sync } from '../src/play/keeper'
@@ -86,6 +86,53 @@ describe('the database', () => {
     const many = Array.from({ length: 300 }, (_, i) => `points:${8 + (i % 8)}, ball:${[60, 80, 135, 165, 200][(i >> 3) % 5]}, size:${[60, 80, 130, 160][Math.floor(i / 40) % 4]}, spin:${i < 160 ? 'normal' : 'wild'}`)
     const { favorites } = (await send({ star: many }))!
     expect(favorites.length).toBe(200)
+  })
+})
+
+describe('earlier versions', () => {
+  const HOUR = 60 * 60_000
+  const earlier = (user = 'ada') => db.query(internal.saves.earlier, { user })
+  it('are the last 10 and 3 from different days', async () => {
+    const page = open()
+    await page.signIn('ada')
+    for (let i = 0; i < 20; i++) {
+      vi.setSystemTime(Date.now() + 6 * HOUR)
+      page.win(0)
+      await page.sync()
+    }
+    const copies = await earlier()
+    const of = (kind: string) => copies.filter((copy) => copy.kind === kind)
+    expect(of('last').map(({ saved }) => saved.won[0])).toEqual([19, 18, 17, 16, 15, 14, 13, 12, 11, 10])
+    expect(of('daily').map(({ saved }) => saved.won[0])).toEqual([16, 12, 8])
+    await page.sync()
+    expect(await earlier()).toHaveLength(13)
+  })
+  it('can be restored, with what a device hasn’t sent on top', async () => {
+    const page = open()
+    await page.signIn('ada')
+    page.set({ name: 'Red Otter', won: wins(1, 5), favorites: ['ball:60'] })
+    await page.sync()
+    page.set({ name: 'Blue Panda', favorites: [] })
+    await page.sync()
+    page.win(2)
+    const [{ copy }] = await earlier()
+    await db.mutation(internal.saves.restore, { copy })
+    await page.sync()
+    for (const saved of [page.saved, (await stored()).ada]) expect(saved).toMatchObject({ name: 'Red Otter', favorites: ['ball:60'], won: [0, 5, 1, 0, 0, 0, 0] })
+    // The one that it replaced is there too.
+    expect((await earlier()).map(({ saved }) => saved.name)).toContain('Blue Panda')
+  })
+  it('go when the account is deleted', async () => {
+    for (const who of ['ada', 'bo']) {
+      const page = open()
+      await page.signIn(who)
+      page.win(0)
+      await page.sync()
+    }
+    await db.mutation(internal.accounts.erase, { user: 'ada', again: true })
+    expect(await earlier()).toEqual([])
+    expect(Object.keys(await stored())).toEqual(['bo'])
+    expect(await earlier('bo')).not.toEqual([])
   })
 })
 
