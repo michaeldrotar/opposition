@@ -21,6 +21,10 @@ export function film(draw: (now: number, dt: number) => void) {
   }
 }
 
+/** Tells whether what it observes is on the screen or that close to it, in screens, so that a large picture only takes memory then. */
+export const nearby = (tell: (near: boolean) => void, close = 0.25) =>
+  new IntersectionObserver((all) => tell(all.at(-1)!.isIntersecting), { rootMargin: `${close * 100}% 0px` })
+
 /**
  * Make a button of a picture that moves, to pause and play it. `move` is told when to, which is never while it is out of sight.
  * As on a video, an icon in the middle of `spot` shows what a press did, and a play icon stays while it is paused. With reduced motion it starts so.

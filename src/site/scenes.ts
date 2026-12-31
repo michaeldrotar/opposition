@@ -1,6 +1,6 @@
 import { MOON, moonAt, randoms, SUN, TICK } from '../core/sim'
 import type { Event } from '../core/holidays'
-import { calm, film } from './moving'
+import { calm, film, nearby } from './moving'
 
 /**
  * The first screen while a holiday is on, drawn behind its words: a court from edge to edge,
@@ -657,6 +657,7 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event,
   const g = canvas.getContext('2d')!
   const back = document.createElement('canvas')
   let view: View | undefined
+  let near = true
   const { still, start = still } = scene
   let t = calm.matches ? still : start
   let waiting = start !== still
@@ -664,7 +665,7 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event,
     const { width: w, height: h, left, top } = root.getBoundingClientRect()
     if (!w || !h) return
     const sharp = Math.min(w < 700 ? 2 : 1.5, devicePixelRatio || 1)
-    for (const c of [canvas, back]) Object.assign(c, { width: Math.round(w * sharp), height: Math.round(h * sharp) })
+    Object.assign(back, { width: Math.round(w * sharp), height: Math.round(h * sharp) })
     const boxes = new Map<string, Box>()
     const box = (of: string) => {
       if (!boxes.has(of)) { const at = root.querySelector(of)?.getBoundingClientRect(); boxes.set(of, at ? { x: at.left - left, y: at.top - top, w: at.width, h: at.height } : { x: 0, y: h, w, h: 0 }) }
@@ -677,7 +678,8 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event,
     paint()
   }
   function paint() {
-    if (!view) return
+    if (!view || !near) return
+    if (canvas.width !== back.width || canvas.height !== back.height) Object.assign(canvas, { width: back.width, height: back.height })
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.globalCompositeOperation = 'source-over'
     g.globalAlpha = 1
@@ -702,7 +704,13 @@ export function draw(root: HTMLElement, canvas: HTMLCanvasElement, event: Event,
   // This one gets the room that the words leave.
   const field = root.querySelector('.field')
   if (field) sizes.observe(field)
+  // The still part stays, because it takes long to draw.
+  const sight = nearby((is) => {
+    near = is
+    if (near) paint()
+    else canvas.width = canvas.height = 0
+  })
   size()
-  void document.fonts.ready.then(size)
-  return { play, stop: () => { play(false); sizes.disconnect() } }
+  void document.fonts.ready.then(() => { size(); sight.observe(root) })
+  return { play, stop: () => { play(false); sizes.disconnect(); sight.disconnect() } }
 }
