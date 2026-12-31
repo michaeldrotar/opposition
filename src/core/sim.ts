@@ -314,7 +314,7 @@ export function trace(ball: Ball, straight = false, path?: [number, number][], w
 }
 
 /** Moving with the ball's drift bends it; moving against it adds backspin; a boost makes either stronger. */
-export const shotFor = (m: number, dy: number, boosted: boolean): ShotKind =>
+const shotFor = (m: number, dy: number, boosted: boolean): ShotKind =>
   !m ? 'set' : m * dy >= 0 ? (boosted ? 'comet' : 'curl') : boosted ? 'stall' : 'cut'
 
 /** What a percentage of the standard game comes to. */

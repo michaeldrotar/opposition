@@ -3,6 +3,7 @@ import { WEEK, type Week } from '../core/weekly'
 import { away, dayOf, datesOf, followWeeks, pastWeeks, thisWeek, weekOf } from '../net/weeks'
 import { fit, rowsOf } from '../play/tags'
 import { glow } from './glow'
+import { calm } from './moving'
 
 /** This week and the past ones, as tiles. The one that somebody points at, focuses or taps shows a match by its rules behind its text. */
 function tile(week: Week) {
@@ -115,7 +116,6 @@ list.addEventListener('focusin', (e) => { const all = stops(); if (all.includes(
 
 /** For a mouse whose wheel only goes up and down. */
 const turns = [...document.querySelectorAll<HTMLElement>('#turns button')]
-const calm = matchMedia('(prefers-reduced-motion: reduce)')
 for (const [i, button] of turns.entries()) button.addEventListener('click', () => list.scrollBy({ left: (i ? 0.8 : -0.8) * list.clientWidth, behavior: calm.matches ? 'instant' : 'smooth' }))
 const ends = () => {
   document.getElementById('turns')!.hidden = list.scrollWidth <= list.clientWidth

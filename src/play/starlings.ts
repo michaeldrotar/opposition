@@ -28,8 +28,6 @@ const chance = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.545
 const DISCS = Array.from({ length: 9 }, (_, i) => { const k = i / 8; return { at: -0.13 + 0.66 * k, r: 0.9 - 0.36 * k * k } })
 /** Half as wide as it is at some height. */
 const wide = (at: number) => Math.max(0, ...DISCS.map((d) => d.r * d.r - (at - d.at) ** 2)) ** 0.5
-const LOW = -1.03
-const HIGH = 1.07
 
 /** Seconds that a starling takes from its egg to the paddle. */
 const FLIGHT = 0.6

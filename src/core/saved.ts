@@ -23,8 +23,8 @@ const none = () => LEVELS.map(() => 0)
 export const blank = (): Saved => ({ name: randomName(), level: 0, sound: true, followMouse: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], favorites: [], recent: [], won: none(), lost: none(), cosmetics: {} })
 
 /** How many settings of custom games are kept. */
-export const RECENT = 10
-export const FAVORITES = 200
+const RECENT = 10
+const FAVORITES = 200
 /** How many results against one AI are counted. */
 const MOST = 100_000
 

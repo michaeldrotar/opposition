@@ -68,7 +68,7 @@ function layout({ w, h, tall, box }: View) {
 }
 
 /** Where both balls were at `t`, on the screen. `deep`: which of the two is in front. */
-function balls(v: View, l: ReturnType<typeof layout>, t: number) {
+function balls(l: ReturnType<typeof layout>, t: number) {
   const round = Math.floor(t / LOOP)
   const s = t - round * LOOP
   const { both, alone } = plan(round, l.from)
@@ -90,7 +90,7 @@ function ribbons(g: G, v: View, l: ReturnType<typeof layout>, t: number) {
   const [n, secs, wide] = [v.tall ? 54 : 84, 1.55, l.long * (v.tall ? 0.17 : 0.19)]
   // It begins with the serve.
   const start = Math.floor(t / LOOP) * LOOP
-  const past = Array.from({ length: n + 1 }, (_, i) => { const at = t - secs * (1 - i / n); return at < start ? null : balls(v, l, at) })
+  const past = Array.from({ length: n + 1 }, (_, i) => { const at = t - secs * (1 - i / n); return at < start ? null : balls(l, at) })
   const parts: { deep: number; from: Point; to: Point; half: [number, number]; light: number; i: number }[] = []
   for (const i of [0, 1]) for (let k = 1; k <= n; k++) {
     const [from, to] = [past[k - 1]?.[i], past[k]?.[i]]
@@ -197,7 +197,7 @@ export const valentines: Scene = {
   still: 3.6,
   top: '66, 10, 52',
   back(g, v) {
-    const { w, h, tall } = v
+    const { h, tall } = v
     const l = layout(v)
     // It gets light right below the line at the top, however low the screen is.
     const day = Math.min(0.4, 185 / h)
@@ -258,7 +258,7 @@ export const valentines: Scene = {
     ribbons(g, v, l, t)
     // The next two come out of the rose before the serve.
     const soon = s > LOOP - 0.9 ? ease((s - LOOP + 0.9) / 0.9) : 0
-    const now = soon ? balls(v, l, (round + 1) * LOOP) : balls(v, l, t)
+    const now = soon ? balls(l, (round + 1) * LOOP) : balls(l, t)
     now.forEach(({ at }, i) => { if (at) ball(g, at, l.long * 0.085 * (soon || 1), i) })
     paddle(g, ...mine, l.long, '#7d1047', Math.exp(-me * 5))
     paddle(g, ...theirs, l.long, '#c24a16', Math.exp(-them * 5))

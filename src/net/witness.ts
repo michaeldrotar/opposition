@@ -6,7 +6,7 @@ import type { Input } from '../core/sim'
  * the other's signature on it is then enough to play it again elsewhere and to see who
  * won: nobody can invent the other's moves, or change their own afterwards.
  */
-export const LONGEST = 60 * 60 * 20
+const LONGEST = 60 * 60 * 20
 export const EVERY = 60
 const ALGORITHM = { name: 'ECDSA', namedCurve: 'P-256' }
 const SIGNING = { name: 'ECDSA', hash: 'SHA-256' }
