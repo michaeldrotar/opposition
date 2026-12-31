@@ -304,6 +304,17 @@ A player’s name, settings, favorites, recent custom games, the lessons they ha
 
 The database takes the browser’s word for all of this, and only leaves out what makes no sense. A value of the wrong kind, in the browser or in what it sends, never keeps the rest from being saved. Only [ranked matches](#ranked-matches) are checked.
 
+### Go back to an earlier version
+
+The database keeps the last 10 versions of what each player had, and 3 more that are at least a day apart. They go when the account is deleted. To list them with a player’s Clerk ID, and to restore one:
+
+```sh
+npx convex run saves:earlier '{"user":"user_…"}'
+npx convex run saves:restore '{"copy":"…"}'
+```
+
+That is for a database on your own computer. `--prod` makes it the live one. What a restored version replaces is kept as an earlier one. Open pages show it once they next ask the database, and add what they haven’t sent so far.
+
 ## Counting visits and play
 
 [count.js](https://github.com/michaeldrotar/stay-put-games#count-visits-and-play) from stayputgames.com counts visits, play time, frame rate and errors without cookies, on the live site only. [`vercel.json`](vercel.json) passes `/ingest` on to PostHog, which keeps the counts. [`privacy/index.html`](privacy/index.html) tells players what is counted, so update it whenever that changes.

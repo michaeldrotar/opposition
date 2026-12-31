@@ -1,7 +1,8 @@
 /** What the game keeps for players with an account. It takes their word for all of it, as long as it makes sense. */
 import { v } from 'convex/values'
 import { blank, change, join, sane, whole, type Saved } from '../src/core/saved'
-import { mutation } from './_generated/server'
+import type { Doc } from './_generated/dataModel'
+import { internalMutation, internalQuery, mutation, type MutationCtx } from './_generated/server'
 
 const batch = v.object({
   id: v.string(),
@@ -11,6 +12,21 @@ const batch = v.object({
 })
 /** How many of the last batches to remember, so that none counts twice. */
 const SEEN = 50
+const DAY = 24 * 60 * 60_000
+/** How many earlier versions to keep of each kind. */
+const KEEP = { last: 10, daily: 3 }
+
+/** Put something else in place of what is kept, which stays as an earlier version. */
+async function replace(ctx: MutationCtx, { _id, user, saved: old }: Doc<'saves'>, saved: Saved, seen: string[]) {
+  const until = Date.now()
+  if (JSON.stringify(whole(old)) !== JSON.stringify(saved)) for (const kind of ['last', 'daily'] as const) {
+    const kept = await ctx.db.query('copies').withIndex('by_user', (q) => q.eq('user', user).eq('kind', kind)).order('desc').collect()
+    if (kind === 'daily' && kept.length && until - kept[0].until < DAY) continue
+    for (const copy of kept.slice(KEEP[kind] - 1)) await ctx.db.delete(copy._id)
+    await ctx.db.insert('copies', { user, kind, until, saved: old })
+  }
+  await ctx.db.patch(_id, { saved, seen })
+}
 
 /** Take in what is new on one device, and say how everything stands. `user`: who the page thinks it is. If somebody else has signed in since, nothing happens. */
 export const sync = mutation({
@@ -24,9 +40,27 @@ export const sync = mutation({
     if (batch && id && !seen.includes(id)) {
       saved = (known && batch.guest ? join : change)(saved, sane(batch.changes))
       seen = [id, ...seen].slice(0, SEEN)
-      if (known) await ctx.db.patch(known._id, { saved, seen })
+      if (known) await replace(ctx, known, saved, seen)
     }
     if (!known) await ctx.db.insert('saves', { user, saved, seen })
     return saved
+  },
+})
+
+/** The earlier versions of what somebody has, the latest first. Only for whoever runs the database. */
+export const earlier = internalQuery({
+  args: { user: v.string() },
+  handler: async (ctx, { user }) => (await ctx.db.query('copies').withIndex('by_user', (q) => q.eq('user', user)).collect())
+    .sort((a, b) => b.until - a.until)
+    .map(({ _id, kind, until, saved }) => ({ copy: _id, kind, until: new Date(until).toISOString(), saved })),
+})
+/** Go back to one of them. What it replaces is kept in turn. Pages that are open show it once they next ask, and add what they haven’t sent so far. */
+export const restore = internalMutation({
+  args: { copy: v.id('copies') },
+  handler: async (ctx, { copy }) => {
+    const { user, saved } = (await ctx.db.get(copy)) ?? {}
+    const known = user && (await ctx.db.query('saves').withIndex('by_user', (q) => q.eq('user', user)).unique())
+    if (!saved || !known) throw new Error('There is no such version')
+    await replace(ctx, known, whole(saved), known.seen)
   },
 })
