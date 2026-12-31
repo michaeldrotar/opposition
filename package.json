@@ -16,7 +16,7 @@
     "@fontsource-variable/outfit": "^6.0.0",
     "convex": "^1.52.0",
     "standardwebhooks": "^1.4.2",
-    "stubworks": "https://github.com/michaeldrotar/stubworks/releases/download/v0.3.0/stubworks-0.3.0.tgz",
+    "stubworks": "https://github.com/michaeldrotar/stubworks/releases/download/v0.4.0/stubworks-0.4.0.tgz",
     "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
