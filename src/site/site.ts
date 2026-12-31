@@ -1,4 +1,4 @@
-import '../moved'
+import '../arrive'
 import './pad'
 
 import { Bot, LEVELS } from '../core/bots'

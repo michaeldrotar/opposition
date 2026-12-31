@@ -1,4 +1,4 @@
-Opposition includes these third-party parts. Each keeps its own license.
+Parallax Duel includes these third-party parts. Each keeps its own license.
 
 --------------------------------------------------------------------------------
 

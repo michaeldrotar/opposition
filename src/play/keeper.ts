@@ -21,6 +21,14 @@ const STALE = 10 * 60_000
 
 const parse = (text: string | null) => { try { return JSON.parse(text ?? 'null') } catch { return null } }
 const batchOf = (changes: Changes): Batch => ({ id: crypto.randomUUID().slice(0, 8), changes })
+/** What two addresses of the game kept for one account: what is `here`, with whatever the database hasn't heard from `there` still to send. */
+export function joined(here: string, there: string): string {
+  const [ours, theirs]: (Kept | null)[] = [parse(here), parse(there)]
+  if (!ours?.base || !theirs?.base) return ours?.base ? here : there
+  const news = changesFrom(whole(theirs.base), whole(theirs.saved))
+  const queue = [...(ours.queue ?? []), ...(theirs.queue ?? []), ...(Object.keys(news).length ? [batchOf(news)] : [])]
+  return JSON.stringify({ ...ours, queue } satisfies Kept)
+}
 /** What was saved, in the way it is kept now. */
 function readSaved(kept: Record<string, unknown> | null): Saved {
   const { custom, ...known } = kept ?? {}

@@ -152,7 +152,7 @@ it('keeps the code of a game that is put up again, unless somebody else has it',
 })
 
 it('reads a code from what somebody types or pastes', () => {
-  expect(['KMRTV', ' kmr-tv ', 'https://opposition.stayputgames.com/play?join=KMRTV', 'KMRT', 'HELLO'].map(toCode)).toEqual(['KMRTV', 'KMRTV', 'KMRTV', null, null])
+  expect(['KMRTV', ' kmr-tv ', 'https://parallaxduel.stayputgames.com/play?join=KMRTV', 'KMRT', 'HELLO'].map(toCode)).toEqual(['KMRTV', 'KMRTV', 'KMRTV', null, null])
 })
 
 it('takes a game off the list when its host leaves', async () => {

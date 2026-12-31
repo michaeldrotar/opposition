@@ -1,4 +1,4 @@
-import '../moved'
+import '../arrive'
 import '@fontsource-variable/outfit'
 import '@fontsource-variable/fraunces'
 import { sharedKey } from 'stubworks/keys'
@@ -44,13 +44,16 @@ import { icons, namesOf, rowsOf } from './tags'
 import { about, teaser, weeklyScreen } from './weekly'
 import './style.css'
 
+// Not in the page itself, because arrive.ts may leave at once, and that isn't a visit.
+document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.stayputgames.com/count.js' }))
+
 /** `home` leads to `versus`, the standard game, to the `weekly` challenges, to a `holiday` while it is on and to `online`, the custom games to join. `custom` is the screen to make one on. `bots` picks an AI for any of them. `code` is for typing in a friend's. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is the lobby, where a player waits for another. `found` counts down to an online match. `lost` is an online game that has come to an end. */
 type Mode = 'home' | 'versus' | 'code' | 'bots' | 'custom' | 'weekly' | 'holiday' | 'online' | 'invite' | 'account' | 'wait' | 'lost' | 'found' | 'play' | 'pause' | 'over' | 'replay'
 /** Where a game can be chosen. */
 type Root = 'versus' | 'custom' | GameMode
 const MENUS: Mode[] = ['home', 'versus', 'code', 'bots', 'custom', 'weekly', 'holiday', 'online', 'invite', 'account', 'wait', 'lost']
 
-const TITLE = 'Opposition · Play the demo'
+const TITLE = 'Parallax Duel · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 /** The things of the player, and what the page does when they change without it. */
 const news = { on: () => {}, left: () => {} }
@@ -100,7 +103,7 @@ function start() {
     gfx = new Gfx($<HTMLCanvasElement>('view'), $<HTMLCanvasElement>('over'))
   } catch {
     report('game_error', { error: 'No graphics' })
-    $('sheet').innerHTML = '<section class="card"><h2>Opposition couldn’t start</h2><p>Check that WebGL 2 is enabled or try another browser.</p></section>'
+    $('sheet').innerHTML = '<section class="card"><h2>Parallax Duel couldn’t start</h2><p>Check that WebGL 2 is enabled or try another browser.</p></section>'
     document.body.dataset.mode = 'home'
     return
   }
@@ -285,7 +288,7 @@ function start() {
     clearTimeout(settling)
     document.body.classList.toggle('settling', to === 'pause')
     if (to === 'pause') settling = window.setTimeout(settle, 500)
-    document.title = to === 'found' ? `${rival!.name} is here · Opposition` : TITLE
+    document.title = to === 'found' ? `${rival!.name} is here · Parallax Duel` : TITLE
     paint(true)
     shape()
     hint()
@@ -440,7 +443,7 @@ function start() {
   /** It waits for the holidays, so that no button jumps. */
   const home = () => holidaysPending() ? '' : `
     <section class="card menu">
-      <h1>Opposition</h1>
+      <h1>Parallax Duel</h1>
       <p>One ball, two paddles, first to 7.</p>
       <div class="ways">${holidayButtons()}
         <button data-do="versus" data-first>${ICON.versus}<b>Versus</b><small>${canMeet ? 'Ranked, unranked, a friend or an AI' : `${MANY[0].toUpperCase()}${MANY.slice(1)} AI rivals, from ${FIRST} to ${LAST}`}</small></button>
@@ -624,7 +627,7 @@ function start() {
     return `
     <section class="card">
       <h2>${invitation?.open ? 'You’re invited' : invitation ? 'Somebody was faster' : invitation === null ? 'That game is over' : 'Looking for your game'}</h2>
-      ${invitation?.open ? `<p class="big">${dot(name!)}${name}</p><p role="status">wants to play Opposition with you: a paddle duel${invitation.mode === 'holiday' ? ` for ${holidayOf(invitation.custom)?.season}` : invitation.mode ? ` by the rules of ${isPast(invitation.week) ? 'a past' : 'the'} weekly challenge` : invitation.custom ? ' with custom rules' : ', first to 7'}.</p>${chips(invitation.custom, invitation.mode, invitation.week)}` : `<p role="status">${invitation ? `${name}’s game already has two players.` : invitation === null ? 'Your friend has left it. Ask them for a new link.' : 'This takes a moment.'}</p>`}
+      ${invitation?.open ? `<p class="big">${dot(name!)}${name}</p><p role="status">wants to play Parallax Duel with you: a paddle duel${invitation.mode === 'holiday' ? ` for ${holidayOf(invitation.custom)?.season}` : invitation.mode ? ` by the rules of ${isPast(invitation.week) ? 'a past' : 'the'} weekly challenge` : invitation.custom ? ' with custom rules' : ', first to 7'}.</p>${chips(invitation.custom, invitation.mode, invitation.week)}` : `<p role="status">${invitation ? `${name}’s game already has two players.` : invitation === null ? 'Your friend has left it. Ask them for a new link.' : 'This takes a moment.'}</p>`}
       <div class="row">${invitation?.open ? '<button data-do="accept" data-first class="main">Join the match</button>' : ''}<button data-do="home" ${invitation?.open ? '' : 'data-first'}>Main menu</button></div>
       ${invitation?.open ? `<h3>Controls</h3><dl class="keys">${controls()}</dl>` : ''}
     </section>`
@@ -826,7 +829,7 @@ function start() {
         // Whoever waits may be looking at something else by now.
         if (waiting()) {
           const { foe } = session.link
-          document.title = foe ? `${foe.name} is here · Opposition` : TITLE
+          document.title = foe ? `${foe.name} is here · Parallax Duel` : TITLE
           if (foe && !found) {
             met = performance.now()
             void sound.call()
@@ -983,7 +986,7 @@ function start() {
       if (duel.late && !late) {
         // They may be looking at something else.
         sound.chime(5, 4, 0.5)
-        document.title = `${STILL} · Opposition`
+        document.title = `${STILL} · Parallax Duel`
       } else if (late && !duel.late) document.title = TITLE
     }
     late = duel.late
@@ -1143,7 +1146,7 @@ function start() {
     },
     share: () => {
       const code = online?.link.room?.code
-      if (code) void navigator.share({ title: 'Opposition', text: 'Play me at Opposition!', url: linkTo(code) }).catch(() => {})
+      if (code) void navigator.share({ title: 'Parallax Duel', text: 'Play me at Parallax Duel!', url: linkTo(code) }).catch(() => {})
     },
     lobby: () => {
       if (!waiting()) {

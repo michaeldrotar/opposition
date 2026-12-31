@@ -6,7 +6,13 @@
   "buildCommand": "if [ -n \"$CONVEX_DEPLOY_KEY\" ]; then npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name VITE_CONVEX_URL; else npm run build; fi",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "opposition.stayputgames.com" }], "destination": "/moved", "permanent": false },
+    { "source": "/:page(play|leaderboard|privacy)", "has": [{ "type": "host", "value": "opposition.stayputgames.com" }], "destination": "/moved/:page", "permanent": false },
+    { "source": "/admin/:path*", "has": [{ "type": "host", "value": "opposition.stayputgames.com" }], "destination": "https://parallaxduel.stayputgames.com/admin/:path*", "permanent": false }
+  ],
   "rewrites": [
+    { "source": "/moved/:page", "destination": "/moved" },
     {
       "source": "/api/ice",
       "destination": "https://www.stayputgames.com/api/ice"
