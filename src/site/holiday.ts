@@ -1,6 +1,7 @@
 import { giftOf } from '../art'
-import { COSMETICS, daysTo, lastDay, type Event } from '../core/holidays'
-import { followHolidays, holidaysOn, now, PATIENCE } from '../net/holidays'
+import { endOf } from '../core/ends'
+import { COSMETICS, type Event } from '../core/holidays'
+import { followHolidays, holidaysOn, PATIENCE } from '../net/holidays'
 import { moving } from './moving'
 import type { Scene } from './scenes'
 import './scenes/valentines.css'
@@ -13,7 +14,7 @@ import { arched } from './scenes/st-patricks.words'
 const hero = document.getElementById('hero')!
 
 const play = ({ id, name }: Event) => `<a class="play" href="/play?holiday=${id}">Play ${name}</a>`
-const until = (event: Event) => `<p class="until">Until ${lastDay(event)} · ${daysTo(event.ends, now())} left</p>`
+const until = (event: Event) => `<p class="until">Until ${endOf(event.ends)}</p>`
 const hail = ({ greeting }: Event) => `<p class="hail">${greeting}</p>`
 const twist = ({ about }: Event) => `<p class="twist">${about}</p>`
 const win = ({ cosmetic }: Event) => `<p class="win">${giftOf(cosmetic)}<span>Finish one match, win or lose, and keep the <b>${COSMETICS[cosmetic].name.toLowerCase()}</b>. ${COSMETICS[cosmetic].about}</span></p>`
@@ -34,7 +35,7 @@ const bills: Record<string, (event: Event) => string> = {
 /** Another holiday that is on. */
 function also(celebrated: Event) {
   const other = holidaysOn().find(({ id }) => id !== celebrated.id)
-  return other ? `<a class="also" href="/play?holiday=${other.id}" style="--c:${other.color}">Also on: <b>${other.name}</b>, until ${lastDay(other)}</a>` : ''
+  return other ? `<a class="also" href="/play?holiday=${other.id}" style="--c:${other.color}">Also on: <b>${other.name}</b>, until ${endOf(other.ends)}</a>` : ''
 }
 
 /** The first screen as it begins, for the next visit while the same holidays are on. index.html puts it in place before anything is painted. */
@@ -47,8 +48,6 @@ function keep(feast: HTMLElement, canvas: HTMLCanvasElement) {
   small.getContext('2d')!.drawImage(canvas, 0, 0, small.width, small.height)
   copy.style.animation = 'none'
   copy.style.background = `url(${small.toDataURL('image/jpeg', 0.6)}) center / cover`
-  // By then there is less time left.
-  copy.querySelector<HTMLElement>('.until')!.style.visibility = 'hidden'
   try { localStorage.setItem(KEPT, JSON.stringify({ key: holidaysOn().map(({ id, day }) => `${id} ${day}`).join(), html: copy.outerHTML })) } catch { /* A private window forgets. */ }
 }
 

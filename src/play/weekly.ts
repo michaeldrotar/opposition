@@ -1,4 +1,5 @@
 import { changesOf, readOptions } from '../core/custom'
+import { endOf } from '../core/ends'
 import { WEEK, type Rule, type Week } from '../core/weekly'
 import { away, datesOf, pastWeeks, thisWeek } from '../net/weeks'
 import { opponents } from './opponents'
@@ -7,20 +8,11 @@ import { icons } from './tags'
 /** What a rule says on this screen. */
 export const about = (rule?: Rule) => (!rule ? '' : rule.tall && innerHeight > innerWidth ? rule.tall : rule.about)
 
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'} left`
-const left = ({ began }: Week) => {
-  const hours = Math.max(1, Math.ceil((began + WEEK - Date.now()) / 3_600_000))
-  return hours > 24 ? count(Math.ceil(hours / 24), 'day') : count(hours, 'hour')
-}
-/** By this player's clock. */
-const end = ({ began }: Week) => {
-  const at = new Date(began + WEEK)
-  return `${at.toLocaleDateString('en-US', { weekday: 'long' })} at ${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
-}
+const until = ({ began }: Week) => `Until ${endOf(began + WEEK, { weekday: 'long' })}`
 const unknown = () => (away ? 'This week’s challenge can’t be reached right now.' : 'This week’s challenge is on its way.')
 
 /** What the start screen says about it. */
-export const teaser = () => { const week = thisWeek(); return week ? `${week.name}. ${about(week)}<br>${left(week)}` : unknown() }
+export const teaser = () => { const week = thisWeek(); return week ? `${week.name}. ${about(week)}<br>${until(week)}` : unknown() }
 
 /** How many players wait for somebody to play a week’s challenge with. `null`: nobody can be met. */
 type Waiting = ((began: number) => number) | null
@@ -39,7 +31,7 @@ function challenge(week: Week, past: boolean, waiting: Waiting) {
   return `
       <h2>${week.name}</h2>
       <p>${about(week)}</p>${icons(changesOf(week.custom))}
-      <p class="note">First to ${points === 'normal' ? 7 : points} · ${past ? `The challenge of ${datesOf(week)}` : `Until ${end(week)} · ${left(week)}`}</p>
+      <p class="note">First to ${points === 'normal' ? 7 : points} · ${past ? `The challenge of ${datesOf(week)}` : until(week)}</p>
       <div class="ways plain">${opponents(waiting !== null, n ? ['Find a player', `${n === 1 ? 'Somebody is' : `${n} players are`} waiting for you`] : undefined)}
       </div>${waiting ? '' : `
       <p class="note">Other players can’t be reached right now.</p>`}`
