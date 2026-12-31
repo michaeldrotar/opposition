@@ -296,6 +296,7 @@ A player’s name, settings, favorites, recent custom games, the lessons they ha
 
 - Everything is in the browser at once, so playing never waits, with or without a connection.
 - One call sends what is new and gets back how everything stands. There is one when the page opens or comes back after 10 minutes, one 30 seconds after the last change, such as the result of a match, and one when the page goes out of sight with something left to send. Whatever fails is tried again after 5 seconds, then after longer and longer waits of up to 5 minutes, and as soon as the browser is online or the page is back. So is telling the database who is signed in, in [`src/net/account.ts`](src/net/account.ts).
+- The top of the settings says where a player’s progress is saved: in their account, in the browser only, or not in their account yet.
 - A device sends only what was changed on it, so two devices never undo each other’s changes. For the same setting, the last one that arrives counts. Whatever got no answer is sent again under the same ID, and the database takes it once.
 - Signing in adds what somebody had as a guest to their account: favorites, recent games, lessons, results and rewards. An account that has settings already keeps them. The browser lets go of the guest’s save only once it has kept the account’s, or the database has it.
 - [`src/play/device.ts`](src/play/device.ts) keeps what is set for one device alone, whoever plays on it: what happens in the background. The database never hears of it.

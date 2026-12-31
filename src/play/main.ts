@@ -56,10 +56,10 @@ const MENUS: Mode[] = ['home', 'versus', 'code', 'bots', 'custom', 'weekly', 'ho
 const TITLE = 'Parallax Duel · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 /** The things of the player, and what the page does when they change without it. */
-const news = { on: () => {}, left: () => {} }
+const news = { on: () => {}, left: () => {}, told: () => {} }
 const box = storage()
 const device = deviceOf(box)
-const keeper = new Keeper(box, syncSaves, () => news.on(), () => news.left())
+const keeper = new Keeper(box, syncSaves, () => news.on(), () => news.left(), () => news.told())
 const { saved } = keeper
 const save = () => keeper.save()
 /** The renderer works in linear light. */
@@ -392,11 +392,19 @@ function start() {
       </div>`
   const mousy = () => hands.means === 'mouse' || matchMedia('(any-pointer: fine)').matches
   const touchy = () => hands.means === 'touch' || matchMedia('(any-pointer: coarse)').matches
+  const KEPT = {
+    account: 'Your progress is saved to your account.',
+    soon: 'Saving your progress to your account…',
+    late: 'Your progress isn’t saved to your account yet. This browser keeps it, and the game keeps trying.',
+    browser: 'Your progress is saved in this browser only.',
+    nowhere: 'This browser can’t save your progress. It’s lost when you close the page.',
+  }
   const settings = () => {
     const touch = touchy()
     return `
     <section class="card">${back}
       <h2>Settings</h2>${standing()}
+      <p class="note">${KEPT[box instanceof Storage || !['browser', 'late'].includes(keeper.state) ? keeper.state : 'nowhere']}</p>
       ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Boost button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
       ${mousy() ? choice('mouse', 'Paddle follows the mouse', [['follow', 'On', saved.followMouse], ['ignore', 'Off', !saved.followMouse]]) : ''}
       ${choice('sound', 'Sound', [['loud', 'On', saved.sound], ['quiet', 'Off', !saved.sound]])}
@@ -1507,6 +1515,7 @@ function start() {
       // The screen of a holiday goes on showing what it earns.
       if (mode === 'holiday') court.wears = wears
     }
+    news.told = () => { if (inSettings) paint() }
     news.left = () => { if (mode === 'custom') adopt(''); else remember('') }
     addEventListener('storage', ({ key }) => keeper.changed(key))
     addEventListener('online', () => keeper.back())

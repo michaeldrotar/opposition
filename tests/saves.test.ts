@@ -282,6 +282,36 @@ describe('somebody with an account', () => {
     expect(phone.saved).toMatchObject({ sound: true, won: [1, 1, 0, 0, 0, 0, 0] })
     expect(phone.saved).toEqual((await stored()).ada)
   })
+  it('is told whether everything is saved', async () => {
+    const page = open()
+    expect(page.keeper.state).toBe('browser')
+    page.browser.full = true
+    page.win(0)
+    expect(page.keeper.state).toBe('nowhere')
+    page.browser.full = false
+    await page.signIn('ada')
+    expect(page.keeper.state).toBe('account')
+    page.win(0)
+    expect(page.keeper.state).toBe('soon')
+    page.net.up = false
+    await page.sync()
+    expect(page.keeper.state).toBe('late')
+    page.net.up = true
+    await page.sync()
+    expect(page.keeper.state).toBe('account')
+    page.keeper.ready(false)
+    page.win(0)
+    expect(page.keeper.state).toBe('late')
+  })
+  it('is told that it isn’t saved if no answer comes', async () => {
+    let state = ''
+    const keeper: Keeper = new Keeper(box(), () => new Promise(() => {}), () => {}, () => {}, () => { state = keeper.state })
+    keeper.as('ada')
+    keeper.ready(true)
+    expect(state).toBe('soon')
+    vi.advanceTimersByTime(15_000)
+    expect(state).toBe('late')
+  })
   it('leaves nothing in the browser after signing out', async () => {
     const page = open()
     await page.signIn('ada')
