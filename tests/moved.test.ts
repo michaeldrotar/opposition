@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { blank, whole } from '../src/core/saved'
+import { blank, whole, type Saved } from '../src/core/saved'
 import { detour, FIRST, pack, SECOND, take } from '../src/moved'
 import { Keeper } from '../src/play/keeper'
 
@@ -37,23 +37,36 @@ it('brings the save of a player who never moved', () => {
   expect(b.now.getItem('opposition')).toBe('{"name":"Zoë"}')
 })
 
-it('asks which to keep when both old addresses have a save', () => {
-  for (const yes of [true, false]) {
-    const b = browser(save('first'), save('second'))
-    const ask = vi.fn(() => yes)
-    b.fromMichael(ask)
-    expect(ask.mock.calls).toEqual([[FIRST.replace]])
-    expect(b.now.getItem('opposition')).toBe(yes ? 'first' : 'second')
-  }
+const guest = (more: Partial<Saved>) => save(JSON.stringify({ ...blank(), ...more }))
+const guestAt = (b: ReturnType<typeof browser>): Saved => JSON.parse(b.now.getItem('opposition')!)
+
+it('combines what a guest has at every address, without asking', () => {
+  const b = browser(
+    guest({ name: 'Red Falcon', won: [1, 0, 0], taught: ['curl'], cosmetics: { leaves: true } }),
+    guest({ name: 'Green Otter', won: [2, 1, 0], lost: [4, 0, 0], sound: false }),
+    guest({ name: 'Blue Cheetah', won: [0, 5, 0], taught: ['burst'], level: 1 }),
+  )
+  b.fromMichael()
+  const once = guestAt(b)
+  expect(once).toMatchObject({ name: 'Blue Cheetah', sound: false, level: 1, cosmetics: { leaves: true } })
+  expect([once.won.slice(0, 2), once.lost[0], once.taught.sort()]).toEqual([[3, 6], 4, ['burst', 'curl']])
+  b.fromMichael()
+  expect(guestAt(b).won).toEqual(once.won)
 })
 
-it('asks before it replaces a save at the new address', () => {
-  for (const yes of [true, false]) {
-    const b = browser({}, save('old'), save('here'))
-    const ask = vi.fn(() => yes)
-    b.fromStudio(ask)
-    expect(ask.mock.calls).toEqual([[SECOND.replace]])
-    expect(b.now.getItem('opposition')).toBe(yes ? 'old' : 'here')
+it('counts the same save at both addresses once', () => {
+  const same = guest({ won: [2, 0, 0] })
+  const b = browser({}, same, same)
+  b.fromStudio()
+  expect(guestAt(b).won[0]).toBe(2)
+})
+
+it('keeps the save that can be read when the other is broken', () => {
+  const good = guest({ won: [2, 0, 0] })
+  for (const [old, here] of [[good, save('broken')], [save('broken'), good]]) {
+    const b = browser({}, old, here)
+    b.fromStudio()
+    expect(b.now.getItem('opposition')).toBe(good.opposition)
   }
 })
 
@@ -79,10 +92,10 @@ it('brings what players would miss, and nothing else', () => {
   expect(now.all()).toEqual({ 'opposition.renamed': '1' })
 })
 
-it('never counts someone who turned that off, whichever save they keep', () => {
+it('never counts someone who turned that off, at whichever address', () => {
   const b = browser({}, { ...save('old'), uncounted: '1' }, save('here'))
-  b.fromStudio(() => false)
-  expect(b.now.all()).toMatchObject({ ...save('here'), uncounted: '1' })
+  b.fromStudio()
+  expect(b.now.getItem('uncounted')).toBe('1')
 })
 
 it('keeps the end of the link', () => {

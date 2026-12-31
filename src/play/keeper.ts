@@ -31,6 +31,13 @@ export function joined(here: string, there: string): string {
   const queue = [...ours.queue, ...theirs.queue, ...(Object.keys(news).length ? [batchOf(news)] : [])]
   return JSON.stringify({ ...ours, queue } satisfies Kept)
 }
+/** What a guest had at two addresses of the game, as one save. For what can't be combined, whatever was set `here` counts. */
+export function combined(here: string, there: string): string {
+  if (!isSave(parse(here)) || !isSave(parse(there))) return isSave(parse(there)) ? there : here
+  const own = changesFrom({ ...blank(), name: '' }, readSaved(parse(here)))
+  return JSON.stringify(change(readSaved(parse(there)), own))
+}
+const isSave = (it: unknown) => !!it && typeof it === 'object'
 /** What was saved, in the way it is kept now. */
 function readSaved(kept: { custom?: unknown } | null, usual?: Saved): Saved {
   const saved = whole(kept, usual)
