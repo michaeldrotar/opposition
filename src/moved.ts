@@ -5,7 +5,7 @@
  * Links go one address at a time, because the older an address is, the older the save it
  * still holds.
  */
-import { joined } from './play/keeper'
+import { combined, joined } from './play/keeper'
 
 export interface Move {
   from: string
@@ -13,22 +13,18 @@ export interface Move {
   done: string
   /** Asked when the browser hides where a link came from, because anybody could write one. */
   trust: string
-  /** Asked when a guest has other things here. */
-  replace: string
 }
 /** Handled at opposition.stayputgames.com, by `leave.ts`. */
 export const FIRST: Move = {
   from: 'https://www.michaeldrotar.com',
   done: 'opposition.moved',
   trust: 'Bring your Opposition save here from michaeldrotar.com?',
-  replace: 'You have one Opposition save from michaeldrotar.com and another from opposition.stayputgames.com. Replace the one from opposition.stayputgames.com with the one from michaeldrotar.com?',
 }
 /** Handled at parallaxduel.stayputgames.com, by `arrive.ts`. */
 export const SECOND: Move = {
   from: 'https://opposition.stayputgames.com',
   done: 'opposition.renamed',
   trust: 'Bring your Opposition save here from opposition.stayputgames.com?',
-  replace: 'Opposition is now Parallax Duel and has moved here from opposition.stayputgames.com. You have a save from there and another one here. Replace the one here with the one from opposition.stayputgames.com?',
 }
 
 const HEAD = '#moved='
@@ -58,8 +54,8 @@ function unpack(text: string): Record<string, string> | null {
   }
 }
 
-/** Put what a link brought in place, once. An account's things are the same everywhere, so nobody is asked about those. Returns what the link ended with before the saves were added. */
-export function take({ from, done, trust, replace }: Move, hash: string, referrer: string, box: Storage, ask: (question: string) => boolean): string {
+/** Put what a link brought in place, once, together with what is here already. Returns what the link ended with before the saves were added. */
+export function take({ from, done, trust }: Move, hash: string, referrer: string, box: Storage, ask: (question: string) => boolean): string {
   if (!hash.startsWith(HEAD)) return hash
   const [text, ...more] = hash.slice(HEAD.length).split('#')
   // The next address trusts whatever this one sends, so nothing else that looks like saves may go on.
@@ -67,15 +63,14 @@ export function take({ from, done, trust, replace }: Move, hash: string, referre
   if (box.getItem(done) || !(referrer ? referrer.startsWith(`${from}/`) : ask(trust))) return rest
   const saves = unpack(text)
   if (!saves) return rest
-  const mine = saves[GUEST], here = box.getItem(GUEST)
-  const over = mine !== undefined && here !== null && here !== mine && ask(replace)
   for (const [key, value] of Object.entries(saves)) {
     const kept = box.getItem(key)
-    if (kept !== null && key.startsWith(ACCOUNT)) box.setItem(key, joined(kept, value))
-    else if (kept === null || over) box.setItem(key, value)
+    if (kept === null) box.setItem(key, value)
+    else if (key.startsWith(ACCOUNT)) box.setItem(key, joined(kept, value))
+    else if (key === GUEST && kept !== value) box.setItem(key, combined(kept, value))
   }
   // If somebody is signed in here, the game now adds what they had as a guest to their account, as after any sign-in.
-  if (mine !== undefined && box.getItem(GUEST) === mine) box.removeItem(WHO)
+  if (GUEST in saves) box.removeItem(WHO)
   box.setItem(done, '1')
   return rest
 }
