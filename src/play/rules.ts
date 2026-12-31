@@ -1,10 +1,10 @@
 import { BASICS, choicesOf, customOf, moot, OPTIONS, partOf, readOptions, writeOptions, type Option } from '../core/custom'
 import { ANOMALIES, type Anomaly } from '../core/anomalies'
+import { icon } from './icons'
 import './rules.css'
 
 /** The screen that sets the rules of a custom game. It turns one text, such as `points:9, stars:twin`, into the next. */
 
-const icon = (inside: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${inside}</svg>`
 const off = (is: boolean) => (is ? ' aria-disabled="true"' : '')
 const changed = (is: boolean) => (is ? ' data-changed' : '')
 const labelOf = (key: Option) => `${icon(OPTIONS[key].draw)}${OPTIONS[key].label}`

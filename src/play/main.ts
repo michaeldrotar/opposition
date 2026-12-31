@@ -27,7 +27,7 @@ import { Court, YOU } from './court'
 import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
 import { earns, holidayButtons, holidayScreen, prize } from './holidays'
-import { PAUSE, PLAY } from './icons'
+import { icon, PAUSE, PLAY } from './icons'
 import { Keeper, storage } from './keeper'
 import { Details } from './details'
 import { deviceOf, keepDevice, type Device } from './device'
@@ -55,6 +55,8 @@ const MENUS: Mode[] = ['home', 'versus', 'code', 'bots', 'custom', 'weekly', 'ho
 
 const TITLE = 'Parallax Duel · Play the demo'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+/** Leaves alone what says so already. */
+const say = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text }
 /** The things of the player, and what the page does when they change without it. */
 const news = { on: () => {}, left: () => {}, told: () => {} }
 const box = storage()
@@ -64,20 +66,20 @@ const { saved } = keeper
 const save = () => keeper.save()
 
 const ICON = {
-  back: '<svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
-  versus: '<svg viewBox="0 0 24 24"><path d="M4.500 5.500v7M19.500 11.500v7"/><circle cx="12" cy="12" r="1.800"/></svg>',
-  custom: '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg>',
-  week: '<svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500V6M15.500 3.500V6"/><circle cx="12" cy="15.200" r="1.600"/></svg>',
-  add: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
-  filter: '<svg viewBox="0 0 24 24"><path d="M4 6.500h16M7 12h10M10 17.500h4"/></svg>',
+  back: icon('<path d="M14.5 5.5L8 12l6.5 6.5"/>'),
+  versus: icon('<path d="M4.500 5.500v7M19.500 11.500v7"/><circle cx="12" cy="12" r="1.800"/>'),
+  custom: icon('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/>'),
+  week: icon('<path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500V6M15.500 3.500V6"/><circle cx="12" cy="15.200" r="1.600"/>'),
+  add: icon('<path d="M12 5v14M5 12h14"/>'),
+  filter: icon('<path d="M4 6.500h16M7 12h10M10 17.500h4"/>'),
   play: PLAY,
   pause: PAUSE,
-  here: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4.500 4-6 7.500-6s6.500 1.500 7.500 6"/></svg>',
-  connecting: '<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-8 8"/></svg>',
-  ended: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  gear: '<svg viewBox="0 0 24 24"><path d="M18.4 10.3L21.2 10.5L21.2 13.5L18.4 13.7L17.7 15.3L19.5 17.5L17.5 19.5L15.3 17.7L13.7 18.4L13.5 21.2L10.5 21.2L10.3 18.4L8.7 17.7L6.5 19.5L4.5 17.5L6.3 15.3L5.6 13.7L2.8 13.5L2.8 10.5L5.6 10.3L6.3 8.7L4.5 6.5L6.5 4.5L8.7 6.3L10.3 5.6L10.5 2.8L13.5 2.8L13.7 5.6L15.3 6.3L17.5 4.5L19.5 6.5L17.7 8.7z"/><circle cx="12" cy="12" r="2.800"/></svg>',
-  sound: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></svg>',
-  mute: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500V5.500L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></svg>',
+  here: icon('<circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4.500 4-6 7.500-6s6.500 1.500 7.500 6"/>'),
+  connecting: icon('<path d="M12 4a8 8 0 1 1-8 8"/>'),
+  ended: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
+  gear: icon('<path d="M18.4 10.3L21.2 10.5L21.2 13.5L18.4 13.7L17.7 15.3L19.5 17.5L17.5 19.5L15.3 17.7L13.7 18.4L13.5 21.2L10.5 21.2L10.3 18.4L8.7 17.7L6.5 19.5L4.5 17.5L6.3 15.3L5.6 13.7L2.8 13.5L2.8 10.5L5.6 10.3L6.3 8.7L4.5 6.5L6.5 4.5L8.7 6.3L10.3 5.6L10.5 2.8L13.5 2.8L13.7 5.6L15.3 6.3L17.5 4.5L19.5 6.5L17.7 8.7z"/><circle cx="12" cy="12" r="2.800"/>'),
+  sound: icon('<path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/>'),
+  mute: icon('<path d="M4 9.500v5h3.500L12 18.500V5.500L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'),
 }
 
 const CONTROLS: Record<'touch' | 'desk', [what: string, how: string][]> = {
@@ -226,6 +228,8 @@ function start() {
   const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? [...pad.controls().pad, ...pad.controls().menu] : touch ? CONTROLS.touch : [...desk(), ['Details', 'I']])
   /** Whether the focus is what the player goes by, instead of a pointer. */
   const focused = () => hands.means === 'keys' || hands.means === 'pad'
+  /** How to focus something: where it is shows with the keyboard only. */
+  const visibly = (preventScroll = false) => ({ preventScroll, focusVisible: hands.means === 'keys' }) as FocusOptions
   /** On the main menu, with nothing to go back to. */
   const atHome = () => mode === 'home' && !inSettings && !leaving
   function legend() {
@@ -259,15 +263,17 @@ function start() {
   let inSettings = false
   /** The browser's own way back goes back one screen as well, instead of out of the game. */
   const step = () => { if (!history.state?.inside) history.pushState({ inside: true }, '') }
+  /** Take what the address asks for out of it. */
+  const tidy = () => history.replaceState(history.state, '', location.pathname)
   /** A pause shows its buttons only after a moment, so that a click or a key meant for the match presses none of them. */
   let settling = 0
   function settle() {
     document.body.classList.remove('settling')
-    $('sheet').querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true, focusVisible: hands.means === 'keys' } as FocusOptions)
+    $('sheet').querySelector<HTMLElement>('[data-first]')?.focus(visibly(true))
   }
   function show(to: Mode) {
     if (to !== 'online' && to !== 'invite' && to !== 'weekly' && to !== 'holiday') unfollow()
-    if (mode === 'invite') history.replaceState(history.state, '', location.pathname)
+    if (mode === 'invite') tidy()
     mode = to
     held &&= to === 'wait'
     inSettings = false
@@ -343,7 +349,7 @@ function start() {
     if (!fresh && $('bar').contains(document.activeElement)) return
     // If an entry is gone, the focus goes on from the one that took its place.
     const next = focused() && nth >= 0 ? entries().slice(0, nth + 1).at(-1)?.querySelector('button') : null
-    if (html) ((at && sheet.querySelector<HTMLElement>(at)) || next || (sheet.querySelector<HTMLElement>('[data-first]') ?? sheet)).focus({ preventScroll: mode === 'bots' || !fresh, focusVisible: hands.means === 'keys' } as FocusOptions)
+    if (html) ((at && sheet.querySelector<HTMLElement>(at)) || next || (sheet.querySelector<HTMLElement>('[data-first]') ?? sheet)).focus(visibly(mode === 'bots' || !fresh))
     else (document.activeElement as HTMLElement | null)?.blur()
   }
 
@@ -367,7 +373,7 @@ function start() {
       document.body.classList.toggle('waiting', !!stage)
     }
     const time = stage === 'waiting' ? waited() : starts && resting() ? minutes(Math.ceil(online!.duel!.rest * TICK)) : ''
-    if ($('since').textContent !== time) $('since').textContent = time
+    say($('since'), time)
   }
   /** The lobby that is open, or was the last one. */
   const current = (): Lobby => ({ way, rules: hosted, mode: hostedSort, week: hostedWeek, name: ruleOf(hostedSort, hosted, hostedWeek)?.name })
@@ -376,7 +382,7 @@ function start() {
   /** Keep the time spent waiting right. */
   function showTime() {
     const text = waiting() ? waited() : ''
-    for (const el of $('sheet').querySelectorAll('time')) if (el.textContent !== text) el.textContent = text
+    for (const el of $('sheet').querySelectorAll('time')) say(el, text)
   }
   /** On the screens of a match against a bot: what has become of the search that goes on meanwhile. */
   const still = () => waiting() ? `
@@ -385,9 +391,10 @@ function start() {
   const rank = (league?: string) => (league ? `<span class="rank">${star(league)}<span>${league} rank</span></span>` : '')
   const dot = (name: string) => `<i class="dot" style="--c:${colorOf(name)}"></i>`
   const back = '<button data-do="back" class="back">' + ICON.back + 'Back</button>'
-  const choice = (id: string, label: string, options: [does: string, text: string, on: boolean][], about = '') => `
-      <div class="choice" role="group" aria-labelledby="${id}"${about && ` aria-describedby="${id}-about"`}><span id="${id}">${label}</span>${about && `<small id="${id}-about">${about}</small>`}
-        <div>${options.map(([does, text, on]) => `<button data-do="${does}" aria-pressed="${on}">${text}</button>`).join('')}</div>
+  /** `key` is what it sets. */
+  const choice = (key: string, label: string, now: boolean, about = '', options: [text: string, value: boolean][] = [['On', true], ['Off', false]]) => `
+      <div class="choice" role="group" aria-labelledby="set-${key}"${about && ` aria-describedby="${key}-about"`}><span id="set-${key}">${label}</span>${about && `<small id="${key}-about">${about}</small>`}
+        <div>${options.map(([text, value]) => `<button data-do="flip:${key}:${value}" aria-pressed="${value === now}">${text}</button>`).join('')}</div>
       </div>`
   const mousy = () => hands.means === 'mouse' || matchMedia('(any-pointer: fine)').matches
   const touchy = () => hands.means === 'touch' || matchMedia('(any-pointer: coarse)').matches
@@ -404,13 +411,13 @@ function start() {
     <section class="card">${back}
       <h2>Settings</h2>${standing()}
       <p class="note">${KEPT[box instanceof Storage || !['browser', 'late'].includes(keeper.state) ? keeper.state : 'nowhere']}</p>
-      ${touch ? choice('lift', 'When you lift your finger, the paddle', [['glide', 'Keeps going', !saved.stopOnLift], ['halt', 'Stops', saved.stopOnLift]]) + choice('side', 'Boost button', [['left', 'Left', saved.burstLeft], ['right', 'Right', !saved.burstLeft]]) : ''}
-      ${mousy() ? choice('mouse', 'Paddle follows the mouse', [['follow', 'On', saved.followMouse], ['ignore', 'Off', !saved.followMouse]]) : ''}
-      ${choice('sound', 'Sound', [['loud', 'On', saved.sound], ['quiet', 'Off', !saved.sound]])}
-      ${choice('heard', 'Play sound in background', [['hear', 'On', device.heard], ['unheard', 'Off', !device.heard]], 'Keeps the sound on while you use another window.')}
-      ${choice('limit', 'Limit frame rate in background', [['fewer', 'On', device.limit], ['all', 'Off', !device.limit]], 'Draws 30 frames a second while you use another window. Saves battery.')}
-      ${pad.rumbles ? choice('rumble', 'Controller vibration', [['shake', 'On', saved.rumble], ['still', 'Off', !saved.rumble]]) : ''}
-      ${(Object.keys(COSMETICS) as Cosmetic[]).filter((c) => c in saved.cosmetics).map((c) => choice(`wear-${c}`, `${COSMETICS[c].name}. ${COSMETICS[c].about}`, [[`${c}-on`, 'On', !!saved.cosmetics[c]], [`${c}-off`, 'Off', !saved.cosmetics[c]]])).join('')}
+      ${touch ? choice('stopOnLift', 'When you lift your finger, the paddle', saved.stopOnLift, '', [['Keeps going', false], ['Stops', true]]) + choice('burstLeft', 'Boost button', saved.burstLeft, '', [['Left', true], ['Right', false]]) : ''}
+      ${mousy() ? choice('followMouse', 'Paddle follows the mouse', saved.followMouse) : ''}
+      ${choice('sound', 'Sound', saved.sound)}
+      ${choice('heard', 'Play sound in background', device.heard, 'Keeps the sound on while you use another window.')}
+      ${choice('limit', 'Limit frame rate in background', device.limit, 'Draws 30 frames a second while you use another window. Saves battery.')}
+      ${pad.rumbles ? choice('rumble', 'Controller vibration', saved.rumble) : ''}
+      ${(Object.keys(COSMETICS) as Cosmetic[]).filter((c) => c in saved.cosmetics).map((c) => choice(c, `${COSMETICS[c].name}. ${COSMETICS[c].about}`, !!saved.cosmetics[c])).join('')}
       ${canMeet && !online ? `<h3>Your name online</h3><p class="name">${dot(saved.name)}<b>${saved.name}</b> <button data-do="rename">New name</button></p>` : ''}
       <h3>Controls</h3>
       <dl class="keys">${controls(touch)}</dl>
@@ -446,6 +453,14 @@ function start() {
   }
   function wear(cosmetic: Cosmetic, on: boolean) {
     set({ cosmetics: { ...saved.cosmetics, [cosmetic]: on } })
+  }
+  /** A choice in the settings was made. */
+  function flip(key: string, on: boolean) {
+    if (key in COSMETICS) wear(key as Cosmetic, on)
+    else if (key in device) setDevice({ [key]: on })
+    else set({ [key]: on })
+    if (on && key === 'rumble') pad.rumble()
+    if (on && key === 'firework') court.celebrate()
   }
   /** It waits for the holidays, so that no button jumps. */
   const home = () => holidaysPending() ? '' : `
@@ -710,12 +725,10 @@ function start() {
   function tell() {
     const until = document.getElementById('until')
     const duel = online?.duel
-    if (!duel) return
+    if (!duel || !until) return
     const own = Math.ceil(duel.ownFor * TICK)
-    if (!until) return
     const end = duel.endsIn === null ? null : Math.ceil(duel.endsIn * TICK)
-    const say = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text }
-    say(until, end !== null ? `The match ends in ${Math.floor(end / 60)}:${String(end % 60).padStart(2, '0')}${online?.ranked?.counts ? ', and you both lose' : ''}.` : duel.holder === 1 ? 'A countdown starts before it goes on.' : own ? `${rival?.name} can resume in ${own} s.` : `${rival?.name} can resume now too.`)
+    say(until, end !== null ? `The match ends in ${minutes(end)}${online?.ranked?.counts ? ', and you both lose' : ''}.` : duel.holder === 1 ? 'A countdown starts before it goes on.' : own ? `${rival?.name} can resume in ${own} s.` : `${rival?.name} can resume now too.`)
     const wait = document.getElementById('wait')
     if (!wait) return
     say(wait, own ? `Resume in ${own} s` : 'Resume')
@@ -729,10 +742,9 @@ function start() {
     const foe = rival?.name
     const mine = (Object.keys(SHOTS) as ShotKind[]).filter((k) => shots[k]).map((k) => `<li class="${k}">${SHOTS[k].name} <b>${shots[k]}</b></li>`).join('')
     const title = foe ? (won ? `You beat ${foe}` : `${foe} wins`) : won ? (next ? `You beat ${l.name}` : `You beat the ${LAST}`) : `${l.name} wins`
-    const buttons = rival && !online
+    const buttons = rival && (!online || online.ranked)
       ? `${more()}<button data-do="replay">Watch replay</button>${menu()}`
-      : rival && online
-      ? online.ranked ? `${more()}<button data-do="replay">Watch replay</button>${menu()}` : `<button data-do="rematch" data-first class="main" ${online.asked ? 'aria-disabled="true"' : ''}>${online.asked ? 'Waiting for them…' : 'Rematch'}</button>${way === 'host' ? '<button data-do="another">Find another match</button>' : ''}<button data-do="replay">Watch replay</button><button data-do="home">Leave</button>`
+      : rival && online ? `<button data-do="rematch" data-first class="main" ${online.asked ? 'aria-disabled="true"' : ''}>${online.asked ? 'Waiting for them…' : 'Rematch'}</button>${way === 'host' ? '<button data-do="another">Find another match</button>' : ''}<button data-do="replay">Watch replay</button><button data-do="home">Leave</button>`
       : `${won && next ? `<button data-do="next" data-first class="main">Face ${next.name}</button><button data-do="again">Rematch</button>` : `<button data-do="again" data-first class="main">Rematch</button>${change()}`}<button data-do="replay">Watch replay</button><button data-do="home">Main menu</button>`
     return `
     <section class="card"><h2>${title}</h2>
@@ -1013,32 +1025,14 @@ function start() {
   const hub = (from = root, began = week, rules = custom) => (from === 'weekly' ? openWeek(began) : from === 'holiday' ? openHoliday(rules) : does[from === 'versus' && !canMeet ? 'home' : from]())
   /** The screen of the past week that began then, or of this week. */
   function openWeek(began?: number) {
-    if (!waiting()) quit()
-    rival = null
-    notice()
     past = isPast(began) ? began : undefined
     const found = weekOf(past) ?? thisWeek()
-    week = found?.began
-    custom = found?.custom ?? ''
-    sort = root = 'weekly'
-    games = null
-    backdrop(custom)
-    show('weekly')
-    if (canMeet) look()
+    visit('weekly', found?.custom, 'weekly', found?.began)
   }
   /** The screen of the holiday with these rules, or the start screen if it isn’t on. */
   function openHoliday(rules: string) {
-    if (!holidaysOn().some((event) => event.custom === rules)) return does.home()
-    if (!waiting()) quit()
-    rival = null
-    notice()
-    custom = rules
-    sort = root = 'holiday'
-    week = undefined
-    games = null
-    backdrop(custom)
-    show('holiday')
-    if (canMeet) look()
+    if (holidaysOn().some((event) => event.custom === rules)) visit('holiday', rules, 'holiday')
+    else does.home()
   }
   /** One step up from an online game: to where it was started. */
   const whence = () => (typeof way === 'object' ? does[from]() : hub(hostedRoot, hostedWeek, hosted))
@@ -1051,16 +1045,19 @@ function start() {
   }
   /** The screens outside of the menus, and `lost`, have said why the search ended. */
   const notice = () => { if (!inMenu() || mode === 'lost') missed = null }
-  /** Go to a menu, with bots playing by its rules behind it. A search goes on. */
-  function visit(to: Mode, rules = '') {
+  /** Go to a menu, with bots playing by its rules behind it. A search goes on. The menus of a week, of a holiday and of custom games say who is waiting for a player. */
+  function visit(to: Mode, rules = '', of?: GameMode, began?: number) {
     if (!waiting()) quit()
     rival = null
     notice()
     custom = rules
-    sort = week = undefined
-    root = to === 'custom' ? to : 'versus'
+    sort = of
+    week = began
+    root = of ?? (to === 'custom' ? to : 'versus')
+    games = null
     backdrop(rules)
     show(to)
+    if (canMeet && (of || to === 'online')) look()
   }
 
   /** One screen back. */
@@ -1136,7 +1133,6 @@ function start() {
     sifted: () => { filtering = false; step(); paint(true); focusOn('filter'); document.querySelector('.nothing')?.scrollIntoView({ block: 'nearest' }) },
     clear: () => { filter = ''; paint(); if (!filtering) focusOn('filter') },
     weekly: () => openWeek(),
-    ...Object.fromEntries((Object.keys(COSMETICS) as Cosmetic[]).flatMap((c) => [[`${c}-on`, () => { wear(c, true); if (c === 'firework') court.celebrate() }], [`${c}-off`, () => wear(c, false)]])),
     anybody: () => gather('host'),
     unranked: () => { visit('versus'); gather('host') },
     friend: () => gather('private'),
@@ -1171,7 +1167,7 @@ function start() {
       then()
     },
     stop: () => { quit(); if (held) show('pause'); else if (mode === 'wait') whence(); else paint() },
-    online: () => { if (!canMeet) return does.custom(); games = null; filtering = false; visit('online'); look() },
+    online: () => { if (!canMeet) return does.custom(); filtering = false; visit('online') },
     rank: () => {
       shut = false
       visit(account === 'in' ? 'versus' : 'account')
@@ -1197,20 +1193,6 @@ function start() {
       step()
       paint(true)
     },
-    follow: () => set({ followMouse: true }),
-    ignore: () => set({ followMouse: false }),
-    glide: () => set({ stopOnLift: false }),
-    halt: () => set({ stopOnLift: true }),
-    left: () => set({ burstLeft: true }),
-    right: () => set({ burstLeft: false }),
-    loud: () => set({ sound: true }),
-    quiet: () => set({ sound: false }),
-    hear: () => setDevice({ heard: true }),
-    unheard: () => setDevice({ heard: false }),
-    fewer: () => setDevice({ limit: true }),
-    all: () => setDevice({ limit: false }),
-    shake: () => { set({ rumble: true }); pad.rumble() },
-    still: () => set({ rumble: false }),
     rename: () => { saved.name = randomName(); save(); paint() },
     rematch: () => { if (!online?.asked) online?.again() },
     replay: rewatch,
@@ -1223,12 +1205,13 @@ function start() {
       court.clear()
     },
   }
-  const focusOn = (act: string) => $('sheet').querySelector<HTMLElement>(`[data-do="${act}"]`)?.focus({ focusVisible: hands.means === 'keys' } as FocusOptions)
+  const focusOn = (act: string) => $('sheet').querySelector<HTMLElement>(`[data-do="${act}"]`)?.focus(visibly())
   /** A button about one choice or one setting, which its name has after a colon. */
   function turn(act: string) {
     const what = act.slice(0, act.indexOf(':'))
     const which = act.slice(what.length + 1)
     if (what === 'fill') return adopt(which)
+    if (what === 'flip') return flip(which.split(':')[0], which.endsWith(':true'))
     if (what === 'star') keep(starred(shelf, saved, which))
     else if (what === 'more') { if (!opened.delete(act)) opened.add(act) }
     else if (what === 'like') filter = customOf(filter) === which ? '' : which
@@ -1310,39 +1293,43 @@ function start() {
   addEventListener('keyup', (e) => hands.key(e.code, false))
 
   /** What to say to somebody who is new, one thing at a time, each until they have done it. */
-  const LESSONS: { id: string; when: () => boolean; done: () => boolean; say: Record<Means, string> }[] = [
+  const LESSONS: { id: string; when: () => boolean; done: () => boolean; say: string | Record<Means, string> }[] = [
     { id: 'move', when: () => true, done: () => total() >= 2, say: { mouse: 'Move the mouse to meet the ball.', touch: 'Drag anywhere to meet the ball.', keys: 'Hold an arrow key to meet the ball.', pad: 'Push the left stick to meet the ball.' } },
-    { id: 'mote', when: () => match.motes.some((m) => m.age > -1), done: () => seen, say: { mouse: 'Send the ball through the light for a power-up.', touch: 'Send the ball through the light for a power-up.', keys: 'Send the ball through the light for a power-up.', pad: 'Send the ball through the light for a power-up.' } },
-    { id: 'spin', when: () => true, done: () => total() - (shots.set ?? 0) >= 2, say: { mouse: 'Keep moving as you hit the ball and it bends.', touch: 'Keep moving as you hit the ball and it bends.', keys: 'Keep moving as you hit the ball and it bends.', pad: 'Keep moving as you hit the ball and it bends.' } },
+    { id: 'mote', when: () => match.motes.some((m) => m.age > -1), done: () => seen, say: 'Send the ball through the light for a power-up.' },
+    { id: 'spin', when: () => true, done: () => total() - (shots.set ?? 0) >= 2, say: 'Keep moving as you hit the ball and it bends.' },
     { id: 'burst', when: () => match.p[0].charge >= 1, done: () => boosts >= 2, say: { mouse: 'Move and click just as the ball arrives. A boost makes the shot stronger.', touch: 'Tap Boost just as the ball arrives. It makes the shot stronger.', keys: 'Move and press Space just as the ball arrives. A boost makes the shot stronger.', pad: 'Move and press the bottom button or a shoulder button just as the ball arrives. A boost makes the shot stronger.' } },
-    { id: 'rest', when: () => match.p[0].tired, done: () => false, say: { mouse: 'You’re out of breath. Stand still to recover.', touch: 'You’re out of breath. Stand still to recover.', keys: 'You’re out of breath. Stand still to recover.', pad: 'You’re out of breath. Stand still to recover.' } },
+    { id: 'rest', when: () => match.p[0].tired, done: () => false, say: 'You’re out of breath. Stand still to recover.' },
   ]
   let seen = false
   const total = () => Object.values(shots).reduce((a, b) => a + b, 0)
-  function hint() {
-    let text = ''
+  function lesson() {
     const means = hands.means === 'mouse' && !saved.followMouse ? 'keys' : hands.means
-    if (mode === 'play' && resting() && !online?.duel?.stuck) text = ended ? `${rival?.name} resumed. Get ready…` : 'Get ready…'
-    else if (mode === 'play' && online?.duel && match.winner === null && (online.duel.stuck || match.tick < 170)) text = online.duel.stuck ? `Waiting for ${online.link.foe?.name}…` : `You play ${online.link.foe?.name}. First to ${match.target}.${playing() ? ` ${about(played())}` : match.custom ? ' Custom rules.' : ''}${online.ranked?.counts ? ' This one is ranked.' : ''}`
-    else if (mode === 'play' && playing() && match.tick < 240) text = about(played())
-    else if (mode === 'play' && waiting() && match.tick < 240) text = `Play ${bot().name} until ${way === 'private' ? 'your friend is here' : 'somebody is found'}.`
-    else if (mode === 'play' && match.winner === null) {
-      const tired = LESSONS[4]
-      if (tired.when()) text = tired.say[means]
-      else
-        for (const l of LESSONS) {
-          if (saved.taught.includes(l.id)) continue
-          if (l.done()) {
-            saved.taught.push(l.id)
-            save()
-          } else if (l.when()) {
-            text = l.say[means]
-            break
-          }
-        }
+    const words = ({ say }: (typeof LESSONS)[number]) => (typeof say === 'string' ? say : say[means])
+    const tired = LESSONS[4]
+    if (tired.when()) return words(tired)
+    for (const l of LESSONS) {
+      if (saved.taught.includes(l.id)) continue
+      if (l.done()) {
+        saved.taught.push(l.id)
+        save()
+      } else if (l.when()) return words(l)
     }
-    if ($('hint').textContent !== text) $('hint').textContent = text
+    return ''
   }
+  function advice() {
+    if (mode !== 'play') return ''
+    const duel = online?.duel
+    const foe = online?.link.foe?.name
+    if (resting() && !duel?.stuck) return ended ? `${rival?.name} resumed. Get ready…` : 'Get ready…'
+    if (duel && match.winner === null) {
+      if (duel.stuck) return `Waiting for ${foe}…`
+      if (match.tick < 170) return `You play ${foe}. First to ${match.target}.${playing() ? ` ${about(played())}` : match.custom ? ' Custom rules.' : ''}${online?.ranked?.counts ? ' This one is ranked.' : ''}`
+    }
+    if (match.tick < 240 && playing()) return about(played())
+    if (match.tick < 240 && waiting()) return `Play ${bot().name} until ${way === 'private' ? 'your friend is here' : 'somebody is found'}.`
+    return match.winner === null ? lesson() : ''
+  }
+  const hint = () => say($('hint'), advice())
 
   /** The part of the screen that the court may fill. */
   function shape() {
@@ -1414,7 +1401,7 @@ function start() {
     if (!el || !online) return
     const { ping, path } = online.link
     const text = ping === null ? '' : `${Math.round(ping)} ms${innerWidth > 520 ? ` · ${path ?? 'Direct'}` : ''}`
-    if (el.textContent !== text) el.textContent = text
+    say(el, text)
     el.className = ping === null || ping < 80 ? '' : ping < 160 ? 'so' : 'bad'
   }
 
@@ -1452,6 +1439,7 @@ function start() {
     return dt
   }
   const going = () => mode !== 'over' && !held && !(mode === 'replay' && inSettings) && (mode !== 'pause' || !!online?.duel)
+  /** Behind a menu, a fast screen can do with fewer frames. */
   const loop = openLoop((now, draws) => {
     pad.poll(now)
     const dt = advance(now)
@@ -1478,7 +1466,6 @@ function start() {
     gfx.begin(now / 1000)
     court.draw(gfx, before ?? match, k, held || ['over', 'pause', 'found'].includes(mode) ? 0.35 : inMenu() ? 0.85 : 1)
     gfx.end()
-    // Behind a menu, a fast screen can do with fewer frames.
   }, { full: () => !inMenu(), limit: () => device.limit })
 
   set({})
@@ -1501,12 +1488,13 @@ function start() {
   })
   $('view').addEventListener('webglcontextlost', (e) => e.preventDefault())
   $('view').addEventListener('webglcontextrestored', () => location.reload())
-  if (new URLSearchParams(location.search).has('dev')) void mayDevelop().then((may) => may && Object.assign(window, { op: { get match() { return match }, get tape() { return tape }, get mode() { return mode }, get online() { return online }, court, gfx, begin } }))
+  const address = location.search
+  const asked = new URLSearchParams(address)
+  if (asked.has('dev')) void mayDevelop().then((may) => may && Object.assign(window, { op: { get match() { return match }, get tape() { return tape }, get mode() { return mode }, get online() { return online }, court, gfx, begin } }))
 
   reportLeaving(() => ({ screen: mode }))
   attract()
   show('home')
-  const { search: asked } = location
   if (canMeet) {
     news.on = () => {
       const { wears } = court
@@ -1524,22 +1512,22 @@ function start() {
       else paint()
     }, (user) => keeper.as(user))
     // From the leaderboard, or back from signing in.
-    if (new URLSearchParams(asked).has('ranked')) {
-      history.replaceState(history.state, '', location.pathname)
+    if (asked.has('ranked')) {
+      tidy()
       does.rank()
     }
   }
   /** The day on which the week began that the address asks for. It may take a moment until that week is known. */
-  let wanting = new URLSearchParams(asked).get('weekly')
+  let wanting = asked.get('weekly')
   if (wanting !== null) {
-    history.replaceState(history.state, '', location.pathname)
+    tidy()
     does.weekly()
   }
   const seek = () => {
-    const asked = pastWeeks().find((one) => dayOf(one) === wanting)
-    if (asked) openWeek(asked.began)
-    if (asked || mode !== 'weekly') wanting = null
-    return !!asked
+    const found = pastWeeks().find((one) => dayOf(one) === wanting)
+    if (found) openWeek(found.began)
+    if (found || mode !== 'weekly') wanting = null
+    return !!found
   }
   seek()
   void followWeeks(() => {
@@ -1550,7 +1538,7 @@ function start() {
     else paint()
   })
   /** The holiday that the address asks for, until the schedule has said whether it is on. */
-  let hoped = new URLSearchParams(asked).get('holiday')
+  let hoped = asked.get('holiday')
   void followHolidays((sure) => {
     const event = holidaysOn().find(({ id }) => id === hoped)
     if (event || sure) hoped = null
@@ -1559,13 +1547,13 @@ function start() {
     else paint()
   })
   // Rules to try. It is a custom game like any other.
-  const tried = new URLSearchParams(asked).get('custom')
+  const tried = asked.get('custom')
   if (tried !== null) {
-    history.replaceState(history.state, '', location.pathname)
+    tidy()
     remember(madeOf(tried))
     does.custom()
   }
-  const code = canMeet && toCode(asked)
+  const code = canMeet && toCode(address)
   if (code) {
     // The address keeps the code while the invitation is open, for whoever opens it in another browser from here.
     history.replaceState(null, '', location.pathname)
