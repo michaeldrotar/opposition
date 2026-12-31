@@ -71,7 +71,7 @@ async function celebrate(event: Event) {
   feast.className = `feast moving ${event.id}`
   feast.style.setProperty('--c', event.color)
   feast.innerHTML = `<canvas aria-hidden="true"></canvas>
-    <div class="game"><h1>Opposition</h1><p>A paddle duel with a friend, anybody online or an AI. Free in your browser.</p><a href="/play">Play the usual game</a></div>
+    <div class="game"><h1>Parallax Duel</h1><p>A paddle duel with a friend, anybody online or an AI. Free in your browser.</p><a href="/play">Play the usual game</a></div>
     <div class="bill">${(bills[event.id] ?? bills.halloween)(event)}</div>
     <div class="foot">${also(event)}</div>`
   const scenes = Promise.all([import('./scenes'), own[event.id]?.()])

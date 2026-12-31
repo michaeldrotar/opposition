@@ -27,7 +27,7 @@ async function load(page, path) {
 /** The main menu, with its music, which starts with the first click. */
 async function menu(page) {
   await load(page, `/play?${DAY}`)
-  await page.getByRole('heading', { name: 'Opposition' }).click()
+  await page.getByRole('heading', { name: 'Parallax Duel' }).click()
 }
 
 /**

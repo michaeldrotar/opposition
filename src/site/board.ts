@@ -1,3 +1,4 @@
+import '../arrive'
 import { LEAGUES, seasonKey, seasonName, seasonOf, seasonsUntil } from '../core/rank'
 import { followAccount } from '../net/account'
 import { canMeet, followBoard } from '../net/lobby'

@@ -1,4 +1,4 @@
-# Opposition
+# Parallax Duel
 
 A paddle duel with stamina, spin and one boost of speed, from the Parallax universe. The front page shows grandmasters playing with and without anomalies, a live match with every anomaly to switch on and off, how the shots work, a live match between any two bots, and the weekly challenge with those of the last three months. The demo is a match to 7 against one of seven bots, from newcomer to grandmaster, or against somebody online, by the standard rules, by those of the week or by your own.
 
@@ -10,15 +10,15 @@ npm run dev    # http://localhost:5292, and /play for the demo
 npx convex dev # in a second terminal, to play online
 ```
 
-`npm run build` writes the front page and the demo to `dist`. `npm start` previews that build at the local address above. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [opposition.stayputgames.com](https://opposition.stayputgames.com), database included, every night.
+`npm run build` writes the front page and the demo to `dist`. `npm start` previews that build at the local address above. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [parallaxduel.stayputgames.com](https://parallaxduel.stayputgames.com), database included, every night.
 
 The first time, `npx convex dev` offers to run a database on your own computer, without an account. It keeps the address in `.env.local`, and then asks for `CLERK_JWT_ISSUER_DOMAIN`, which [Ranked matches](#ranked-matches) explains. Then two browser windows can play each other. The relays only work on the website. Without a database there are only bots.
 
-The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), are copies of [Parallax](https://github.com/michaeldrotar/parallax)’s.
+The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), are copies of [Parallax Ascension](https://github.com/michaeldrotar/parallax-ascension)’s.
 
 To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. `demo.mp4` is the game’s main video. The front page, [Stay Put Games](https://www.stayputgames.com) and [michaeldrotar.com](https://www.michaeldrotar.com) all play the same copy of it, which [stay-put-games](https://github.com/michaeldrotar/stay-put-games#demo-videos) keeps on Cloudflare. The front page shows `chaos.jpg` where there is no WebGL 2. [`scripts/media.ts`](scripts/media.ts) picks the shots, and `npm run media -- find 6 6 "walls:off"` lists moments worth showing by any rules.
 
-[What the game keeps](#what-the-game-keeps) says where records and settings are. Those from the game’s old address, michaeldrotar.com/opposition, arrive through [`src/moved.ts`](src/moved.ts).
+[What the game keeps](#what-the-game-keeps) says where records and settings are. The game used to be Opposition, at opposition.stayputgames.com and before that at michaeldrotar.com/opposition. [`vercel.json`](vercel.json) answers the pages of opposition.stayputgames.com with [`moved/index.html`](moved/index.html), which sends players on to the same page here with their saves in the link. Players who come straight to `/play` here are sent there and back once, before their first game. [`src/moved.ts`](src/moved.ts) has the rules for that. The names under which browsers and the database keep things still begin with `opposition`, so that nobody loses anything.
 
 ## Controls
 
@@ -141,7 +141,7 @@ Every challenge is a custom game. To add one, give it a line in `CHALLENGES`, wi
 
 ### Edit a week
 
-[`/admin/weeks`](https://opposition.stayputgames.com/admin/weeks), which [`/admin`](https://opposition.stayputgames.com/admin) links to, changes the name, the texts and the rules of this week or a past one. It can start from any of the challenges above. The rules are set with the form that **Create a game** has, from [`src/play/rules.ts`](src/play/rules.ts), and two bots play by them beside it. [`src/admin/weeks.ts`](src/admin/weeks.ts) makes the page.
+[`/admin/weeks`](https://parallaxduel.stayputgames.com/admin/weeks), which [`/admin`](https://parallaxduel.stayputgames.com/admin) links to, changes the name, the texts and the rules of this week or a past one. It can start from any of the challenges above. The rules are set with the form that **Create a game** has, from [`src/play/rules.ts`](src/play/rules.ts), and two bots play by them beside it. [`src/admin/weeks.ts`](src/admin/weeks.ts) makes the page.
 
 Open pages show the change within a second. Whoever waits for a player then waits by the new rules. A match that has begun goes on by the old ones, and so does its rematch.
 
@@ -193,7 +193,7 @@ Harvest has its play icon in the sky, because its words reach down to the end, a
 
 ### Look at a holiday early
 
-[`/admin/holidays`](https://opposition.stayputgames.com/admin/holidays), which [`/admin`](https://opposition.stayputgames.com/admin) links to, shows admins each holiday with its next dates and its homepage playing, and two at once. From there they can open the homepage, the game modes and a match. [`src/admin/holidays.ts`](src/admin/holidays.ts) makes the page.
+[`/admin/holidays`](https://parallaxduel.stayputgames.com/admin/holidays), which [`/admin`](https://parallaxduel.stayputgames.com/admin) links to, shows admins each holiday with its next dates and its homepage playing, and two at once. From there they can open the homepage, the game modes and a match. [`src/admin/holidays.ts`](src/admin/holidays.ts) makes the page.
 
 Its links use `?on=`. `?on=2027-10-31` shows [the homepage](http://localhost:5292/?on=2027-10-31) and [the game](http://localhost:5292/play?on=2027-10-31) as at noon UTC on that day. `&also=christmas` has another holiday on too, by starting the next one early. `&dev` keeps an admin’s visits and matches out of the counts. Links between the two pages keep all three. This works for admins and on local copies. Two players who both open a holiday this way meet online like on the day. `VITE_ACCOUNT=http://localhost:5311/account` takes the schedule from a studio site at that address.
 
@@ -267,7 +267,7 @@ The moving pictures on the front page are the video or the scene of a holiday, t
 
 ## Ranked matches
 
-**Ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://opposition.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the ranks and the limits.
+**Ranked** takes a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), and asks guests to sign in or create one. It finds a match by itself, and every match counts for the [leaderboard](https://parallaxduel.stayputgames.com/leaderboard). [`src/core/rank.ts`](src/core/rank.ts) holds the ratings, the ranks and the limits.
 
 - For the first 30 seconds only somebody with a similar rating will do. After that the game says so and takes anybody else who is looking. Losing to a much better player costs very little: 2 points if they are 400 ahead, instead of 12 against an equal.
 - The database picks the seed once both players are connected.

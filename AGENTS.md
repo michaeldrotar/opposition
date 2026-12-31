@@ -1,4 +1,4 @@
-# Opposition
+# Parallax Duel
 
 - `/` is the homepage, which markets the game. The game is at `/play`.
 - Merging to `main` doesn't publish. Sites are published overnight.
