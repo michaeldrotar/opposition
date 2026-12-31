@@ -1,4 +1,5 @@
 import { changesOf, madeOf } from '../core/custom'
+import { icon } from './icons'
 import { icons, namesOf } from './tags'
 
 /** Settings of custom games that the browser keeps, as texts. None is in both lists. */
@@ -25,7 +26,7 @@ export function starred(shown: Shelf, { favorites }: Shelf, text: string): Shelf
   }
 }
 
-const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.700 5.900l6.300.700l-4.700 4.300l1.300 6.300l-5.600-3.200l-5.600 3.200l1.300-6.300L3 9.600l6.300-.700z"/></svg>'
+const STAR = icon('<path d="M12 3l2.700 5.900l6.300.700l-4.700 4.300l1.300 6.300l-5.600-3.200l-5.600 3.200l1.300-6.300L3 9.600l6.300-.700z"/>')
 /** A list of settings to pick from: the first `few`, or all once it is `open`. `loved`: with stars, for the favorites among them. `does` is what picking one does, and `on` the one that is in use. */
 export function picks(title: string, texts: string[], does: string, on: string, few: number, open: boolean, loved?: string[]) {
   if (!texts.length) return ''

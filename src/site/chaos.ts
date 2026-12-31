@@ -1,5 +1,6 @@
 import { ANOMALIES, type Anomaly } from '../core/anomalies'
 import { customOf } from '../core/custom'
+import { icon } from '../play/icons'
 import { moving } from './moving'
 
 /** A match with every anomaly in it, to switch each on and off. Chaos is not among them, because it only picks from the others. */
@@ -11,7 +12,6 @@ const rules = () => customOf(PARTS.filter(([id]) => on.has(id)).map(([, { custom
 
 const court = $('court')
 const tiles = $('anomalies')
-const icon = (lines: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${lines}</svg>`
 tiles.innerHTML = PARTS.map(([id, { name, icon: lines }]) => `<button data-id="${id}">${icon(lines)}<b>${name}</b></button>`).join('') + '<button data-id="" class="every"></button>'
 
 const paint = () => {

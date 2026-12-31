@@ -42,6 +42,11 @@ const openOnes = (ctx: QueryCtx, ranked?: true) =>
   ctx.db.query('games').withIndex('by_open', (q) => q.eq('open', true).eq('ranked', ranked)).take(maxOpen)
 const seatOf = (ctx: QueryCtx, token: string) =>
   ctx.db.query('seats').withIndex('by_token', (q) => q.eq('token', token)).unique()
+/** The game that a player is in, on either side. */
+async function gameOf(ctx: QueryCtx, token: string) {
+  const seat = await seatOf(ctx, token)
+  return seat && ctx.db.get(seat.game)
+}
 
 function newMember(token: string, name: string) {
   if (!isToken(token) || !isName(name)) throw new Error('Not a player')
@@ -125,8 +130,7 @@ export const host = mutation({
 export const admit = mutation({
   args: { token: v.string(), anybody: v.boolean() },
   handler: async (ctx, { token, anybody }): Promise<RoomResponse> => {
-    const seat = await seatOf(ctx, token)
-    const game = seat && (await ctx.db.get(seat.game))
+    const game = await gameOf(ctx, token)
     if (!game || game.ranked || game.host.token !== token) return { status: 'gone' }
     const { _id, host: { id, name } } = game
     const foe = anybody && game.open && findSame((await openOnes(ctx)).filter((g) => g._id !== _id), game)
@@ -167,8 +171,7 @@ export const seek = mutation({
 export const widen = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }): Promise<RoomResponse> => {
-    const seat = await seatOf(ctx, token)
-    const game = seat && (await ctx.db.get(seat.game))
+    const game = await gameOf(ctx, token)
     if (!game || game.host.token !== token) return { status: 'gone' }
     if (!game.open) return view(game, 'host')
     const { _id, host: { id, name, key, user }, rules, rating } = game
@@ -186,8 +189,7 @@ export const widen = mutation({
 export const ready = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    const found = await seatOf(ctx, token)
-    const game = found && (await ctx.db.get(found.game))
+    const game = await gameOf(ctx, token)
     const role = roleOf(game, token)
     if (!game || !role || !isRanked(game) || game.match) return
     const other = role === 'host' ? game.guest! : game.host
@@ -241,8 +243,7 @@ export const leave = mutation({
   /** `lost`: not by choice, but because nothing is heard from the other player any more. `proof`: the other player's signature on the match, or `null` without one. */
   args: { token: v.string(), match: v.optional(v.id('matches')), lost: v.optional(v.boolean()), proof: v.optional(v.union(v.null(), v.object({ film: v.bytes(), signature: v.bytes() }))) },
   handler: async (ctx, { token, match, lost, proof }) => {
-    const seat = await seatOf(ctx, token)
-    const game = seat && (await ctx.db.get(seat.game))
+    const game = await gameOf(ctx, token)
     // Whoever doesn't name the match has never heard of it.
     const id = match ?? game?.match
     if (id) await breakOff(ctx, id, token, lost ? 'lost' : 'quit', match ? proof : null)
@@ -273,8 +274,7 @@ export const sweep = internalMutation({
 export const seat = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    const found = await seatOf(ctx, token)
-    const game = found && (await ctx.db.get(found.game))
+    const game = await gameOf(ctx, token)
     const role = roleOf(game, token)
     return game && role ? { room: game._id as string, id: game[role]!.id, hostId: game.host.id } : null
   },
