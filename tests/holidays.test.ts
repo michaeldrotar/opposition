@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { api } from '../convex/_generated/api'
 import { customOf } from '../src/core/custom'
-import { closest, daysTo, early, eventsOf, HOLIDAYS, holidayOf, lastDay, onAt, type Dated } from '../src/core/holidays'
+import { closest, early, eventsOf, HOLIDAYS, holidayOf, onAt, type Dated } from '../src/core/holidays'
 import { CHALLENGES } from '../src/core/weekly'
 import type { Room } from '../src/net/room'
 import { database } from './convex'
@@ -38,14 +38,6 @@ describe('a holiday', () => {
   })
   it('that the game doesn’t take part in is left out', () => {
     expect(on('2027-11-25T12:00Z')).toEqual([])
-  })
-  it('says how long it is until then', () => {
-    expect([0.2, 1, 23.5, 24, 24.1, 72].map((hours) => daysTo(hours * 3_600_000, 0))).toEqual(['1 hour', '1 hour', '24 hours', '24 hours', '2 days', '3 days'])
-  })
-  it('names the last day that is whole where the player is', () => {
-    const [event] = eventsOf([{ id: 'halloween', day: '2027-10-31', starts: new Date(2027, 9, 17, 6).getTime(), ends: new Date(2027, 10, 1, 6).getTime() }])
-    expect(lastDay(event)).toBe('October 31')
-    expect(lastDay({ ...event, ends: new Date(2027, 10, 1).getTime() })).toBe('October 31')
   })
 })
 

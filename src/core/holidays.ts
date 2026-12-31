@@ -54,13 +54,5 @@ export function closest(events: Event[]): [Event, Event] | undefined {
   const apart = ([a, b]: [Event, Event]) => Date.parse(b.day) - Date.parse(a.day)
   return pairs.sort((a, b) => apart(a) - apart(b))[0]
 }
-/** How long it is until then, such as `3 days` or `5 hours`. */
-export function daysTo(then: number, time: number) {
-  const hours = Math.max(1, Math.ceil((then - time) / 3_600_000))
-  const [n, what] = hours > 24 ? [Math.ceil(hours / 24), 'day'] : [hours, 'hour']
-  return `${n} ${what}${n === 1 ? '' : 's'}`
-}
 /** The end of the last day that belongs to it from morning to midnight where the player is. */
 export const lastMoment = ({ ends }: Event) => new Date(ends).setHours(0, 0, 0, 0) - 1
-/** That day. */
-export const lastDay = (event: Event) => new Date(lastMoment(event)).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
