@@ -186,6 +186,31 @@ describe('somebody with an account', () => {
     await back.sync()
     for (const saved of [back.saved, (await stored()).ada]) expect(saved).toMatchObject({ name: 'Red Otter', won: wins(0, 2), cosmetics: { corona: true } })
   })
+  it('sends again what failed, after growing waits, without another change', async () => {
+    const page = open()
+    await page.signIn('ada')
+    page.net.up = false
+    page.win(0)
+    const { calls } = page.net
+    for (let mins = 0; mins < 60; mins += 0.25) { vi.advanceTimersByTime(15_000); await settled(page.keeper) }
+    expect(page.net.calls - calls).toBeGreaterThan(10)
+    expect(page.net.calls - calls).toBeLessThan(25)
+    page.net.up = true
+    vi.advanceTimersByTime(5 * 60_000)
+    await settled(page.keeper)
+    expect((await stored()).ada.won).toEqual(wins(0))
+  })
+  it.each(['away', 'back'] as const)('sends what waits when the page goes %s', async (goes) => {
+    const page = open()
+    await page.signIn('ada')
+    page.net.up = false
+    page.win(0)
+    await page.sync()
+    page.net.up = true
+    page.keeper[goes]()
+    await settled(page.keeper)
+    expect((await stored()).ada.won).toEqual(wins(0))
+  })
   it('has a match counted once if its answer was lost, whatever happened on another device since', async () => {
     const [phone, desk] = [open(), open()]
     await phone.signIn('ada')
