@@ -332,7 +332,7 @@ export const easter: Scene = {
     const t = ((time % round) + round) % round
     const end = steps.at(-1)!.t
     const inside = () => { g.save(); outline(g, hole.edge); g.clip() }
-    const [cx, cy] = [hole.x + hole.w / 2, hole.y + hole.h / 2]
+    const cx = hole.x + hole.w / 2
 
     // A flock that bends and folds on its way over the sky, light in front of the dark and dark in front of the shell.
     const flock = () => {

@@ -3,7 +3,7 @@
 /** `from` is the hit after which it began to grow, or 0 for the serve. */
 export interface Fruit { x: number; y: number; kind: number; from: number }
 /** How it can look. */
-export const FRUITS = 5
+const FRUITS = 5
 /** Hits until it is ripe. */
 const RIPE = 2
 /** How close the middle of a ball comes to gather it. */

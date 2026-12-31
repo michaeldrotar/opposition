@@ -4,7 +4,7 @@ import '@fontsource-variable/fraunces'
 import { sharedKey } from 'stubworks/keys'
 import { openLoop } from 'stubworks/loop'
 import { Sound } from '../audio/sound'
-import { Gfx, type RGB } from '../gfx/gfx'
+import { Gfx } from '../gfx/gfx'
 import { Bot, FIRST, LAST, LEVELS, MANY } from '../core/bots'
 import { changesOf, customOf, madeOf, type Option } from '../core/custom'
 import { report, reportLeaving } from '../core/report'
@@ -62,7 +62,6 @@ const device = deviceOf(box)
 const keeper = new Keeper(box, syncSaves, () => news.on(), () => news.left(), () => news.told())
 const { saved } = keeper
 const save = () => keeper.save()
-/** The renderer works in linear light. */
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',

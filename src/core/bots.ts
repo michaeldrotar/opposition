@@ -1,4 +1,4 @@
-import { gapOf, PAIR } from './pair'
+import { gapOf } from './pair'
 import { appetite, yieldOf } from './harvest'
 import { BIG } from './snowball'
 import { DASH, DIM, FACE, lightOn, randoms, TICK, trace, W, type Ball, type Input, type Match, type ShotKind } from './sim'

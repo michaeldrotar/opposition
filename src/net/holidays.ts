@@ -1,4 +1,4 @@
-import { early, eventsOf, onAt, type Dated, type Event } from '../core/holidays'
+import { early, eventsOf, onAt, type Dated } from '../core/holidays'
 import { fromStudio, mayDevelop } from './studio'
 
 /** The holidays that are on at a moment or start within a year of it, from the schedule that all Stay Put Games share: https://github.com/michaeldrotar/stay-put-games#holidays. Fails if that can’t be loaded. */

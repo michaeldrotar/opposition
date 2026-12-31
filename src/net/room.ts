@@ -1,5 +1,5 @@
 /** What the game's database and the game say to each other to bring two players together. */
-export type Signal = { sdp: string } | { relay: true }
+type Signal = { sdp: string } | { relay: true }
 /** A game of a weekly challenge, this week’s or a past one, or of a holiday, whose rules its `custom` says. */
 export type GameMode = 'weekly' | 'holiday'
 /** `custom`: what it changes about the rules. `week`: when the week of a weekly challenge began, which decides about its rules. */
