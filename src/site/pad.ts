@@ -1,6 +1,6 @@
 /** The game's menu leads to these pages. A controller scrolls them with a stick, and the button that goes back in the game leads back to it. */
-import { openPads } from 'stubworks/pad'
-import { buttonsOf, steer } from '../play/pad'
+import { buttonsOf, openPads } from 'stubworks/pad'
+import { steer } from '../play/pad'
 
 const fromGame = document.referrer.startsWith(`${location.origin}/play`)
 const pads = openPads({ standard: true })
