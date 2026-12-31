@@ -16,6 +16,8 @@ const keyOf = (user: string | null) => (user ? `${KEY}:${user}` : KEY)
 
 /** Changes go out together, this long after the last one. */
 const PAUSE = 30_000
+/** An answer that takes this long may never come. */
+const SLOW = 10_000
 /** How old news from the database may be when the player comes back to the page. */
 const STALE = 10 * 60_000
 
@@ -85,11 +87,15 @@ export class Keeper {
   /** How often in a row it couldn't be asked, and when to try again. */
   private failed = 0
   private next = 0
+  /** An answer is taking long. */
+  private slow = false
+  /** The browser wouldn't keep the last change. */
+  private lost = false
   private heard = -Infinity
   private timer: ReturnType<typeof setTimeout> | undefined
 
-  /** `on`: something changed that the page didn't change itself. `left`: the things of the last player have gone. */
-  constructor(private box: Storage, private ask: Sync, private on = () => {}, private left = () => {}) {
+  /** `on`: something changed that the page didn't change itself. `left`: the things of the last player have gone. `told`: `state` may have changed. */
+  constructor(private box: Storage, private ask: Sync, private on = () => {}, private left = () => {}, private told = () => {}) {
     this.user = box.getItem(WHO)
     this.load()
   }
@@ -106,7 +112,8 @@ export class Keeper {
   }
   private write() {
     const { saved, base, queue } = this
-    if (this.put(keyOf(this.user), JSON.stringify(base ? { saved, base, queue } satisfies Kept : saved))) this.moved()
+    this.lost = !this.put(keyOf(this.user), JSON.stringify(base ? { saved, base, queue } satisfies Kept : saved))
+    if (!this.lost) this.moved()
   }
   /** False if the browser won't keep it: a private window may not, or it is full. */
   private put(key: string, text: string) {
@@ -124,6 +131,13 @@ export class Keeper {
   private get fresh() { return Object.keys(this.news).length > 0 }
   /** The database hasn't heard everything, or hasn't said so. */
   private get unsent() { return this.queue.length > 0 || this.fresh }
+  /** Where everything is saved: in the `account`, there `soon` or not until something works again (`late`), without an account in the `browser`, or `nowhere` if that won't keep it. */
+  get state(): 'account' | 'soon' | 'late' | 'browser' | 'nowhere' {
+    if (!this.user) return this.lost ? 'nowhere' : 'browser'
+    if (!this.unsent) return 'account'
+    if (this.open && !this.failed && !this.slow) return 'soon'
+    return this.lost ? 'nowhere' : 'late'
+  }
 
   save() {
     this.write()
@@ -131,6 +145,7 @@ export class Keeper {
   }
   /** Send what is new after a pause. What has failed goes again at its own time, however much changes until then. */
   private plan() {
+    this.told()
     clearTimeout(this.timer)
     if (!this.open || this.busy || (!this.unsent && !this.failed)) return
     this.timer = setTimeout(() => void this.sync(), this.failed ? Math.max(0, this.next - Date.now()) : PAUSE)
@@ -169,6 +184,7 @@ export class Keeper {
   /** The database can be asked from now on, or no longer. */
   ready(open: boolean) {
     this.open = open
+    this.told()
     if (open) void this.sync()
   }
   /** The page is back in sight, or online. */
@@ -213,7 +229,14 @@ export class Keeper {
       this.save()
     }
     const [batch] = this.queue
-    const answer = await this.ask({ user, ...(batch && { batch }) })
+    const slow = setTimeout(() => {
+      this.slow = true
+      this.told()
+    }, SLOW)
+    const answer = await this.ask({ user, ...(batch && { batch }) }).finally(() => {
+      clearTimeout(slow)
+      this.slow = false
+    })
     if (this.user !== user) return true
     if (!answer) throw new Error('The database takes this page for somebody else')
     this.heard = Date.now()
