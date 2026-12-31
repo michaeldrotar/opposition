@@ -1,5 +1,5 @@
 import type { Gfx, RGB } from '../gfx/gfx'
-import { clamp, ease, light, mix, near, Particles, scale, SPACE, STARS, TAU, Trail } from '../scenes/fx'
+import { clamp, ease, light, mix, near, Particles, scale, STARS, TAU, Trail } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
 import { FACE, lightOn, SUN, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
 import { gapOf } from '../core/pair'
@@ -24,7 +24,7 @@ const SHOT: Record<ShotKind, RGB> = { set: [0.8, 0.87, 1], curl: [0.12, 1, 0.6],
 const MOTE = Object.fromEntries(KINDS.map((kind) => [kind, light(POWERUPS[kind].color)])) as Record<MoteKind, RGB>
 const METEOR: RGB = [1, 0.5, 0.14]
 
-/** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1]: portrait, how much only what is in uP[4] on gives light, no walls, and how many of those there are. uP[2], uP[3]: the ends. uP[4] on: balls and fireworks, with how brightly each shines and how fast that fades with distance. */
+/** Nebula inside the court, tinted by whoever stands at each end. uP[0]: colour, amount. uP[1]: portrait, how much only what is in uP[5] on gives light, no walls, and how many of those there are. uP[2], uP[3]: the ends. uP[4].x: how bright the faint clouds behind it are. uP[5] on: balls and fireworks, with how brightly each shines and how fast that fades with distance. */
 const NEBULA = `void main(){
   vec2 w = world(); if (uP[1].x > .5) w = vec2(-w.y, w.x);
   float in_ = smoothstep(.6,.58,abs(w.y)) * smoothstep(1.01,.985,abs(w.x));
@@ -36,10 +36,13 @@ const NEBULA = `void main(){
   c += uP[3].rgb * uP[3].a * exp(-pow((w.x - 1.) * 2.4, 2.)) * in_ * .16;
   if (uP[1].y > .01) {
     float light = 0.;
-    for (int i = 4; i < 4 + int(uP[1].w); i++) { vec2 d = w - uP[i].xy; light += uP[i].z * exp(-dot(d, d) * uP[i].w); }
+    for (int i = 5; i < 5 + int(uP[1].w); i++) { vec2 d = w - uP[i].xy; light += uP[i].z * exp(-dot(d, d) * uP[i].w); }
     c *= mix(1., min(light, 1.2) * 2.2, uP[1].y);
   }
-  o = vec4(c, 0.);
+  vec2 q = vec2(uv.x * uRes.x, (1.-uv.y) * uRes.y) / 520.;
+  float far = fbm(q*1.3 + uT*.004);
+  c += vec3(.04,.072,.16) * uP[4].x * pow(far * fbm(q*2.1 - uT*.003 + far*1.5), 1.6);
+  o = vec4(c, 1.);
 }`
 
 /** Draws a match and plays its sounds. It only reads the match, so a replay looks exactly like the game did. */
@@ -244,7 +247,7 @@ export class Court {
         t = undefined
       }
       if (!t) this.trails.set(b.id, (t = new Trail(26)))
-      t.push(this.X(x, y), this.Y(x, y))
+      t.push(this.X(x, y), this.Y(x, y), dt)
     }
   }
 
@@ -270,7 +273,6 @@ export class Court {
     if (this.tall) g.fit(0.66, 1.14)
     else g.fit(1.14, 0.66)
     g.bloom = 0.6
-    g.soften(SPACE, [[0.08, 0.144, 0.32, 0.5 * dim]])
     g.alpha = dim
     const { open } = m.terms
     const dusk = this.dusk ?? (m.terms.night ? 1 : 0)
@@ -282,8 +284,7 @@ export class Court {
     const light = (x: number, y: number) => 1 - dusk + dusk * (night ? lightOn(lamps, x, y) : 0)
     // Between the flakes, only what matters should move, so the clouds are dark there and hardly show.
     const [clouds, sides] = m.terms.snow ? [[0.05, 0.1, 0.24, 0.3 * dim], 0.08] : [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], 0.25]
-    g.soften(NEBULA, [clouds, [this.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], [...this.you, (sides + this.flash[0]) * dim], [...this.foe, (sides + this.flash[1]) * dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])])
-    g.shade(STARS, [[0.6]])
+    g.shade(STARS, [clouds, [this.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], [...this.you, (sides + this.flash[0]) * dim], [...this.foe, (sides + this.flash[1]) * dim], [dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])], [NEBULA])
     this.fireworks.draw(g, X, Y, m, k + this.late)
     this.skies.snow(g, X, Y)
     this.roses.draw(g, X, Y)

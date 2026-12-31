@@ -16,7 +16,7 @@ function work({ custom = '', bots = [6, 6], dim = 1, paused = false } = {}) {
   const dice = randoms(2027)
   vi.spyOn(Math, 'random').mockImplementation(dice)
   vi.stubGlobal('devicePixelRatio', 2)
-  vi.stubGlobal('document', { fonts: { addEventListener() {} } })
+  vi.stubGlobal('document', { addEventListener() {}, fonts: { addEventListener() {} } })
   const count = { draws: 0, shapes: 0, settings: 0, words: 0 }
   const fonts = new Set<string>()
   const settings = Object.fromEntries(['uniform1f', 'uniform1i', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform4fv', 'useProgram', 'bindTexture', 'bindFramebuffer', 'bufferSubData'].map((name) => [name, () => { count.settings++ }]))
@@ -61,7 +61,7 @@ const PIXEL: Record<string, number> = { RGBA16F: 8, R11F_G11F_B10F: 4, RGBA8: 4,
 /** Megabytes that the renderer keeps on a screen of 1728 by 1117 with twice the pixels: its textures, shapes and canvases. */
 function memory() {
   vi.stubGlobal('devicePixelRatio', 2)
-  vi.stubGlobal('document', { fonts: { addEventListener() {} } })
+  vi.stubGlobal('document', { addEventListener() {}, fonts: { addEventListener() {} } })
   const held = new Map<unknown, number>()
   let bound: unknown
   const gl = counts({
@@ -76,14 +76,17 @@ function memory() {
   const gfx = new Gfx(canvases[0], canvases[1])
   // Another size takes the place of the one before.
   gfx.quality = 0.5
-  gfx.resize()
+  gfx.begin(0)
+  gfx.end()
   gfx.quality = 1
   gfx.resize()
+  gfx.begin(0)
+  gfx.end()
   for (const { width, height } of canvases) held.set({}, width * height * 4)
   return [...held.values()].reduce((sum, bytes) => sum + bytes, 0) / 2 ** 20
 }
 
 it('the game takes no more memory for its picture than it did', () => {
   expect(memory()).toBeGreaterThan(50)
-  expect(memory()).toBeLessThanOrEqual(142)
+  expect(memory()).toBeLessThanOrEqual(99)
 })
