@@ -1,4 +1,4 @@
-import { closest, HOLIDAYS, lastMoment, titleOf, type Event } from '../core/holidays'
+import { closest, HOLIDAYS, titleOf, type Event } from '../core/holidays'
 import { scheduleFrom } from '../net/holidays'
 import { ACCOUNT_PAGE } from '../net/studio'
 
@@ -7,8 +7,8 @@ const $ = (id: string) => document.getElementById(id)!
 const YEAR = 365 * 86_400_000
 
 const whole = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' })
-const short = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
-const dates = (event: Event) => `<time datetime="${event.day}">${whole.format(Date.parse(event.day))}</time><small>Shown ${short.formatRange(event.starts, lastMoment(event))}</small>`
+const short = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
+const dates = (event: Event) => `<time datetime="${event.day}">${whole.format(Date.parse(event.day))}</time><small>Shown ${short.formatRange(event.starts, event.ends - 1)}</small>`
 
 /** `dev` keeps an admin’s visits and matches out of the counts. */
 function preview(title: string, text: string, [{ day }, also]: Event[], shown: Event[]) {

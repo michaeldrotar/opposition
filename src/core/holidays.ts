@@ -54,5 +54,3 @@ export function closest(events: Event[]): [Event, Event] | undefined {
   const apart = ([a, b]: [Event, Event]) => Date.parse(b.day) - Date.parse(a.day)
   return pairs.sort((a, b) => apart(a) - apart(b))[0]
 }
-/** The end of the last day that belongs to it from morning to midnight where the player is. */
-export const lastMoment = ({ ends }: Event) => new Date(ends).setHours(0, 0, 0, 0) - 1
