@@ -1,13 +1,12 @@
 /** What the game keeps for players with an account. It takes their word for all of it, as long as it makes sense. */
 import { v } from 'convex/values'
-import { blank, change, join, whole, type Saved } from '../src/core/saved'
+import { blank, change, join, sane, whole, type Saved } from '../src/core/saved'
 import { mutation } from './_generated/server'
-import { saved as savedFields } from './schema'
 
-const { favorites, ...fields } = savedFields.fields
 const batch = v.object({
   id: v.string(),
-  changes: v.object({ ...v.object(fields).partial().fields, star: v.optional(favorites), unstar: v.optional(favorites) }),
+  /** Of any kind, because a batch that is refused would hold up everything behind it. */
+  changes: v.any(),
   guest: v.optional(v.literal(true)),
 })
 /** How many of the last batches to remember, so that none counts twice. */
@@ -23,7 +22,7 @@ export const sync = mutation({
     let seen = known?.seen ?? []
     const id = batch?.id.slice(0, 36)
     if (batch && id && !seen.includes(id)) {
-      saved = (known && batch.guest ? join : change)(saved, batch.changes)
+      saved = (known && batch.guest ? join : change)(saved, sane(batch.changes))
       seen = [id, ...seen].slice(0, SEEN)
       if (known) await ctx.db.patch(known._id, { saved, seen })
     }
