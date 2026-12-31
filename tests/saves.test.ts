@@ -12,14 +12,18 @@ beforeEach(() => {
 })
 afterEach(() => { vi.useRealTimers() })
 
-/** What one browser keeps. */
-function box(): Storage {
+/** What one browser keeps. While it is `full`, it takes nothing more. */
+function box(): Storage & { full: boolean } {
   const all = new Map<string, string>()
   return {
+    full: false,
     get length() { return all.size },
     key: (i) => [...all.keys()][i] ?? null,
     getItem: (key) => all.get(key) ?? null,
-    setItem: (key, text) => void all.set(key, text),
+    setItem(key, text) {
+      if (this.full) throw new Error('Full')
+      all.set(key, text)
+    },
     removeItem: (key) => void all.delete(key),
     clear: () => all.clear(),
   }
@@ -122,6 +126,23 @@ describe('somebody without an account', () => {
     back.win(6)
     await back.signIn('ada')
     expect((await stored()).ada).toMatchObject({ sound: true, rumble: false, won: [0, 3, 0, 0, 0, 0, 1] })
+  })
+  it('loses nothing if the browser is full when they sign in', async () => {
+    const guest = open()
+    guest.win(2)
+    guest.browser.full = true
+    guest.net.up = false
+    await guest.signIn('ada')
+    expect(guest.saved.won).toEqual(wins(2))
+    // Neither the browser nor the database has it as theirs, so it is still the guest's.
+    const back = open(guest.browser)
+    expect(back.saved.won).toEqual(wins(2))
+    await back.signIn('ada')
+    expect((await stored()).ada.won).toEqual(wins(2))
+    const again = open(guest.browser)
+    await again.signIn('ada')
+    expect(again.saved.won).toEqual(wins(2))
+    expect((await stored()).ada.won).toEqual(wins(2))
   })
   it('has what they bring counted once, even if no answer comes at first', async () => {
     const guest = open()

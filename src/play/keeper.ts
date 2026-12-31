@@ -76,6 +76,8 @@ export class Keeper {
   user: string | null = null
   private base: Saved | null = null
   private queue: Batch[] = []
+  /** What they had as a guest is still kept as that, because it couldn't be written down as theirs so far. */
+  private guest = false
   /** The database can be asked, as this player. */
   private open = false
   private busy = false
@@ -94,7 +96,9 @@ export class Keeper {
 
   private load() {
     const text = this.box.getItem(keyOf(this.user))
-    const { saved, base, queue } = this.user ? readKept(text) : { saved: readSaved(parse(text)), base: null, queue: [] }
+    this.hold(this.user ? readKept(text) : { saved: readSaved(parse(text)), base: null, queue: [] })
+  }
+  private hold({ saved, base, queue }: Omit<Kept, 'base'> & { base: Saved | null }) {
     Object.assign(this.saved, saved)
     // Whatever they change from here on is news to the database.
     this.base = base
@@ -102,10 +106,19 @@ export class Keeper {
   }
   private write() {
     const { saved, base, queue } = this
-    this.put(keyOf(this.user), JSON.stringify(base ? { saved, base, queue } satisfies Kept : saved))
+    if (this.put(keyOf(this.user), JSON.stringify(base ? { saved, base, queue } satisfies Kept : saved))) this.moved()
   }
+  /** False if the browser won't keep it: a private window may not, or it is full. */
   private put(key: string, text: string) {
-    try { this.box.setItem(key, text) } catch { /* A private window forgets, or it is full. */ }
+    try { this.box.setItem(key, text) } catch { return false }
+    return true
+  }
+  /** What a guest had is safe with their account, so it can go. */
+  private moved() {
+    if (!this.guest) return
+    this.guest = false
+    this.box.removeItem(KEY)
+    this.put(WHO, this.user!)
   }
   private get news() { return this.base ? changesFrom(this.base, this.saved) : {} }
   private get fresh() { return Object.keys(this.news).length > 0 }
@@ -131,24 +144,26 @@ export class Keeper {
     this.open = false
     this.failed = 0
     this.heard = -Infinity
-    // What the database hasn’t heard stays until they are back.
-    if (!last) this.bring(user!)
-    else if (!this.queue.length && !this.fresh) this.box.removeItem(keyOf(last))
-    if (user) this.put(WHO, user)
-    else this.box.removeItem(WHO)
     this.user = user
-    this.load()
+    this.guest = !last
+    if (last) {
+      // What the database hasn’t heard stays until they are back.
+      if (!this.unsent) this.box.removeItem(keyOf(last))
+      if (user) this.put(WHO, user)
+      else this.box.removeItem(WHO)
+      this.load()
+    } else this.hold(this.brought(user!))
     this.write()
     if (last) this.left()
     this.on()
   }
-  /** Take a guest's things along to their account. */
-  private bring(user: string) {
+  /** What this browser keeps for that player, with a guest's things to go along. */
+  private brought(user: string): Kept {
     const own = structuredClone(this.saved)
+    const text = this.box.getItem(keyOf(user))
+    const known: Kept = text ? readKept(text) : { saved: own, base: structuredClone(own), queue: [] }
     const guest: Batch = { ...batchOf(changesFrom({ ...blank(), name: '' }, own)), guest: true }
-    const known: Kept | null = parse(this.box.getItem(keyOf(user)))
-    this.put(keyOf(user), JSON.stringify({ saved: own, base: own, ...known, queue: [...(known?.queue ?? []), guest] } satisfies Kept))
-    this.box.removeItem(KEY)
+    return { ...known, queue: [...known.queue, guest] }
   }
 
   /** The database can be asked from now on, or no longer. */
@@ -162,7 +177,7 @@ export class Keeper {
   away() { if (this.unsent) void this.sync() }
   /** Another page of the game has changed something here. */
   changed(key: string | null) {
-    if (key !== WHO && key !== keyOf(this.user)) return
+    if (this.guest || (key !== WHO && key !== keyOf(this.user))) return
     const { user } = this
     this.user = this.box.getItem(WHO)
     if (user !== this.user) this.open = false
@@ -203,6 +218,7 @@ export class Keeper {
     if (!answer) throw new Error('The database takes this page for somebody else')
     this.heard = Date.now()
     this.failed = 0
+    if (batch?.guest) this.moved()
     this.queue = this.queue.filter(({ id }) => id !== batch?.id)
     // Whatever has changed here since then comes on top.
     const before = JSON.stringify(this.saved)
