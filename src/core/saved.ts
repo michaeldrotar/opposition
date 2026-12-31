@@ -22,9 +22,6 @@ export interface Saved {
 const none = () => LEVELS.map(() => 0)
 export const blank = (): Saved => ({ name: randomName(), level: 0, sound: true, followMouse: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], favorites: [], recent: [], won: none(), lost: none(), cosmetics: {} })
 
-/** Things that were kept before the game had some setting get the usual one. */
-export const whole = (saved: Partial<Saved>): Saved => ({ ...blank(), ...saved })
-
 /** How many settings of custom games are kept. */
 export const RECENT = 10
 export const FAVORITES = 200
@@ -34,6 +31,38 @@ const MOST = 100_000
 const PLAIN = ['name', 'level', 'sound', 'followMouse', 'stopOnLift', 'burstLeft', 'rumble'] as const
 /** What a player has changed on one device. It leaves alone whatever else has changed on another. `won` and `lost` are how many came on top. */
 export interface Changes extends Partial<Pick<Saved, (typeof PLAIN)[number] | 'taught' | 'recent' | 'won' | 'lost' | 'cosmetics'>> { star?: string[]; unstar?: string[] }
+
+const fieldsOf = (it: unknown) => (it && typeof it === 'object' ? it : {}) as Record<string, unknown>
+const textsOf = (list: unknown[]) => list.filter((text) => typeof text === 'string')
+/** One count for every AI, also for those that came after the list was kept. */
+const countsOf = (list: unknown, usual: number[]): number[] => Array.isArray(list) ? usual.map((n, i) => i >= list.length ? 0 : Number.isFinite(list[i]) ? list[i] : n) : usual
+const wornOf = (it: unknown) => Object.fromEntries((Object.keys(COSMETICS) as Cosmetic[]).filter((c) => typeof fieldsOf(it)[c] === 'boolean').map((c) => [c, fieldsOf(it)[c]]))
+/** What was kept, with the usual in place of whatever is missing or can't be right. It may be from before the game had some setting or AI. */
+export function whole(kept: unknown, usual = blank()): Saved {
+  const { star, unstar, ...known } = sane(kept)
+  const { favorites, won, lost } = fieldsOf(kept)
+  return {
+    ...usual,
+    ...known,
+    name: isName(known.name) ? known.name : usual.name,
+    level: isLevel(known.level) ? known.level : usual.level,
+    favorites: Array.isArray(favorites) ? textsOf(favorites) : usual.favorites,
+    won: countsOf(won, usual.won),
+    lost: countsOf(lost, usual.lost),
+  }
+}
+const isLevel = (level: unknown): level is number => typeof level === 'number' && level in LEVELS
+/** The changes without whatever is of the wrong kind, so that it doesn't keep the rest from being saved. */
+export function sane(changes: unknown): Changes {
+  const it = fieldsOf(changes), usual = blank()
+  const lists = (['taught', 'recent', 'star', 'unstar'] as const).filter((key) => Array.isArray(it[key]))
+  return {
+    ...Object.fromEntries(PLAIN.filter((key) => typeof it[key] === typeof usual[key]).map((key) => [key, it[key]])),
+    ...Object.fromEntries(lists.map((key) => [key, textsOf(it[key] as unknown[])])),
+    ...Object.fromEntries((['won', 'lost'] as const).filter((key) => Array.isArray(it[key])).map((key) => [key, countsOf(it[key], none())])),
+    ...(!!it.cosmetics && typeof it.cosmetics === 'object' && { cosmetics: wornOf(it.cosmetics) }),
+  }
+}
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const without = (texts: string[], others: string[]) => texts.filter((text) => !others.includes(text))
@@ -68,7 +97,7 @@ export function change(saved: Saved, changes: Changes): Saved {
     ...saved,
     ...Object.fromEntries(PLAIN.filter((key) => changes[key] !== undefined).map((key) => [key, changes[key]])),
     name: isName(name) ? name : saved.name,
-    level: level !== undefined && LEVELS[level] ? level : saved.level,
+    level: isLevel(level) ? level : saved.level,
     taught: once([...saved.taught, ...taught.filter((id) => id.length < 20)]).slice(0, 20),
     favorites,
     recent: without(once([...rules(changes.recent), ...saved.recent]), favorites).slice(0, RECENT),

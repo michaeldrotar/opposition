@@ -129,8 +129,8 @@ it('keeps what an account has at both addresses, without asking', () => {
   const b = browser({}, { 'opposition:ada': at(5, [{ id: 'one', changes: { lost: [1] } }]) }, { 'opposition:ada': at(3) })
   b.fromStudio()
   const { saved, queue } = JSON.parse(b.now.getItem('opposition:ada')!)
-  expect(saved.won).toEqual([3])
-  expect(queue.map(({ changes }: { changes: object }) => changes)).toEqual([{ lost: [1] }, { won: [3] }])
+  expect(saved.won[0]).toBe(3)
+  expect(queue).toMatchObject([{ changes: { lost: { 0: 1 } } }, { changes: { won: { 0: 3 } } }])
 })
 
 it('gives what somebody had as a guest to the account that is signed in here', () => {

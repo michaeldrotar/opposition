@@ -72,6 +72,12 @@ describe('the database', () => {
     const odd = { name: 'Somebody rude', level: 99, taught: ['x'.repeat(500)], star: ['nonsense'], won: [-5, NaN, 0.5, 1e300, 0, 0, 0, 7], cosmetics: { crown: true, toString: true } }
     expect(await send(odd as Changes, 'two')).toEqual({ ...blank(), name: 'Red Otter', won: LEVELS.map((_, i) => [0, 1, 0, 100_000][i] ?? 0), cosmetics: { corona: true } })
   })
+  it('takes the rest of a batch that has values of the wrong kind', async () => {
+    await send({ name: 'Red Otter', won: wins(1) })
+    const odd = { sound: 'yes', level: '3', taught: 'all', star: ['ball:60', 7, null], won: [1, null, 'x'], lost: {}, cosmetics: { corona: 'on', rose: true }, crowns: 5 }
+    expect(await send(odd as unknown as Changes, 'two')).toEqual({ ...blank(), name: 'Red Otter', favorites: ['ball:60'], won: LEVELS.map((_, i) => [1, 1][i] ?? 0), cosmetics: { rose: true } })
+    expect(await send('nothing' as Changes, 'three')).toMatchObject({ won: LEVELS.map((_, i) => [1, 1][i] ?? 0) })
+  })
   it('keeps no more than 200 favorites', async () => {
     const many = Array.from({ length: 300 }, (_, i) => `points:${8 + (i % 8)}, ball:${[60, 80, 135, 165, 200][(i >> 3) % 5]}, size:${[60, 80, 130, 160][Math.floor(i / 40) % 4]}, spin:${i < 160 ? 'normal' : 'wild'}`)
     const { favorites } = (await send({ star: many }))!
@@ -108,6 +114,14 @@ describe('somebody without an account', () => {
     expect(second.saved).toMatchObject({ name: 'Red Otter', sound: false, rumble: true, favorites: ['ball:60', 'ball:80'], taught: ['spin'], won: wins(2, 2), cosmetics: { corona: false, aurora: true } })
     expect(second.saved.recent.slice(0, 6)).toEqual(first.saved.recent.slice(0, 6))
     expect(second.saved.recent).toHaveLength(10)
+  })
+  it('takes everything along from before the game had some AI, or with something of the wrong kind', async () => {
+    const guest = open()
+    guest.browser.setItem('opposition', JSON.stringify({ ...blank(), sound: 'yes', rumble: false, won: [0, 3] }))
+    const back = open(guest.browser)
+    back.win(6)
+    await back.signIn('ada')
+    expect((await stored()).ada).toMatchObject({ sound: true, rumble: false, won: [0, 3, 0, 0, 0, 0, 1] })
   })
   it('has what they bring counted once, even if no answer comes at first', async () => {
     const guest = open()
@@ -157,6 +171,25 @@ describe('somebody with an account', () => {
     expect(back.saved.followMouse).toBe(true)
     await back.signIn('ada')
     expect(back.saved.followMouse).toBe(false)
+  })
+  it('saves everything else if something in the browser is of the wrong kind, and leaves that as it was', async () => {
+    const page = open()
+    await page.signIn('ada')
+    page.set({ name: 'Red Otter', sound: false, favorites: ['ball:60'] })
+    page.win(1)
+    await page.sync()
+    page.net.up = false
+    page.win(2)
+    await page.sync()
+    page.win(2)
+    const [key, kept] = ['opposition:ada', JSON.parse(page.browser.getItem('opposition:ada')!)]
+    Object.assign(kept.saved, { name: 5, sound: 'yes', favorites: 'all', won: [null, 'x', 2], lost: null, cosmetics: 1 })
+    Object.assign(kept.queue[0].changes, { sound: 'yes', level: {} })
+    page.browser.setItem(key, JSON.stringify(kept))
+    const back = open(page.browser)
+    await back.signIn('ada')
+    await back.sync()
+    for (const saved of [back.saved, (await stored()).ada]) expect(saved).toMatchObject({ name: 'Red Otter', sound: false, favorites: ['ball:60'], won: [0, 1, 2, 0, 0, 0, 0], cosmetics: {} })
   })
   it('sends changes together after a pause', async () => {
     const page = open()

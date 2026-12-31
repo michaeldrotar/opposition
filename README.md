@@ -301,7 +301,7 @@ A player’s name, settings, favorites, recent custom games, the lessons they ha
 - [`src/play/device.ts`](src/play/device.ts) keeps what is set for one device alone, whoever plays on it: what happens in the background. The database never hears of it.
 - Signing out clears the rest from the browser. Whatever couldn’t be sent stays there, unseen, until the same player signs in again.
 
-The database takes the browser’s word for all of this, and only leaves out what makes no sense. Only [ranked matches](#ranked-matches) are checked.
+The database takes the browser’s word for all of this, and only leaves out what makes no sense. A value of the wrong kind, in the browser or in what it sends, never keeps the rest from being saved. Only [ranked matches](#ranked-matches) are checked.
 
 ## Counting visits and play
 

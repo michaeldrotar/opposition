@@ -1,5 +1,4 @@
-import { blank, change, changesFrom, whole, type Changes, type Saved } from '../core/saved'
-import { isName, randomName } from '../net/names'
+import { blank, change, changesFrom, sane, whole, type Changes, type Saved } from '../core/saved'
 import { waitAfter } from '../net/waits'
 import { shelfOf } from './shelf'
 
@@ -24,18 +23,27 @@ const parse = (text: string | null) => { try { return JSON.parse(text ?? 'null')
 const batchOf = (changes: Changes): Batch => ({ id: crypto.randomUUID().slice(0, 8), changes })
 /** What two addresses of the game kept for one account: what is `here`, with whatever the database hasn't heard from `there` still to send. */
 export function joined(here: string, there: string): string {
-  const [ours, theirs]: (Kept | null)[] = [parse(here), parse(there)]
-  if (!ours?.base || !theirs?.base) return ours?.base ? here : there
-  const news = changesFrom(whole(theirs.base), whole(theirs.saved))
-  const queue = [...(ours.queue ?? []), ...(theirs.queue ?? []), ...(Object.keys(news).length ? [batchOf(news)] : [])]
+  if (!parse(here)?.base || !parse(there)?.base) return parse(here)?.base ? here : there
+  const [ours, theirs] = [readKept(here), readKept(there)]
+  const news = changesFrom(theirs.base, theirs.saved)
+  const queue = [...ours.queue, ...theirs.queue, ...(Object.keys(news).length ? [batchOf(news)] : [])]
   return JSON.stringify({ ...ours, queue } satisfies Kept)
 }
 /** What was saved, in the way it is kept now. */
-function readSaved(kept: Record<string, unknown> | null): Saved {
-  const { custom, ...known } = kept ?? {}
-  const clean = blank()
-  const saved = Object.fromEntries(Object.keys(clean).map((key) => [key, known[key] ?? clean[key as keyof Saved]])) as unknown as Saved
-  return { ...saved, name: isName(saved.name) ? saved.name : randomName(), ...shelfOf({ ...known, custom }) }
+function readSaved(kept: { custom?: unknown } | null, usual?: Saved): Saved {
+  const saved = whole(kept, usual)
+  return { ...saved, ...shelfOf({ ...saved, custom: kept?.custom }) }
+}
+/** The same for a player with an account. What can't be read on one side is as on the other, so that it isn't news to the database. */
+function readKept(text: string | null): Kept {
+  const { saved: now, base: then, queue } = parse(text) ?? {}
+  const saved = readSaved(now ?? null, then && whole(then))
+  return {
+    saved,
+    base: whole(then, structuredClone(saved)),
+    queue: (Array.isArray(queue) ? queue : []).filter((batch) => typeof batch?.id === 'string')
+      .map(({ id, changes, guest }) => ({ id, changes: sane(changes), ...(guest === true && { guest }) })),
+  }
 }
 
 /** What a browser keeps for the page, or nothing for long if it won't. */
@@ -85,11 +93,12 @@ export class Keeper {
   }
 
   private load() {
-    const kept = parse(this.box.getItem(keyOf(this.user)))
-    Object.assign(this.saved, readSaved(this.user ? kept?.saved : kept))
+    const text = this.box.getItem(keyOf(this.user))
+    const { saved, base, queue } = this.user ? readKept(text) : { saved: readSaved(parse(text)), base: null, queue: [] }
+    Object.assign(this.saved, saved)
     // Whatever they change from here on is news to the database.
-    this.base = this.user ? (kept?.base ? whole(kept.base) : structuredClone(this.saved)) : null
-    this.queue = kept?.queue ?? []
+    this.base = base
+    this.queue = queue
   }
   private write() {
     const { saved, base, queue } = this
