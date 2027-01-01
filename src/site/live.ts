@@ -16,7 +16,7 @@ const words = document.createElement('canvas')
 stage.append(view, words)
 /** This throws in a browser without WebGL 2. */
 const gfx = new Gfx(view, words)
-const court = new Court({} as Sound)
+const court = new Court(gfx, {} as Sound)
 court.marker = false
 
 /** Out of sight it is tiny, which is enough to have everything ready to draw. */
@@ -79,7 +79,7 @@ function draw(now: number, dt: number) {
   const k = match.winner !== null ? 1 : acc / TICK
   gfx.begin(now / 1000)
   court.update(match, k, dt)
-  court.draw(gfx, match, k)
+  court.draw(match, k)
   gfx.end()
   const name = match.twist?.name ?? ''
   if (name !== told) tell((told = name))
