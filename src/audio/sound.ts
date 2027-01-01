@@ -1,19 +1,8 @@
 import { openSound, type Sound as Heard } from 'stubworks/sound'
-import { Composer, MOODS, type Bar, type Tone } from './compose'
+import { BPM, Composer, ROOT, type Bar, type Tone, type Voice } from './compose'
 
 /** All sound is synthesised: soft bells for events, and music that is written as it plays. */
-const SCALES: Record<number, number[]> = {
-  1: [0, 7, 12, 14, 19],
-  2: [0, 2, 4, 7, 9],
-  3: [0, 2, 4, 7, 9],
-  4: [0, 2, 5, 7, 9],
-  5: [0, 3, 5, 7, 10],
-  6: [0, 2, 4, 7, 11],
-  7: [0, 2, 4, 7, 9],
-  8: [0, 3, 5, 7, 10],
-  9: [0, 2, 4, 6, 9],
-  10: [0, 1, 5, 7, 8],
-}
+const SCALE = [0, 2, 4, 7, 9]
 
 export interface NoteOpts { vol?: number; dur?: number; type?: OscillatorType; pan?: number; delay?: number }
 
@@ -21,6 +10,57 @@ export interface NoteOpts { vol?: number; dur?: number; type?: OscillatorType; p
 const RATE = 32000
 /** How loud noise and echoes are. At a lower rate, the same noise has more of what is heard. */
 const [NOISE, ECHO] = [0.82, 0.41]
+const LOUD = 0.7
+
+/** The way to `to`, `loud` or silent so far. */
+function gain(to: AudioNode, loud = 0) {
+  const node = new GainNode(to.context, { gain: loud })
+  node.connect(to)
+  return node
+}
+/** The same from one side, from −1 to 1. */
+function from(pan: number, to: AudioNode) {
+  const side = new StereoPannerNode(to.context, { pan: Math.max(-1, Math.min(1, pan)) })
+  side.connect(to)
+  return gain(side)
+}
+/** Rise to `peak`, then fall away so that it is gone by `end`. */
+function swell(level: AudioParam, peak: number, attack: number, at: number, end: number) {
+  level.setValueAtTime(0, at)
+  level.linearRampToValueAtTime(peak, at + attack)
+  level.exponentialRampToValueAtTime(0.0001, end)
+}
+function wave(to: AudioNode, type: OscillatorType, frequency: number, at: number, end: number, detune = 0) {
+  const node = new OscillatorNode(to.context, { type, frequency, detune })
+  node.connect(to)
+  node.start(at)
+  node.stop(end)
+  return node
+}
+function noise(to: AudioNode, buffer: AudioBuffer, at: number, dur: number, skip = 0) {
+  const node = new AudioBufferSourceNode(to.context, { buffer })
+  node.connect(to)
+  node.start(at, skip, dur)
+}
+const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
+
+/**
+ * The instruments. `waves` are what they are made of: a shape, how many times the pitch of the note,
+ * how loud, and how far out of tune. `cut`: where their filter begins. `end`: when a note of some
+ * seconds is over.
+ */
+const VOICES: Record<Voice, { loud: number; attack: number; cut: number; end: (len: number) => number; waves: [OscillatorType, number, number, number?][] }> = {
+  pad: { loud: 0.05, attack: 0, cut: 420, end: (len) => len * 1.5, waves: [['triangle', 1, 1, -6], ['sawtooth', 1, 0.3, 7]] },
+  bass: { loud: 0.24, attack: 0.015, cut: 700, end: (len) => len + 0.25, waves: [['triangle', 1, 1], ['sine', 2, 0.25]] },
+  pluck: { loud: 0.085, attack: 0.006, cut: 2600, end: () => 0.9, waves: [['triangle', 1, 1], ['sine', 3, 0.18]] },
+  lead: { loud: 0.13, attack: 0.03, cut: 2200, end: (len) => len + 0.7, waves: [['triangle', 1, 0.8], ['sine', 2, 0.2]] },
+  kick: { loud: 0.3, attack: 0.005, cut: 400, end: () => 0.32, waves: [['sine', 1, 1]] },
+  tick: { loud: 0.05, attack: 0.002, cut: 6500, end: () => 0.07, waves: [] },
+}
+/** A bell: how many times its pitch, and how loud. */
+const BELL = [[1, 1], [2.01, 0.28], [3.02, 0.1]]
+/** The shape of a rally's tune, as steps up the chord. */
+const TURNS = [0, 1, 2, 1, 3, 2, 4, 2, 1, 2, 3, 1, 2, 0, 1, 0]
 
 export class Sound {
   private ctx: AudioContext | null = null
@@ -28,18 +68,15 @@ export class Sound {
   private heard?: Heard
   private fx!: GainNode
   private tune!: GainNode
-  private wet!: GainNode
   private hiss!: AudioBuffer
-  private composer: Composer | null = null
+  private composer = new Composer()
   private bars: { at: number; bar: Bar }[] = []
   private nextBar = 0
   private step = 0
-  private phase = 1
-  /** How lively the scene is, 0 to 1. The music follows. */
+  /** How lively the match is, 0 to 1. The music follows. */
   heat = 0.4
-  private last = new Map<string, number>()
-  level = 0.7
-  music = 0.5
+  private last = new Map<number, number>()
+  private on = true
   /** Where bells are heard. */
   private bells!: GainNode
   /** For a call that is heard while the player is elsewhere. */
@@ -54,69 +91,49 @@ export class Sound {
     try {
       const c = (this.ctx = new AudioContext({ sampleRate: RATE }))
       // Old echoes die away unheard before the engine rests, or they would come back with the sound.
-      const { out } = (this.heard = openSound(c, { audible: () => this.level + this.music > 0, background: this.background, linger: () => 3 }))
-      const limit = c.createDynamicsCompressor()
+      const { out } = (this.heard = openSound(c, { audible: () => this.on, background: this.background, linger: () => 3 }))
+      const limit = new DynamicsCompressorNode(c)
       out.connect(limit).connect(c.destination)
-      this.fx = c.createGain()
-      this.fx.connect(out)
-      this.tune = c.createGain()
-      this.tune.connect(out)
-      const rev = c.createConvolver()
-      const len = c.sampleRate * 3.2
-      const buf = c.createBuffer(2, len, c.sampleRate)
-      for (let ch = 0; ch < 2; ch++) {
-        const d = buf.getChannelData(ch)
-        for (let i = 0; i < len; i++) d[i] = NOISE * (Math.random() * 2 - 1) * (1 - i / len) ** 3.2
+      this.hiss = c.createBuffer(2, c.sampleRate * 3.2, c.sampleRate)
+      for (const ch of [0, 1]) {
+        const d = this.hiss.getChannelData(ch)
+        d.forEach((_, i) => { d[i] = NOISE * (Math.random() * 2 - 1) * (1 - i / d.length) ** 3.2 })
       }
-      rev.buffer = buf
-      this.hiss = buf
-      this.wet = c.createGain()
-      this.wet.gain.value = ECHO
-      this.fx.connect(this.wet).connect(rev).connect(out)
-      this.tune.connect(this.wet)
-      this.bells = this.fx
-      this.calls = c.createGain()
-      this.calls.connect(limit)
-      this.volume(this.level, this.music)
-      this.play(this.phase)
+      const echo = this.echo(out)
+      this.fx = this.bells = gain(out, LOUD * 0.5)
+      this.tune = gain(out, 0.3825)
+      this.fx.connect(echo)
+      this.tune.connect(echo)
+      this.calls = gain(limit, this.on ? LOUD : 0)
       setInterval(() => this.write(), 100)
     } catch {
       this.ctx = null
     }
   }
-  volume(level: number, music: number) {
-    this.level = level
-    this.music = music
-    if (!this.ctx) return
-    const now = this.ctx.currentTime
-    if (level + music > 0) {
-      this.fx.gain.setTargetAtTime(level * 0.5, now, 0.03)
-      this.tune.gain.setTargetAtTime(music * 0.85, now, 0.03)
-    }
-    this.calls.gain.setTargetAtTime(level, now, 0.003)
+  /** Whatever goes in comes out as an echo. */
+  private echo(to: AudioNode) {
+    const room = new ConvolverNode(to.context, { buffer: this.hiss })
+    room.connect(to)
+    return gain(room, ECHO)
+  }
+  /** Turn all sound on or off. */
+  turn(on: boolean) {
+    this.on = on
+    if (this.ctx) this.calls.gain.setTargetAtTime(on ? LOUD : 0, this.ctx.currentTime, 0.003)
     this.follow()
   }
   /** After a change of what the player wants to hear. */
   follow() { this.heard?.follow() }
 
-  /** Change to a phase's music, from the next bar. */
-  play(phase: number) {
-    if (this.composer?.phase === phase) return
-    this.phase = phase
-    this.heat = 0.4
-    if (this.ctx) this.composer = new Composer(phase)
-  }
-
   /** Keep a little more written than has been heard. */
   private write() {
     const c = this.ctx!
-    if (c.state !== 'running' || !this.composer) return
+    if (c.state !== 'running') return
     if (this.nextBar < c.currentTime) this.nextBar = c.currentTime + 0.15
+    const beat = 60 / BPM
     // On a hidden page this runs only once a second.
     while (this.nextBar < c.currentTime + (document.hidden ? 1.6 : 0.6)) {
-      this.composer.heat = this.heat
-      const bar = this.composer.next()
-      const beat = 60 / bar.bpm
+      const bar = this.composer.next(this.heat)
       this.bars = [...this.bars.slice(-2), { at: this.nextBar, bar }]
       // Also while muted, so that unmuting is heard at once and not from the next bar.
       for (const t of bar.tones) this.perform(t, this.nextBar + t.at * beat + (t.voice === 'pad' ? 0 : Math.random() * 0.012), t.len * beat)
@@ -125,185 +142,100 @@ export class Sound {
   }
 
   private perform({ voice, midi, vel, pan }: Tone, t: number, len: number) {
-    const c = this.ctx!
-    const g = c.createGain()
-    const p = c.createStereoPanner()
-    const low = c.createBiquadFilter()
+    const { loud, attack, cut, end: over, waves } = VOICES[voice]
+    const end = t + over(len)
+    const peak = loud * vel
+    const g = from(pan, this.tune)
+    const filter = new BiquadFilterNode(g.context, { type: voice === 'tick' ? 'highpass' : 'lowpass', frequency: cut })
+    const { frequency } = filter
     // What it lets through moves so slowly that nobody hears the steps.
-    low.frequency.automationRate = 'k-rate'
-    p.pan.value = pan
-    low.type = 'lowpass'
-    low.connect(g).connect(p).connect(this.tune)
-    const osc = (type: OscillatorType, mult: number, amp: number, end: number, detune = 0) => {
-      const o = c.createOscillator()
-      const og = c.createGain()
-      o.type = type
-      o.frequency.value = hz(midi) * mult
-      o.detune.value = detune
-      og.gain.value = amp
-      o.connect(og).connect(low)
-      o.start(t)
-      o.stop(end)
-      return o
-    }
-    /** Rise to `peak`, then fall away so that it is gone by `end`. */
-    const shape = (peak: number, attack: number, end: number) => {
-      g.gain.setValueAtTime(0.0001, t)
-      g.gain.linearRampToValueAtTime(peak * vel, t + attack)
-      g.gain.exponentialRampToValueAtTime(0.0001, end)
-    }
+    frequency.automationRate = 'k-rate'
+    filter.connect(g)
+    const [first] = waves.map(([type, times, amp, detune]) => wave(gain(filter, amp), type, hz(midi) * times, t, end, detune))
     if (voice === 'pad') {
-      const end = t + len * 1.5
-      low.frequency.setValueAtTime(420, t)
-      low.frequency.linearRampToValueAtTime(900 + 700 * this.heat, t + len * 0.5)
-      low.frequency.linearRampToValueAtTime(400, end)
+      frequency.setValueAtTime(cut, t)
+      frequency.linearRampToValueAtTime(900 + 700 * this.heat, t + len * 0.5)
+      frequency.linearRampToValueAtTime(400, end)
       g.gain.setValueAtTime(0, t)
-      g.gain.linearRampToValueAtTime(0.05 * vel, t + len * 0.35)
-      g.gain.setValueAtTime(0.05 * vel, t + len * 0.8)
+      g.gain.linearRampToValueAtTime(peak, t + len * 0.35)
+      g.gain.setValueAtTime(peak, t + len * 0.8)
       g.gain.linearRampToValueAtTime(0, end)
-      osc('triangle', 1, 1, end, -6)
-      osc('sawtooth', 1, 0.3, end, 7)
-    } else if (voice === 'bass') {
-      low.frequency.setValueAtTime(700, t)
-      low.frequency.exponentialRampToValueAtTime(180, t + len + 0.1)
-      shape(0.24, 0.015, t + len + 0.25)
-      osc('triangle', 1, 1, t + len + 0.25)
-      osc('sine', 2, 0.25, t + len + 0.25)
-    } else if (voice === 'pluck') {
-      low.frequency.value = 2600
-      shape(0.085, 0.006, t + 0.9)
-      osc('triangle', 1, 1, t + 0.9)
-      osc('sine', 3, 0.18, t + 0.9)
+    } else swell(g.gain, peak, attack, t, end)
+    if (voice === 'bass') {
+      frequency.setValueAtTime(cut, t)
+      frequency.exponentialRampToValueAtTime(180, t + len + 0.1)
     } else if (voice === 'lead') {
-      low.frequency.value = 2200
-      shape(0.13, 0.03, t + len + 0.7)
-      const o = osc('triangle', 1, 0.8, t + len + 0.7)
-      osc('sine', 2, 0.2, t + len + 0.7)
-      const v = c.createOscillator()
-      const depth = c.createGain()
-      v.frequency.value = 5
+      const depth = new GainNode(g.context, { gain: 0 })
       depth.gain.setValueAtTime(0, t)
       depth.gain.linearRampToValueAtTime(8, t + 0.7)
-      v.connect(depth).connect(o.detune)
-      v.start(t)
-      v.stop(t + len + 0.7)
-    } else if (voice === 'kick') {
-      low.frequency.value = 400
-      shape(0.3, 0.005, t + 0.32)
-      osc('sine', 1, 1, t + 0.32).frequency.exponentialRampToValueAtTime(40, t + 0.15)
-    } else {
-      low.type = 'highpass'
-      low.frequency.value = 6500
-      shape(0.05, 0.002, t + 0.07)
-      const n = c.createBufferSource()
-      n.buffer = this.hiss
-      n.connect(low)
-      n.start(t, 0, 0.08)
-    }
+      depth.connect(first.detune)
+      wave(depth, 'sine', 5, t, end)
+    } else if (voice === 'kick') first.frequency.exponentialRampToValueAtTime(40, t + 0.15)
+    else if (voice === 'tick') noise(filter, this.hiss, t, 0.08)
   }
 
   /** The next note of a tune that follows the music's chords, so that a rally plays a melody. */
-  reply(mine: boolean, lift = 0, o: NoteOpts = {}) {
+  reply(mine: boolean, lift: number, o: NoteOpts) {
     const now = this.ctx?.currentTime ?? 0
     const chord = this.bars.findLast((b) => b.at <= now)?.bar.chord
     if (!chord) return this.note(mine ? 0 : 3, o)
     const i = TURNS[this.step++ % TURNS.length] + lift
-    this.tone(chord[i % 3] + 12 * (1 + Math.floor(i / 3)) + (mine ? 0 : 12), o.vol ?? 0.5, o.dur ?? 1.6, o.type ?? 'sine', o.pan ?? 0, 0)
+    this.tone(chord[i % 3] + 12 * (1 + Math.floor(i / 3)) + (mine ? 0 : 12), o)
   }
 
-  /** A bell on the phase's scale. Any integer `degree` works; higher is higher. */
-  /** 0 to 1: quieter while something covers the scene that is playing, and silent while it runs ahead. */
-  near = 1
-  note(degree: number, { vol = 0.5, dur = 1.6, type = 'sine', pan = 0, delay = 0 }: NoteOpts = {}) {
-    const scale = SCALES[this.phase]
-    const root = MOODS[this.phase].root + (this.bars.at(-1)?.bar.shift ?? 0)
-    const n = scale.length
+  /** A bell. Any integer `degree` works; higher is higher. */
+  note(degree: number, o: NoteOpts) {
+    const n = SCALE.length
     const d = Math.round(degree)
-    this.tone(root + 12 + 12 * Math.floor(d / n) + scale[((d % n) + n) % n], vol, dur, type, pan, delay)
+    this.tone(ROOT + (this.bars.at(-1)?.bar.shift ?? 0) + 12 + 12 * Math.floor(d / n) + SCALE[((d % n) + n) % n], o)
   }
-  private tone(midi: number, vol: number, dur: number, type: OscillatorType, pan: number, delay: number) {
-    const c = this.ctx
-    vol *= this.near
-    if (!c || c.state !== 'running' || this.level <= 0 || vol <= 0) return
-    // Do not let dense scenes stack the same pitch into noise.
-    const key = `${midi}`
-    if (!delay && c.currentTime - (this.last.get(key) ?? -1) < 0.045) return
-    this.last.set(key, c.currentTime)
+  private tone(midi: number, { vol = 0.5, dur = 1.6, type = 'sine', pan = 0, delay = 0 }: NoteOpts) {
+    const now = this.now
+    // The same pitch twice at once would only be noise.
+    if (now === null || (!delay && now - (this.last.get(midi) ?? -1) < 0.045)) return
+    this.last.set(midi, now)
     while (midi > 100) midi -= 12
-    const t = c.currentTime + delay
-    const g = c.createGain()
-    const p = c.createStereoPanner()
-    p.pan.value = Math.max(-1, Math.min(1, pan))
-    g.connect(p).connect(this.bells)
-    g.gain.setValueAtTime(0, t)
-    g.gain.linearRampToValueAtTime(vol * 0.35, t + 0.008)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-    for (const [m, a] of [[1, 1], [2.01, 0.28], [3.02, 0.1]] as const) {
-      const o = c.createOscillator()
-      const og = c.createGain()
-      o.type = type
-      o.frequency.value = hz(midi) * m
-      og.gain.value = a
-      o.connect(og).connect(g)
-      o.start(t)
-      o.stop(t + dur)
-    }
+    const t = now + delay
+    const g = from(pan, this.bells)
+    swell(g.gain, vol * 0.35, 0.008, t, t + dur)
+    for (const [times, amp] of BELL) wave(gain(g, amp), type, hz(midi) * times, t, t + dur)
   }
+  /** What time it is for the sound, if there is any. */
+  private get now() { return this.on && this.ctx?.state === 'running' ? this.ctx.currentTime : null }
   /** Rising arpeggio for something good. */
   chime(from = 5, n = 4, vol = 0.5) {
     for (let i = 0; i < n; i++) this.note(from + i * 2, { vol: vol * (1 - i * 0.1), dur: 2.4, delay: i * 0.09 })
   }
   /** A chime that a player who is elsewhere hears as well, with an echo of its own. Everything else stays silent meanwhile. */
-  async call(from = 5, n = 4, vol = 0.5) {
-    const c = this.ctx
-    if (!c || !this.heard || this.heard.open || this.level <= 0) return this.chime(from, n, vol)
+  async call() {
+    if (!this.heard || this.heard.open || !this.on) return this.chime()
     await this.heard.stay(7)
-    const near = c.createGain()
-    const wet = c.createGain()
-    const echo = c.createConvolver()
-    near.gain.value = 0.5
-    wet.gain.value = ECHO
-    echo.buffer = this.hiss
-    near.connect(this.calls)
-    near.connect(wet).connect(echo).connect(this.calls)
-    this.bells = near
-    this.chime(from, n, vol)
+    this.bells = gain(this.calls, 0.5)
+    this.bells.connect(this.echo(this.calls))
+    this.chime()
     this.bells = this.fx
   }
   /** Something soft that rubs or falls apart, such as snow. It gets duller, from one pitch to the other. */
-  hush({ vol = 0.4, pan = 0, dur = 0.3, from = 2000, to = 500 } = {}) {
-    const c = this.ctx
-    if (!c || c.state !== 'running' || this.level <= 0 || this.near <= 0) return
-    const n = c.createBufferSource()
-    const low = c.createBiquadFilter()
-    const g = c.createGain()
-    const p = c.createStereoPanner()
-    n.buffer = this.hiss
-    low.type = 'lowpass'
-    low.frequency.setValueAtTime(from, c.currentTime)
-    low.frequency.exponentialRampToValueAtTime(to, c.currentTime + dur)
-    p.pan.value = Math.max(-1, Math.min(1, pan))
-    g.gain.setValueAtTime(0, c.currentTime)
-    g.gain.linearRampToValueAtTime(vol * 0.6 * this.near, c.currentTime + 0.012)
-    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur)
-    n.connect(low).connect(g).connect(p).connect(this.fx)
-    n.start(c.currentTime, Math.random() * 0.2, dur)
+  hush({ vol, pan, dur, from: high, to }: { vol: number; pan: number; dur: number; from: number; to: number }) {
+    const t = this.now
+    if (t === null) return
+    const g = from(pan, this.fx)
+    const filter = new BiquadFilterNode(g.context, { type: 'lowpass' })
+    filter.frequency.setValueAtTime(high, t)
+    filter.frequency.exponentialRampToValueAtTime(to, t + dur)
+    filter.connect(g)
+    swell(g.gain, vol * 0.6, 0.012, t, t + dur)
+    noise(filter, this.hiss, t, dur, Math.random() * 0.2)
   }
   /** Soft low thud. */
-  thud(vol = 0.5) {
-    const c = this.ctx
-    if (!c || c.state !== 'running' || this.near <= 0) return
-    const o = c.createOscillator()
-    const g = c.createGain()
-    o.frequency.setValueAtTime(110, c.currentTime)
-    o.frequency.exponentialRampToValueAtTime(38, c.currentTime + 0.25)
-    g.gain.setValueAtTime(vol * 0.8 * this.near, c.currentTime)
-    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.5)
-    o.connect(g).connect(this.fx)
-    o.start()
-    o.stop(c.currentTime + 0.5)
+  thud(vol: number) {
+    const t = this.now
+    if (t === null) return
+    const g = gain(this.fx)
+    g.gain.setValueAtTime(vol * 0.8, t)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.5)
+    const low = wave(g, 'sine', 110, t, t + 0.5)
+    low.frequency.setValueAtTime(110, t)
+    low.frequency.exponentialRampToValueAtTime(38, t + 0.25)
   }
 }
-/** The shape of a rally's tune, as steps up the chord. */
-const TURNS = [0, 1, 2, 1, 3, 2, 4, 2, 1, 2, 3, 1, 2, 0, 1, 0]
-const hz = (m: number) => 440 * 2 ** ((m - 69) / 12)

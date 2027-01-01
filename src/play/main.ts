@@ -1263,7 +1263,7 @@ function start() {
   $('stop').onclick = () => { if (mode === 'play') hold(); else if (mode === 'pause') does.resume(); $('stop').blur() }
   $('boost').addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'play') hands.boost() })
   const hush = () => {
-    sound.volume(saved.sound ? 0.7 : 0, saved.sound ? 0.45 : 0)
+    sound.turn(saved.sound)
     $('mute').innerHTML = saved.sound ? ICON.sound : ICON.mute
     $('mute').setAttribute('aria-label', saved.sound ? 'Mute' : 'Unmute')
     $('mute').title = `${saved.sound ? 'Mute' : 'Unmute'} (M)`
@@ -1469,7 +1469,6 @@ function start() {
   }, { full: () => !inMenu(), limit: () => device.limit })
 
   set({})
-  sound.play(3)
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true)
   const away = () => {
     // An online match stops only for a pause.

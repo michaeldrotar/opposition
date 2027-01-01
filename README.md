@@ -14,7 +14,7 @@ npx convex dev # in a second terminal, to play online
 
 The first time, `npx convex dev` offers to run a database on your own computer, without an account. It keeps the address in `.env.local`, and then asks for `CLERK_JWT_ISSUER_DOMAIN`, which [Ranked matches](#ranked-matches) explains. Then two browser windows can play each other. The relays only work on the website. Without a database there are only bots.
 
-The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), are copies of [Parallax Ascension](https://github.com/michaeldrotar/parallax-ascension)’s.
+The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`](src/scenes) and [`src/audio`](src/audio), come from [Parallax Ascension](https://github.com/michaeldrotar/parallax-ascension), with only what this game needs.
 
 To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. `demo.mp4` is the game’s main video. The front page, [Stay Put Games](https://www.stayputgames.com) and [michaeldrotar.com](https://www.michaeldrotar.com) all play the same copy of it, which [stay-put-games](https://github.com/michaeldrotar/stay-put-games#demo-videos) keeps on Cloudflare. The front page shows `chaos.jpg` where there is no WebGL 2. [`scripts/media.ts`](scripts/media.ts) picks the shots, and `npm run media -- find 6 6 "walls:off"` lists moments worth showing by any rules.
 
