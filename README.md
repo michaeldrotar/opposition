@@ -18,7 +18,7 @@ The renderer, its effects and the sound, in [`src/gfx`](src/gfx), [`src/scenes`]
 
 To record the videos in [`public/media`](public/media) again, run `npm i --no-save playwright ffmpeg-static` and then `npm run media`. `demo.mp4` is the game’s main video. The front page, [Stay Put Games](https://www.stayputgames.com) and [michaeldrotar.com](https://www.michaeldrotar.com) all play the same copy of it, which [stay-put-games](https://github.com/michaeldrotar/stay-put-games#demo-videos) keeps on Cloudflare. The front page shows `chaos.jpg` where there is no WebGL 2. [`scripts/media.ts`](scripts/media.ts) picks the shots, and `npm run media -- find 6 6 "walls:off"` lists moments worth showing by any rules.
 
-[What the game keeps](#what-the-game-keeps) says where records and settings are. The game used to be Opposition, at opposition.stayputgames.com and before that at michaeldrotar.com/opposition. [`vercel.json`](vercel.json) answers the pages of opposition.stayputgames.com with [`moved/index.html`](moved/index.html), which sends players on to the same page here with their saves in the link. Whoever has saves at both addresses gets them combined. Players who come straight to `/play` here are sent there and back once, before their first game. [`src/moved.ts`](src/moved.ts) has the rules for that. The names under which browsers and the database keep things still begin with `opposition`, so that nobody loses anything.
+[What the game keeps](#what-the-game-keeps) says where records and settings are. The game used to be Opposition, at opposition.stayputgames.com and before that at michaeldrotar.com/opposition. [`vercel.json`](vercel.json) answers the pages of opposition.stayputgames.com with [`moved/index.html`](moved/index.html), which sends players on to the same page here with their saves in the link. Whoever has saves at both addresses gets them combined. For players who come straight to `/play` here, the page asks the old address for their saves in a hidden frame, on every visit until it has answered once. Somebody new waits for that for up to 2.5 seconds before their first game. If it takes longer or can’t be reached, the game opens without it, and adds the saves on a later visit. [`src/moved.ts`](src/moved.ts) has the rules for all this. The names under which browsers and the database keep things still begin with `opposition`, so that nobody loses anything.
 
 ## Controls
 
@@ -84,6 +84,15 @@ Everything but a match against an AI starts in a lobby. It names the kind of gam
 A ranked match has the same lobby without the switch and the invitation. When somebody is found, both players see who it is and count down five seconds to the match.
 
 The top of the screen shows the ping and whether the browsers reach each other directly, through a relay or via the server.
+
+### Without a connection
+
+[`src/net/lobby.ts`](src/net/lobby.ts) tells whether the database can be reached. Without it, matches against AIs, the weeks that the browser has seen, custom rules and the settings all work, and everything is kept.
+
+- What takes a connection stays in its place, says so and can’t be pressed. It works again by itself. [`src/play/cards.ts`](src/play/cards.ts) lists which buttons that is.
+- A lobby that loses its connection says so, and goes on with the same link and code once it’s back. Nothing else begins by itself then.
+- **Create a game** also leads to a match against an AI.
+- The start screen says it in place of the links that would leave the game.
 
 ## Weekly challenge
 
@@ -168,7 +177,7 @@ Eight holidays come back every year, each with a match by its own rules. Finishi
 | Midnight | `new-year` | Only the ball gives light, as in Long night, until a hit sets off a firework. That lights the court around it for almost two seconds, and more of it as the rally grows. | Firework score burst |
 | Starlings | `easter` | Every ball bounces off the four eggs on the court. The second hit opens one, and the starling in it makes the paddle of whoever hit the ball 20% longer until the next serve, with up to three on one paddle. A long rally gets new eggs. | Starling companion |
 
-- When a holiday begins and ends is in the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays) that all Stay Put Games share. Two can be on at once, and the one that started last comes first. Without the schedule, what the browser remembers of it counts. If it remembers nothing, there is no holiday, and everything else works as usual.
+- When a holiday begins and ends is in the [schedule](https://github.com/michaeldrotar/stay-put-games#holidays) that all Stay Put Games share. Two can be on at once, and the one that started last comes first. Holidays are only for players who are online: there is none until the schedule has answered on this visit, whatever the browser remembers. After that it stays until the page is closed, also when the connection is lost, so no match changes its look. Without an answer the game asks again, after longer and longer waits and as soon as the browser is online. A holiday that comes that late is on the start screen the next time that it opens.
 - `/play?holiday=halloween` opens the holiday’s screen while it is on, and the start screen otherwise.
 - The game server opens a holiday’s match only by exactly the rules of a holiday, whether one is on or not. A match that began while its holiday was on can be finished after it, and still earns the reward. With `?on=`, only local copies earn one.
 - The landing marks know the dark stars, the gravity, the missing walls, the snow, the eggs and whatever drifts over the court. Spin and a Well still fool them.
@@ -187,7 +196,7 @@ Eight holidays come back every year, each with a match by its own rules. Finishi
 
 While a holiday is on, it takes the whole first screen, with its own scene and a button straight into its match. If two are on, that is the one that started last, and a link leads to the other.
 
-The usual first screen never shows before it. The browser keeps the schedule and the first screen as it was drawn, and a script in [`index.html`](index.html) puts that in place before anything is painted, as long as the same holidays are on. On a first visit the first screen stays empty until the schedule is known, for up to 2.5 seconds after the page was opened. If it takes longer, the usual one shows, and the holiday is there on the next visit. The start screen of the game waits in the same way.
+The usual first screen never shows before it. The first screen stays empty until the schedule has answered, for up to 2.5 seconds after the page was opened, and a script in [`index.html`](index.html) sees to that before anything is painted. If it takes longer, the usual one shows. Nobody waits without a connection, or if no holiday is on by what the browser remembers of the schedule. The start screen of the game waits in the same way.
 
 Harvest has its play icon in the sky, because its words reach down to the end, and First snow in the middle of its court.
 

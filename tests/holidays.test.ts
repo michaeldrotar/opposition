@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import { customOf } from '../src/core/custom'
 import { closest, early, eventsOf, HOLIDAYS, holidayOf, onAt, type Dated } from '../src/core/holidays'
@@ -66,5 +66,70 @@ describe('a holiday’s match', () => {
   })
   it('is refused by any other rules', async () => {
     for (const rules of ['walls:off', '', `${HOLIDAYS[0].custom}, spin:wild`]) expect(await host(1, rules)).toEqual({ status: 'past' })
+  })
+})
+
+describe('the schedule', () => {
+  const MINUTE = 60_000
+  /** What the browser keeps, whether it is online, and what stands in for the studio’s script. */
+  let kept: Map<string, string>
+  const page = Object.assign(new EventTarget(), { onLine: true })
+  const studio = { answers: true, holidays: async () => (studio.answers ? [dated('halloween', '2027-10-31', '2027-10-17T00:00Z', '2027-11-01T00:00Z')] : []) }
+  /** Open a page, and say what it shows, each time that it is told to. */
+  async function visit({ online = true, slow = 0 } = {}) {
+    page.onLine = online
+    studio.answers = online
+    vi.resetModules()
+    vi.doMock('../src/net/studio', () => ({ mayDevelop: async () => true, fromStudio: async () => { await new Promise((done) => setTimeout(done, slow)); return studio } }))
+    const it = await import('../src/net/holidays')
+    const shown: [names: string[], sure: boolean][] = []
+    const names = () => it.holidaysOn().map(({ id }) => id)
+    void it.followHolidays((sure) => shown.push([names(), sure]))
+    await vi.advanceTimersByTimeAsync(0)
+    return { shown, names, catchUp: it.catchUp, waits: it.holidaysPending }
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ now: at('2027-10-20T12:00Z'), toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    kept = new Map()
+    vi.stubGlobal('navigator', page)
+    vi.stubGlobal('addEventListener', page.addEventListener.bind(page))
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, text: string) => void kept.set(key, text) })
+  })
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.doUnmock('../src/net/studio') })
+
+  it('brings a holiday once it has answered, and waits for it only if there may be one', async () => {
+    const first = await visit({ slow: 300 })
+    expect([first.waits(), first.names()]).toEqual([true, []])
+    await vi.advanceTimersByTimeAsync(300)
+    expect([first.waits(), first.shown]).toEqual([false, [[['halloween'], true]]])
+    vi.setSystemTime(at('2027-11-05T12:00Z'))
+    expect((await visit({ slow: 300 })).waits()).toBe(false)
+  })
+  it('brings none without a connection, whatever the browser has heard before', async () => {
+    await visit()
+    const offline = await visit({ online: false })
+    expect([offline.waits(), offline.names()]).toEqual([false, []])
+  })
+  it('keeps the holiday when the connection is lost later', async () => {
+    const page = await visit()
+    studio.answers = false
+    await vi.advanceTimersByTimeAsync(90 * MINUTE)
+    expect(page.names()).toEqual(['halloween'])
+  })
+  it('is asked again once there is a connection, and nothing jumps until the next screen', async () => {
+    const offline = await visit({ online: false })
+    studio.answers = true
+    page.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(offline.names()).toEqual([])
+    offline.catchUp()
+    expect(offline.names()).toEqual(['halloween'])
+  })
+  it('that takes too long is for the next screen', async () => {
+    const page = await visit({ slow: 4000 })
+    await vi.advanceTimersByTimeAsync(4000)
+    expect([page.waits(), page.names()]).toEqual([false, []])
+    page.catchUp()
+    expect(page.names()).toEqual(['halloween'])
   })
 })

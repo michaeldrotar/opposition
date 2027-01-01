@@ -14,7 +14,47 @@ export const canMeet = !!url
 
 const { games, ranked, saves, weeks } = api
 let live: ConvexClient | undefined
-const client = () => (live ??= new ConvexClient(url!, { unsavedChangesWarning: false }))
+function client() {
+  if (live) return live
+  live = new ConvexClient(url!, { unsavedChangesWarning: false })
+  let broken = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const judge = () => {
+    const now = navigator.onLine !== false && !broken
+    if (now === reached) return
+    reached = now
+    for (const on of [...listeners]) on()
+  }
+  live.subscribeToConnectionState(({ isWebSocketConnected, connectionRetries }) => {
+    clearTimeout(timer)
+    if (isWebSocketConnected) broken = false
+    // It often breaks for a moment, such as when a phone wakes up.
+    else if (connectionRetries && !broken) timer = setTimeout(() => { broken = true; judge() }, GRACE)
+    judge()
+  })
+  for (const type of ['online', 'offline']) globalThis.addEventListener?.(type, judge)
+  return live
+}
+/** Whether the database can be reached, as far as is known. Nothing online works without it. */
+export let reached = navigator.onLine !== false
+const GRACE = 2000
+const listeners = new Set<() => void>()
+/** Call `on` whenever that changes. Returns how to stop. */
+export function followReach(on: () => void) {
+  client()
+  listeners.add(on)
+  return () => void listeners.delete(on)
+}
+/** The answer to a request, or a failure as soon as the database can’t be reached. Otherwise the request waits for the connection, and then does what nobody expects any more. */
+export function unlessLost<T>(asked: Promise<T>): Promise<T> {
+  let stop = () => {}
+  const lost = new Promise<never>((_, fail) => {
+    const check = () => { if (!reached) fail(new Error('Not connected')) }
+    stop = followReach(check)
+    check()
+  })
+  return Promise.race([asked, lost]).finally(stop)
+}
 /** Its requests still arrive when the page closes right after. */
 const leaving = () => new ConvexHttpClient(url!, { fetch: (to, init) => fetch(to, { ...init, keepalive: true }) })
 /** Convex cannot stop the same thing twice. */
@@ -32,25 +72,24 @@ const matchOf = (id: string) => id as Id<'matches'>
 export const signAs = (token: () => Promise<string | null>, on: (ok: boolean) => void) => client().setAuth(token, on)
 
 /** What a list says, now and on every change. `null` while the website cannot be reached. Returns how to stop. */
-function followList<T>(list: FunctionReference<'query', 'public', Record<string, never>, T[]>, on: (found: T[] | null) => void) {
-  let known: T[] | undefined
-  const stopList = client().onUpdate(list, {}, (found) => {
+function followList<A extends Record<string, unknown>, T>(list: FunctionReference<'query', 'public', A, T>, args: A, on: (found: T | null) => void) {
+  let known: T | undefined
+  const stopList = client().onUpdate(list, args, (found) => {
     known = found
     on(found)
   }, () => on(null))
-  const stopState = client().subscribeToConnectionState(({ isWebSocketConnected, connectionRetries }) => {
-    if (!isWebSocketConnected && connectionRetries) on(null)
-    else if (isWebSocketConnected && known) on(known)
-  })
+  const check = () => { if (!reached) on(null); else if (known) on(known) }
+  const stopReach = followReach(check)
+  check()
   return once(() => {
     stopList()
-    stopState()
+    stopReach()
   })
 }
 /** Who is waiting for somebody to join. */
-export const followGames = (on: (games: OpenGame[] | null) => void) => followList(games.list, on)
+export const followGames = (on: (games: OpenGame[] | null) => void) => followList(games.list, {}, on)
 /** The weekly challenges so far, the newest first. */
-export const followWeeks = (on: (weeks: Week[] | null) => void) => followList(weeks.list, on)
+export const followWeeks = (on: (weeks: Week[] | null) => void) => followList(weeks.list, {}, on)
 /** Have a challenge picked for this week and for past ones without one. Says when this week began. */
 export const beginWeek = () => client().mutation(weeks.begin, {})
 /** Change what a week is. Only an admin can. */
@@ -59,8 +98,8 @@ export const editWeek = (week: Week) => client().mutation(weeks.edit, week)
 /** What the database keeps for players. */
 export const syncSaves: Sync = (what) => client().mutation(saves.sync, what)
 
-/** Which game a code leads to. `null` if none does. */
-export const findGame = (code: string) => client().query(games.invitation, { code })
+/** Which game a code leads to. `null` if none does. Fails without a connection. */
+export const findGame = (code: string) => unlessLost(client().query(games.invitation, { code }))
 /** The same, now and on every change. `undefined` while the website cannot be reached. */
 export const followInvitation = (code: string, on: (game: Invitation | null | undefined) => void) =>
   once(client().onUpdate(games.invitation, { code }, on, () => on(undefined)))
@@ -74,7 +113,7 @@ let left: Promise<unknown> = Promise.resolve()
 
 /** The best players of a season, now and on every change. `null` if they cannot be asked for. */
 export const followBoard = (season: number, on: (board: FunctionReturnType<typeof ranked.board> | null) => void) =>
-  once(client().onUpdate(ranked.board, { season }, on, () => on(null)))
+  followList(ranked.board, { season }, on)
 
 /** One player's place in a game, with a token that nobody else knows. */
 export class Seat {

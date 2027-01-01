@@ -13,12 +13,13 @@ const some = (lobby: Lobby) => {
 /** What its player waits for. */
 export const waits = (lobby: Lobby) => (lobby.way === 'private' ? 'Waiting for your friend' : isCustom(lobby) ? 'Custom game open' : `Looking for ${some(lobby)}`)
 
-/** How it goes with a lobby: nobody is there, somebody has just come, the browsers look for each other, the match is about to begin, or it came to nothing. */
-export type Stage = 'waiting' | 'here' | 'connecting' | 'starting' | 'ended'
+/** How it goes with a lobby: nobody is there, there is no connection, somebody has just come, the browsers look for each other, the match is about to begin, or it came to nothing. */
+export type Stage = 'waiting' | 'offline' | 'here' | 'connecting' | 'starting' | 'ended'
 /** Two lines for the top of the screen: which lobby or who is there, and how it stands. A narrow screen shows what comes before the first plain space. */
 export function stands(stage: Stage, lobby: Lobby, foe: string): [title: string, text: string] {
   const kind = `${solid(isCustom(lobby) ? 'Custom' : named(lobby))} lobby`
   if (stage === 'waiting') return [kind, `${lobby.way === 'private' ? 'Waiting' : 'Looking'} ${solid(lobby.way === 'private' ? 'for your friend' : 'for a player')}`]
+  if (stage === 'offline') return [kind, solid('Not connected')]
   if (stage === 'ended') return [kind, solid('Search ended')]
   return [solid(foe), solid({ here: 'Is here', connecting: 'Connecting', starting: 'Match starting' }[stage])]
 }

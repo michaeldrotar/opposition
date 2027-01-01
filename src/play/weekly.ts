@@ -2,6 +2,7 @@ import { changesOf, readOptions } from '../core/custom'
 import { endOf } from '../core/ends'
 import { WEEK, type Rule, type Week } from '../core/weekly'
 import { away, datesOf, pastWeeks, thisWeek } from '../net/weeks'
+import { canMeet } from '../net/lobby'
 import { BACK } from './cards'
 import { opponents } from './opponents'
 import { icons } from './tags'
@@ -15,7 +16,7 @@ const unknown = () => (away ? 'This week’s challenge can’t be reached right 
 /** What the start screen says about it. */
 export const teaser = () => { const week = thisWeek(); return week ? `${week.name}. ${about(week)}<br>${until(week)}` : unknown() }
 
-/** How many players wait for somebody to play a week’s challenge with. `null`: nobody can be met. */
+/** How many players wait for somebody to play a week’s challenge with. `null`: that isn’t known. */
 type Waiting = ((began: number) => number) | null
 /** This week, with the past ones below it, or only the `past` one that was chosen. */
 export function weeklyScreen(past: Week | undefined, waiting: Waiting) {
@@ -33,8 +34,8 @@ function challenge(week: Week, past: boolean, waiting: Waiting) {
       <h2>${week.name}</h2>
       <p>${about(week)}</p>${icons(changesOf(week.custom))}
       <p class="note">First to ${points === 'normal' ? 7 : points} · ${past ? `The challenge of ${datesOf(week)}` : until(week)}</p>
-      <div class="ways plain">${opponents(waiting !== null, n ? ['Find a player', `${n === 1 ? 'Somebody is' : `${n} players are`} waiting for you`] : undefined)}
-      </div>${waiting ? '' : `
+      <div class="ways plain">${opponents(n ? ['Find a player', `${n === 1 ? 'Somebody is' : `${n} players are`} waiting for you`] : undefined)}
+      </div>${canMeet ? '' : `
       <p class="note">Other players can’t be reached right now.</p>`}`
 }
 /** Those where somebody waits come first. */

@@ -88,3 +88,20 @@ it('stops trying once they have signed out', async () => {
   await vi.advanceTimersByTimeAsync(60 * 60_000)
   expect(it.account).toBe('out')
 })
+it('loads no script before everything that it imports can be reached', async () => {
+  const files: Record<string, string> = { 'https://x.test/a/one.js': "import { two } from './two.js'\nexport { three } from '../three.js'", 'https://x.test/a/two.js': "import { one } from './one.js'", 'https://x.test/three.js': '' }
+  const broken = new Set<string>()
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (broken.has(url)) throw new TypeError('Failed to fetch')
+    return new Response(files[url], { status: url in files ? 200 : 404 })
+  })
+  const { reach } = await import('../src/net/studio')
+  await reach('https://x.test/a/one.js')
+  for (const url of Object.keys(files)) {
+    broken.add(url)
+    await expect(reach('https://x.test/a/one.js')).rejects.toThrow()
+    broken.delete(url)
+  }
+  await expect(reach('https://x.test/gone.js')).rejects.toThrow()
+  vi.unstubAllGlobals()
+})
