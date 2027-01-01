@@ -24,7 +24,7 @@ async function open(signedIn: boolean, known = false) {
   const who = vi.fn()
   await it.followAccount(() => {}, who, known)
   await vi.advanceTimersByTimeAsync(0)
-  return { who, get account() { return it.account } }
+  return { who, look: it.lookAgain, get account() { return it.account } }
 }
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -86,6 +86,26 @@ it('takes whoever was signed in for that as long as not even the script can be r
     expect(page.account).toBe(known ? 'away' : 'out')
     expect(page.who).not.toHaveBeenCalled()
   }
+})
+it('takes them for signed in, but away, while finding out takes long', async () => {
+  vi.stubEnv('VITE_ACCOUNT', `data:text/javascript,${encodeURIComponent('export const available = true; export const maySignedIn = () => true; export const followUser = (on) => new Promise((done) => { globalThis.shared.answer = () => { on("me"); done() } }); export const freshPass = async () => "pass" //')}`)
+  vi.resetModules()
+  const it = await import('../src/net/account')
+  void it.followAccount(() => {}, () => {}, true)
+  await vi.waitFor(() => expect(shared).toHaveProperty('answer'))
+  expect(it.account).toBe('wait')
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(it.account).toBe('away')
+  ;(shared as unknown as { answer: () => void }).answer()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(it.account).toBe('in')
+})
+it('signs in when that has happened on another page', async () => {
+  const page = await open(false)
+  shared.signedIn = true
+  page.look()
+  await vi.waitFor(() => expect(page.account).toBe('in'))
+  expect(page.who).toHaveBeenLastCalledWith('me')
 })
 it('stops trying once they have signed out', async () => {
   const it = await open(true)

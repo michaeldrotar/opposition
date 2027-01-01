@@ -16,8 +16,16 @@ export let account: 'out' | 'wait' | 'away' | 'in' = 'out'
 let shared: Promise<Shared> | undefined
 let following: Promise<void> | undefined
 let on = () => {}
-function set(to: typeof account) {
+/** How long it may take to find out before it counts as `away`, in ms. An answer that comes later still counts. */
+const SLOW = 10_000
+let slow: ReturnType<typeof setTimeout> | undefined
+function become(to: typeof account) {
   account = to
+  clearTimeout(slow)
+  if (to === 'wait') slow = setTimeout(lost, SLOW)
+}
+function set(to: typeof account) {
+  become(to)
   on()
 }
 const SCRIPT = `${ACCOUNT_PAGE}/session.js`
@@ -34,6 +42,7 @@ let before = () => false
 const lost = () => set((user === undefined ? before() : user) ? 'away' : 'out')
 const follow = (it: Shared) => (following ??= it.followUser((now) => {
   user = now
+  if (user && account === 'out') set('wait')
   tell(user)
   if (user) prove(it)
   else set('out')
@@ -70,7 +79,7 @@ async function connect() {
   clearTimeout(timer)
   try {
     const it = await load()
-    if (!it.available) return set('out')
+    if (!it.available) return lost()
     before = it.maySignedIn
     if (!following && !it.maySignedIn()) {
       user = null
@@ -92,9 +101,18 @@ async function connect() {
 }
 /** The connection or the page is back, so there is no reason to wait any longer. */
 function back() {
-  if (document.hidden) return
+  if (!document.hidden) again()
+}
+function again() {
   failed = 0
   void connect()
+}
+
+/** Somebody has signed in on another page of the game. */
+export function lookAgain() {
+  if (user !== null) return
+  user = undefined
+  again()
 }
 
 /** Find out whether somebody is signed in, now and on every change. Guests load nothing from Clerk. `who` hears their ID, or `null` for nobody, but nothing as long as that can’t be found out. `known`: somebody was signed in the last time, as far as the page knows. */
@@ -102,7 +120,7 @@ export async function followAccount(change: () => void, who: (user: string | nul
   on = change
   tell = who
   before = () => known
-  if (known) account = 'wait'
+  if (known) become('wait')
   addEventListener('online', back)
   addEventListener('pageshow', back)
   document.addEventListener('visibilitychange', back)

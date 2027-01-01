@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { blank, whole, type Saved } from '../src/core/saved'
 import { collect, FIRST, pack, SECOND, take } from '../src/moved'
+import { deviceOf, keepDevice } from '../src/play/device'
 import { Keeper } from '../src/play/keeper'
 
 function box(start: Record<string, string> = {}) {
@@ -37,18 +38,21 @@ it('brings the save of a player who never moved', () => {
   expect(b.now.getItem('opposition')).toBe('{"name":"Zoë"}')
 })
 
+/** Every setting used to be in the save. */
+const MUTED = { sound: false } as Partial<Saved>
 const guest = (more: Partial<Saved>) => save(JSON.stringify({ ...blank(), ...more }))
 const guestAt = (b: ReturnType<typeof browser>): Saved => JSON.parse(b.now.getItem('opposition')!)
 
 it('combines what a guest has at every address, without asking', () => {
   const b = browser(
     guest({ name: 'Red Falcon', won: [1, 0, 0], taught: ['curl'], cosmetics: { leaves: true } }),
-    guest({ name: 'Green Otter', won: [2, 1, 0], lost: [4, 0, 0], sound: false }),
+    guest({ name: 'Green Otter', won: [2, 1, 0], lost: [4, 0, 0], ...MUTED }),
     guest({ name: 'Blue Cheetah', won: [0, 5, 0], taught: ['burst'], level: 1 }),
   )
   b.fromMichael()
   const once = guestAt(b)
-  expect(once).toMatchObject({ name: 'Blue Cheetah', sound: false, level: 1, cosmetics: { leaves: true } })
+  expect(once).toMatchObject({ name: 'Blue Cheetah', level: 1, cosmetics: { leaves: true } })
+  expect(deviceOf(b.now).sound).toBe(false)
   expect([once.won.slice(0, 2), once.lost[0], once.taught.sort()]).toEqual([[3, 6], 4, ['burst', 'curl']])
   b.fromMichael()
   expect(guestAt(b).won).toEqual(once.won)
@@ -84,7 +88,8 @@ it('brings what players would miss, and nothing else', () => {
   const rest = { 'opposition.moved': '1', 'opposition-player': 'ada', 'opposition-weeks': '[]', 'opposition-feast': '{"html":"<b>"}', other: 'x' }
   const b = browser({}, { ...kept, ...rest })
   b.fromStudio()
-  expect(b.now.all()).toEqual({ ...kept, 'opposition.renamed': '1' })
+  expect(b.now.all()).toEqual({ ...kept, 'opposition-settings': JSON.stringify(deviceOf(b.now)), 'opposition.renamed': '1' })
+  expect(deviceOf(b.now).limit).toBe(true)
   expect(b.studio.getItem('opposition')).toBe('a')
   // Not even if the old address sends more, as michaeldrotar.com does.
   const now = box()
@@ -173,6 +178,11 @@ it('takes everything or nothing when the browser is full, so that nothing counts
   }
 })
 
+it('leaves the settings of somebody who is signed in here as they are', () => {
+  const b = browser({}, guest(MUTED), { 'opposition-player': 'ada', 'opposition:ada': JSON.stringify({ saved: { ...blank(), rumble: false }, base: blank(), queue: [] }) })
+  b.fromStudio()
+  expect(deviceOf(b.now)).toMatchObject({ sound: true, rumble: false })
+})
 it('leaves somebody signed in who had played as a guest at the old address', () => {
   const b = browser({}, guest({ won: [2, 0, 0] }), { 'opposition-player': 'ada', 'opposition:ada': JSON.stringify({ saved: whole({ won: [5] }), base: whole({ won: [5] }), queue: [] }) })
   b.fromStudio()
@@ -182,7 +192,7 @@ it('leaves somebody signed in who had played as a guest at the old address', () 
 
 describe('a player who comes straight to the new address', () => {
   afterEach(() => { vi.useRealTimers() })
-  const old = (more: Partial<Saved> = {}) => pack(box(guest({ name: 'Red Falcon', won: [2, 0, 0], sound: false, ...more })))
+  const old = (more: Partial<Saved> = {}) => pack(box(guest({ name: 'Red Falcon', won: [2, 0, 0], ...MUTED, ...more })))
   const says = (text: string | null) => async () => text
   const savedIn = (now: Storage): Saved => { const saved = JSON.parse(now.getItem('opposition')!); return { ...saved, won: saved.won.slice(0, 3) } }
   /** Somebody plays a little by what is there. */
@@ -215,9 +225,11 @@ describe('a player who comes straight to the new address', () => {
     await collect(now, online, says(null))
     play(now)
     await collect(now, online, says(null))
-    play(now, { rumble: false })
+    play(now)
+    keepDevice(now, { ...deviceOf(now), rumble: false })
     await collect(now, true, says(old()))
-    expect(savedIn(now)).toMatchObject({ name: 'Red Falcon', won: [4, 0, 0], sound: false, rumble: false })
+    expect(savedIn(now)).toMatchObject({ name: 'Red Falcon', won: [4, 0, 0] })
+    expect(deviceOf(now)).toMatchObject({ sound: false, rumble: false })
   })
   it('keeps a name that they picked here in the meantime', async () => {
     const now = box()

@@ -1,5 +1,5 @@
 import { madeOf } from '../core/custom'
-import { blank, change, changesFrom, sane, whole, type Changes, type Saved } from '../core/saved'
+import { blank, change, changesFrom, progressOf, sane, whole, type Changes, type Saved } from '../core/saved'
 import { waitAfter } from '../net/waits'
 import { shelfOf } from './shelf'
 
@@ -153,11 +153,13 @@ export class Keeper {
   private get fresh() { return Object.keys(this.news).length > 0 }
   /** The database hasn't heard everything, or hasn't said so. */
   private get unsent() { return this.queue.length > 0 || this.fresh }
+  /** What is new doesn't get to the database, or nobody knows whether it does. */
+  get stuck() { return this.failed > 0 || this.slow }
   /** Where everything is saved: in the `account`, there `soon` or not until something works again (`late`), without an account in the `browser`, or `nowhere` if that won't keep it. */
   get state(): 'account' | 'soon' | 'late' | 'browser' | 'nowhere' {
     if (!this.user) return this.lost ? 'nowhere' : 'browser'
     if (!this.unsent) return 'account'
-    if (this.open && !this.failed && !this.slow) return 'soon'
+    if (this.open && !this.stuck) return 'soon'
     return this.lost ? 'nowhere' : 'late'
   }
 
@@ -266,8 +268,9 @@ export class Keeper {
     this.queue = this.queue.filter(({ id }) => id !== batch?.id)
     // Whatever has changed here since then comes on top.
     const before = JSON.stringify(this.saved)
-    Object.assign(this.saved, change(answer, this.news))
-    this.base = answer
+    const stands = progressOf(answer)
+    Object.assign(this.saved, change(stands, this.news))
+    this.base = stands
     this.save()
     if (before !== JSON.stringify(this.saved)) this.on()
     return this.queue.length > 0

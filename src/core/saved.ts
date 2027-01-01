@@ -7,11 +7,6 @@ import { isName, randomName } from '../net/names'
 export interface Saved {
   name: string
   level: number
-  sound: boolean
-  followMouse: boolean
-  stopOnLift: boolean
-  burstLeft: boolean
-  rumble: boolean
   taught: string[]
   favorites: string[]
   recent: string[]
@@ -22,7 +17,7 @@ export interface Saved {
   unread?: string[]
 }
 const none = () => LEVELS.map(() => 0)
-export const blank = (): Saved => ({ name: randomName(), level: 0, sound: true, followMouse: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], favorites: [], recent: [], won: none(), lost: none(), cosmetics: {} })
+export const blank = (): Saved => ({ name: randomName(), level: 0, taught: [], favorites: [], recent: [], won: none(), lost: none(), cosmetics: {} })
 
 /** How many settings of custom games are kept. */
 const RECENT = 10
@@ -30,9 +25,17 @@ const FAVORITES = 200
 /** How many results against one AI are counted. */
 const MOST = 100_000
 
-const PLAIN = ['name', 'level', 'sound', 'followMouse', 'stopOnLift', 'burstLeft', 'rumble'] as const
+const PLAIN = ['name', 'level'] as const
 /** What a player has changed on one device. It leaves alone whatever else has changed on another. `won` and `lost` are how many came on top. */
 export interface Changes extends Partial<Pick<Saved, (typeof PLAIN)[number] | 'taught' | 'recent' | 'won' | 'lost' | 'cosmetics'>> { star?: string[]; unstar?: string[] }
+
+/** What each device has set for itself, and how that usually is. Versions of the game from before that still send it to the account with the rest, and expect it back. */
+export const SETTINGS = { sound: true, followMouse: true, stopOnLift: false, burstLeft: false, rumble: true }
+export type Settings = typeof SETTINGS
+/** Those that something has, and that make sense. */
+export const settingsOf = (it: unknown) => Object.fromEntries(Object.entries(fieldsOf(it)).filter(([key, on]) => Object.hasOwn(SETTINGS, key) && typeof on === 'boolean')) as Partial<Settings>
+/** All but those. */
+export const progressOf = (saved: Saved) => Object.fromEntries(Object.entries(saved).filter(([key]) => !Object.hasOwn(SETTINGS, key))) as unknown as Saved
 
 const fieldsOf = (it: unknown) => (it && typeof it === 'object' ? it : {}) as Record<string, unknown>
 const textsOf = (list: unknown[]) => list.filter((text) => typeof text === 'string')

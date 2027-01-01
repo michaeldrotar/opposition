@@ -324,6 +324,9 @@ body[data-mode='play'] #sheet, body[data-mode='replay']:not(.settings) #sheet { 
 .choice button { flex: 0 1 150px; }
 .choice [aria-pressed='true'] { color: var(--ink); border-color: var(--tint); background: color-mix(in srgb, var(--tint) 24%, transparent); }
 .more { min-height: 44px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 18px; margin-top: 14px; }
+/* Somebody with an account may be told that it can’t be reached, in two lines. No button moves then. */
+.known { min-height: 42px; }
+.known small { display: block; font-size: 14px; line-height: 21px; }
 a { color: var(--tint); }
 /* Bigger than usual and with a glow, to find on a dark court. */
 body:not(.lobby) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M5 4v21l5.500-5l3.600 8l4-1.800l-3.500-7.800h7.400z' stroke-linejoin='round' fill='none' stroke='%23fff' stroke-opacity='.3' stroke-width='6'/%3E%3Cpath d='M5 4v21l5.500-5l3.600 8l4-1.800l-3.500-7.800h7.400z' stroke-linejoin='round' fill='%23fff' stroke='%23101c38' stroke-width='2'/%3E%3C/svg%3E") 5 4, default; }

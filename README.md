@@ -305,16 +305,17 @@ Raise `RULES` in [`src/core/sim.ts`](src/core/sim.ts) whenever the same inputs w
 
 ## What the game keeps
 
-A player’s name, settings, favorites, recent custom games, the lessons they have seen, the AI they picked last, their results against AIs and their rewards stay in the browser. With a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), the game’s own database keeps them too.
+A player’s name, favorites, recent custom games, the lessons they have seen, the AI they picked last, their results against AIs, their rewards and their settings stay in the browser. With a [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), the game’s own database keeps them too, all but the settings.
 
 [`src/play/keeper.ts`](src/play/keeper.ts) is the browser’s side and [`convex/saves.ts`](convex/saves.ts) the database’s:
 
 - Everything is in the browser at once, so playing never waits, with or without a connection.
 - One call sends what is new and gets back how everything stands. There is one when the page opens or comes back after 10 minutes, one 30 seconds after the last change, such as the result of a match, and one when the page goes out of sight with something left to send. Whatever fails is tried again after 5 seconds, then after longer and longer waits of up to 5 minutes, and as soon as the browser is online or the page is back. So is telling the database who is signed in, in [`src/net/account.ts`](src/net/account.ts).
 - The top of the settings says where a player’s progress is saved: in their account, in the browser only, or not in their account yet.
-- A device sends only what was changed on it, so two devices never undo each other’s changes. For the same setting, the last one that arrives counts. Whatever got no answer is sent again under the same ID, and the database takes it once.
-- Signing in adds what somebody had as a guest to their account: favorites, recent games, lessons, results and rewards. An account that has settings already keeps them. The browser lets go of the guest’s save only once it has kept the account’s, or the database has it.
-- [`src/play/device.ts`](src/play/device.ts) keeps what is set for one device alone, whoever plays on it: what happens in the background. The database never hears of it.
+- While somebody’s progress can’t get to their account, whatever the reason, the start screen says so, and that it’s safe on the device and goes there by itself.
+- A device sends only what was changed on it, so two devices never undo each other’s changes. For the same thing, such as the name, the last one that arrives counts. Whatever got no answer is sent again under the same ID, and the database takes it once.
+- Signing in adds what somebody had as a guest to their account: favorites, recent games, lessons, results and rewards. An account that has a name and an AI already keeps them. The browser lets go of the guest’s save only once it has kept the account’s, or the database has it.
+- [`src/play/device.ts`](src/play/device.ts) keeps the settings, which are for one device alone, whoever plays on it. The database still takes some of them from versions of the game that sent them, and gives them back to those, but nothing else uses them.
 - Signing out clears the rest from the browser. Whatever couldn’t be sent stays there, unseen, until the same player signs in again.
 
 The database takes the browser’s word for all of this, and only leaves out what makes no sense. A value of the wrong kind, in the browser or in what it sends, never keeps the rest from being saved. Only [ranked matches](#ranked-matches) are checked.
