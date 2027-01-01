@@ -87,12 +87,18 @@ The top of the screen shows the ping and whether the browsers reach each other d
 
 ### Without a connection
 
+Once a browser has opened `/play`, the game also starts without internet, from a copy that [`vite.config.ts`](vite.config.ts) adds with [Stubworks](https://github.com/michaeldrotar/stubworks#play-without-internet). The homepage and the leaderboard aren’t in it, and `/` opens the game then. No copy is made on plain `localhost`, so to try it, build the game, run `npx vite preview`, open `http://duel.localhost:4173/play` and stop the server.
+
+The copy may be older than what the browser kept last, so [`src/core/saved.ts`](src/core/saved.ts) leaves alone whatever it doesn’t know in a save.
+
 [`src/net/lobby.ts`](src/net/lobby.ts) tells whether the database can be reached. Without it, matches against AIs, the weeks that the browser has seen, custom rules and the settings all work, and everything is kept.
 
 - What takes a connection stays in its place, says so and can’t be pressed. It works again by itself. [`src/play/cards.ts`](src/play/cards.ts) lists which buttons that is.
 - A lobby that loses its connection says so, and goes on with the same link and code once it’s back. Nothing else begins by itself then.
 - **Create a game** also leads to a match against an AI.
 - The start screen says it in place of the links that would leave the game.
+- An invitation says it, can be tried again and opens by itself.
+- Whoever was signed in still is. Their results are kept for their account and sent once it can be reached.
 
 ## Weekly challenge
 

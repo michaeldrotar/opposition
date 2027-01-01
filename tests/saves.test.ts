@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import { LEVELS } from '../src/core/bots'
-import { blank, type Changes } from '../src/core/saved'
-import { Keeper, type Sync } from '../src/play/keeper'
+import { blank, changesFrom, type Changes } from '../src/core/saved'
+import { given, Keeper, type Sync } from '../src/play/keeper'
 import { database } from './convex'
 
 let db: ReturnType<typeof database>
@@ -13,8 +13,8 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 /** What one browser keeps. While it is `full`, it takes nothing more. */
-function box(): Storage & { full: boolean } {
-  const all = new Map<string, string>()
+function box(had: Record<string, string> = {}): Storage & { full: boolean } {
+  const all = new Map(Object.entries(had))
   return {
     full: false,
     get length() { return all.size },
@@ -223,6 +223,29 @@ describe('somebody with an account', () => {
     await desk.sync()
     await phone.sync()
     expect(phone.saved).toMatchObject({ favorites: [], cosmetics: { corona: false, rose: true } })
+  })
+  it('keeps what only a newer version of the game knows, because the copy for playing offline may be older', () => {
+    const newer = { trail: 'long', cosmetics: { corona: true, kite: true }, won: [1, ...Array(LEVELS.length - 1).fill(0), 4] }
+    const guest = open(box({ opposition: JSON.stringify({ ...blank(), ...newer }) }))
+    guest.win(0)
+    const won = [2, ...newer.won.slice(1)]
+    expect(JSON.parse(guest.browser.getItem('opposition')!)).toMatchObject({ ...newer, won })
+    // A star on something newer stays too, and the database hears of it from a version that knows it.
+    const starred = open(box({ opposition: JSON.stringify({ ...blank(), favorites: ['ball:60', 'gravity:none'] }) }))
+    for (let i = 0; i < 2; i++) starred.win(0)
+    expect(JSON.parse(starred.browser.getItem('opposition')!)).toMatchObject({ favorites: ['ball:60'], unread: ['gravity:none'] })
+    const unsent = { ...blank(), unread: ['ball:80', 'gravity:none'] }
+    expect(JSON.parse(given(JSON.stringify({ saved: unsent, base: blank(), queue: [] }), '{}')).saved).toMatchObject({ favorites: ['ball:80'], unread: ['gravity:none'] })
+    const saved = { ...blank(), ...newer, favorites: ['gravity:none'] }
+    const queue = [{ id: 'one', changes: newer }]
+    const player = open(box({ 'opposition-player': 'ada', 'opposition:ada': JSON.stringify({ saved, base: saved, queue }) }))
+    player.win(0)
+    const kept = JSON.parse(player.browser.getItem('opposition:ada')!)
+    expect(kept).toMatchObject({ saved: { ...newer, won }, base: newer, queue })
+    expect(changesFrom(kept.base, kept.saved)).toEqual({ won: [1, ...Array(LEVELS.length).fill(0)] })
+    expect(kept.saved.unread).toBeUndefined()
+    player.signOut()
+    expect(player.saved).not.toHaveProperty('trail')
   })
   it('has the usual way of a setting that is newer than what was kept, without undoing it elsewhere', async () => {
     const [old, desk] = [open(), open()]

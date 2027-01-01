@@ -18,6 +18,8 @@ export interface Saved {
   won: number[]
   lost: number[]
   cosmetics: Partial<Record<Cosmetic, boolean>>
+  /** Favorites with something in them that this version doesn't know. A newer one takes them in again. */
+  unread?: string[]
 }
 const none = () => LEVELS.map(() => 0)
 export const blank = (): Saved => ({ name: randomName(), level: 0, sound: true, followMouse: true, stopOnLift: false, burstLeft: false, rumble: true, taught: [], favorites: [], recent: [], won: none(), lost: none(), cosmetics: {} })
@@ -34,9 +36,11 @@ export interface Changes extends Partial<Pick<Saved, (typeof PLAIN)[number] | 't
 
 const fieldsOf = (it: unknown) => (it && typeof it === 'object' ? it : {}) as Record<string, unknown>
 const textsOf = (list: unknown[]) => list.filter((text) => typeof text === 'string')
-/** One count for every AI, also for those that came after the list was kept. */
-const countsOf = (list: unknown, usual: number[]): number[] => Array.isArray(list) ? usual.map((n, i) => i >= list.length ? 0 : Number.isFinite(list[i]) ? list[i] : n) : usual
-const wornOf = (it: unknown) => Object.fromEntries((Object.keys(COSMETICS) as Cosmetic[]).filter((c) => typeof fieldsOf(it)[c] === 'boolean').map((c) => [c, fieldsOf(it)[c]]))
+/** What a newer version of the game keeps and this one doesn't know. The copy that is played offline may be older than what was kept last. */
+const beyond = (it: unknown, known: object) => Object.fromEntries(Object.entries(fieldsOf(it)).filter(([key]) => !(key in known) && key !== 'custom'))
+/** One count for every AI, also for those that came after the list was kept, or that only a newer version has. */
+const countsOf = (list: unknown, usual: number[]): number[] => Array.isArray(list) ? [...usual, ...list.slice(usual.length).map(() => 0)].map((n, i) => i >= list.length ? 0 : Number.isFinite(list[i]) ? list[i] : n) : usual
+const wornOf = (it: unknown) => Object.fromEntries(Object.entries(fieldsOf(it)).filter(([, on]) => typeof on === 'boolean'))
 /** What was kept, with the usual in place of whatever is missing or can't be right. It may be from before the game had some setting or AI. */
 export function whole(kept: unknown, usual = blank()): Saved {
   const { star, unstar, ...known } = sane(kept)
@@ -57,6 +61,7 @@ export function sane(changes: unknown): Changes {
   const it = fieldsOf(changes), usual = blank()
   const lists = (['taught', 'recent', 'star', 'unstar'] as const).filter((key) => Array.isArray(it[key]))
   return {
+    ...beyond(it, { ...usual, star: 0, unstar: 0 }),
     ...Object.fromEntries(PLAIN.filter((key) => typeof it[key] === typeof usual[key]).map((key) => [key, it[key]])),
     ...Object.fromEntries(lists.map((key) => [key, textsOf(it[key] as unknown[])])),
     ...Object.fromEntries((['won', 'lost'] as const).filter((key) => Array.isArray(it[key])).map((key) => [key, countsOf(it[key], none())])),
@@ -86,11 +91,10 @@ export function changesFrom(from: Saved, to: Saved): Changes {
 
 const once = (texts: string[]) => [...new Set(texts)]
 const rules = (texts: string[] = []) => once(texts.map((text) => madeOf(text))).filter(Boolean)
-const add = (results: number[], more: number[] = []) => LEVELS.map((_, i) => Math.min(MOST, (results[i] ?? 0) + Math.max(0, Math.floor(more[i]) || 0)))
+const add = (results: number[], more: number[] = []) => [...LEVELS.map((_, i) => Math.min(MOST, (results[i] ?? 0) + Math.max(0, Math.floor(more[i]) || 0))), ...results.slice(LEVELS.length)]
 /** Make the changes, as far as they make sense. */
 export function change(saved: Saved, changes: Changes): Saved {
   const { name, level, taught = [] } = changes
-  const cosmetics = { ...saved.cosmetics, ...changes.cosmetics }
   const star = rules(changes.star)
   const favorites = [...star, ...without(saved.favorites, [...star, ...rules(changes.unstar)])].slice(0, FAVORITES)
   return {
@@ -103,7 +107,7 @@ export function change(saved: Saved, changes: Changes): Saved {
     recent: without(once([...rules(changes.recent), ...saved.recent]), favorites).slice(0, RECENT),
     won: add(saved.won, changes.won),
     lost: add(saved.lost, changes.lost),
-    cosmetics: Object.fromEntries((Object.keys(COSMETICS) as Cosmetic[]).filter((c) => c in cosmetics).map((c) => [c, cosmetics[c]])),
+    cosmetics: { ...saved.cosmetics, ...Object.fromEntries(Object.entries(changes.cosmetics ?? {}).filter(([c]) => Object.hasOwn(COSMETICS, c))) },
   }
 }
 /** Add what a guest had to an account. Where only one can stay, that is the account’s. */
