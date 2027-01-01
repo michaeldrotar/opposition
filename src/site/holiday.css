@@ -124,7 +124,7 @@
   font-size: 22px;
   white-space: nowrap;
 }
-.feast .play:hover {
+.feast .play:is(:hover, :focus-visible) {
   background: var(--over, #fff);
   color: var(--on-over, #1a0d02);
 }
