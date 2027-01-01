@@ -16,7 +16,7 @@ import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, followAccount, signIn } from '../net/account'
 import { catchUp, followHolidays, holidaysOn, holidaysPending } from '../net/holidays'
-import { canMeet, dropCode, findGame, followGames, followInvitation, followReach, reached, syncSaves } from '../net/lobby'
+import { canMeet, check, dropCode, findGame, followGames, followInvitation, followReach, reached, syncSaves } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
 import { star } from '../star'
 import { CODE_LETTERS, toCode, type GameMode, type Invitation, type Kind, type OpenGame, type Way } from '../net/room'
@@ -457,7 +457,7 @@ function start() {
   }
   /** The links below the start screen. All of them leave the game or take a connection, so without one that is said in their place. */
   const links = () => canMeet && !reached ? 'You’re not connected. You can still play against AIs, and online play comes back by itself.'
-    : `${canMeet ? '<a href="/leaderboard" data-goal="open the leaderboard">Leaderboard</a><button data-do="code" class="link">Enter a code</button>' : ''}${account === 'in' ? `<a href="${ACCOUNT_PAGE}" data-goal="open your account">Account</a>` : ''}<a href="/" data-goal="open the front page">About</a>`
+    : `${canMeet ? '<a href="/leaderboard" data-goal="open the leaderboard">Leaderboard</a><button data-do="code" class="link">Enter a code</button>' : ''}${account !== 'out' ? `<a href="${ACCOUNT_PAGE}" data-goal="open your account">Account</a>` : ''}<a href="/" data-goal="open the front page">About</a>`
   /** It waits for the holidays, so that no button jumps. */
   const home = () => holidaysPending() ? '' : `
     <section class="card menu">
@@ -473,7 +473,7 @@ function start() {
   const SEEN = 'Anybody can see ranked matches. Your name, results and replays can be watched and featured.'
   /** The standard game. */
   const versus = () => {
-    const known = account === 'in'
+    const known = account !== 'out'
     return card('Versus', `
       <p>First to 7, by the standard rules.</p>
       <div class="ways plain">
@@ -539,7 +539,9 @@ function start() {
   let shut = false
   /** The connection was lost on the way to a ranked match, so that one doesn’t start by itself any more. */
   let stranded = false
-  const joinUp = () => account === 'wait' ? card('Signing you in', '<div class="pulse"></div>') : card('Climb the leaderboard', `
+  const joinUp = () => account === 'wait' ? card('Signing you in', '<div class="pulse"></div>') : account === 'away' ? card('Your account is out of reach', `
+      <p role="status">${reached ? '' : `${NEEDS}. `}You’re still signed in, and it goes on by itself once your account can be reached again.</p>
+      ${row(button('unranked', 'Play unranked instead', true))}`) : card('Climb the leaderboard', `
       <p>Find a match against somebody at your level, win points and earn your star. You need a Stay Put Games account for that. Everything else works without one.</p>
       <p class="note">${SEEN}</p>
       <p class="ask" role="status">${!reached ? `${NEEDS}.` : shut ? 'Sign-in can’t be reached right now. Try again in a minute.' : ''}</p>
@@ -617,9 +619,14 @@ function start() {
   }
   /** Where a friend's link leads: `null` if nowhere any more, and `undefined` until that is known. */
   let invitation: Invitation | null | undefined
+  /** How trying again goes. */
+  let retried = ''
   const invited = () => {
     if (!invitation?.open) {
-      const [title, text] = invitation ? ['Somebody was faster', `${invitation.name}’s game already has two players.`] : invitation === null ? ['That game is over', 'Your friend has left it. Ask them for a new link.'] : ['Looking for your game', reached ? 'This takes a moment.' : `${NEEDS}. It goes on by itself once you have one.`]
+      if (invitation === undefined && !reached) return card('You’re not connected', `
+        <p role="status">Your friend’s game needs an internet connection. It opens by itself once you have one.</p>
+        ${row(button('retry', 'Try again', true), button('home', 'Main menu'))}<p class="ask" role="status">${retried}</p>`, { stuck: true })
+      const [title, text] = invitation ? ['Somebody was faster', `${invitation.name}’s game already has two players.`] : invitation === null ? ['That game is over', 'Your friend has left it. Ask them for a new link.'] : ['Looking for your game', 'This takes a moment.']
       return card(title, `<p role="status">${text}</p>${row(button('home', 'Main menu', false, ' data-first'))}`, { stuck: true })
     }
     const { name, mode, custom, week } = invitation
@@ -1151,6 +1158,11 @@ function start() {
       step()
       paint(true)
     },
+    retry: () => {
+      retried = 'Trying…'
+      paint()
+      void check().then((ok) => { retried = ok ? '' : 'Still no connection.'; paint() })
+    },
     rename: () => { saved.name = randomName(); save(); paint() },
     rematch: () => { if (!online?.asked) online?.again() },
     replay: rewatch,
@@ -1471,7 +1483,7 @@ function start() {
       keeper.ready(account === 'in')
       if (mode === 'account' && account === 'in') does[stranded ? 'versus' : 'rank']()
       else paint()
-    }, (user) => keeper.as(user))
+    }, (user) => keeper.as(user), !!keeper.user)
     // From the leaderboard, or back from signing in.
     if (asked.has('ranked')) {
       tidy()

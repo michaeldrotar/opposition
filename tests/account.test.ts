@@ -16,13 +16,13 @@ vi.mock('../src/net/lobby', () => ({
 }))
 
 const page = Object.assign(new EventTarget(), { hidden: false })
-/** Open a page, and say who it hears is signed in and whether the database knows. */
-async function open(signedIn: boolean) {
+/** Open a page, and say who it hears is signed in and whether the database knows. `known`: somebody was signed in the last time. */
+async function open(signedIn: boolean, known = false) {
   vi.resetModules()
   shared.signedIn = signedIn
   const it = await import('../src/net/account')
   const who = vi.fn()
-  await it.followAccount(() => {}, who)
+  await it.followAccount(() => {}, who, known)
   await vi.advanceTimersByTimeAsync(0)
   return { who, get account() { return it.account } }
 }
@@ -51,7 +51,7 @@ it('tells nothing as long as that can’t be found out', async () => {
   const page = await open(true)
   await vi.advanceTimersByTimeAsync(60_000)
   expect(page.who).not.toHaveBeenCalled()
-  expect(page.account).toBe('out')
+  expect(page.account).toBe('away')
   shared.online = true
   await vi.advanceTimersByTimeAsync(5 * 60_000)
   expect(page.who.mock.calls).toEqual([['me']])
@@ -65,7 +65,7 @@ it('signs in to the database again after it lost the connection, by itself or as
     await client.fail()
     // Long enough for the next try to be minutes away.
     await vi.advanceTimersByTimeAsync(15 * 60_000)
-    expect(it.account).toBe('out')
+    expect(it.account).toBe('away')
     shared.online = true
   }
   await lose()
@@ -78,6 +78,14 @@ it('signs in to the database again after it lost the connection, by itself or as
     expect(it.account).toBe('in')
   }
   expect(it.who.mock.calls).toEqual([['me']])
+})
+it('takes whoever was signed in for that as long as not even the script can be reached', async () => {
+  vi.stubEnv('VITE_ACCOUNT', 'data:text/javascript,throw 1 //')
+  for (const known of [true, false]) {
+    const page = await open(false, known)
+    expect(page.account).toBe(known ? 'away' : 'out')
+    expect(page.who).not.toHaveBeenCalled()
+  }
 })
 it('stops trying once they have signed out', async () => {
   const it = await open(true)

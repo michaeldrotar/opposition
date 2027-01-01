@@ -17,27 +17,64 @@ let live: ConvexClient | undefined
 function client() {
   if (live) return live
   live = new ConvexClient(url!, { unsavedChangesWarning: false })
-  let broken = false
   let timer: ReturnType<typeof setTimeout> | undefined
-  const judge = () => {
-    const now = navigator.onLine !== false && !broken
-    if (now === reached) return
-    reached = now
-    for (const on of [...listeners]) on()
-  }
   live.subscribeToConnectionState(({ isWebSocketConnected, connectionRetries }) => {
     clearTimeout(timer)
-    if (isWebSocketConnected) broken = false
-    // It often breaks for a moment, such as when a phone wakes up.
-    else if (connectionRetries && !broken) timer = setTimeout(() => { broken = true; judge() }, GRACE)
-    judge()
+    if (isWebSocketConnected && !open) {
+      sure = true
+      judge(true)
+      tell()
+    } else if (!isWebSocketConnected) {
+      sure = false
+      // It often breaks for a moment, such as when a phone wakes up.
+      if (connectionRetries && reached) timer = setTimeout(() => { judge(false); void check() }, GRACE)
+    }
+    open = isWebSocketConnected
   })
-  for (const type of ['online', 'offline']) globalThis.addEventListener?.(type, judge)
+  globalThis.addEventListener?.('offline', () => { sure = false; void check() })
+  globalThis.addEventListener?.('online', () => void check())
+  void check()
   return live
 }
 /** Whether the database can be reached, as far as is known. Nothing online works without it. */
 export let reached = navigator.onLine !== false
+/** The database's client has a connection. It may take a minute to notice that there is none any more. */
+let open = false
+/** It got that after the browser last said that it's offline. */
+let sure = false
+/** The website didn't answer. */
+let away = false
 const GRACE = 2000
+/** How long the website has to answer, and how long until it's asked again, in ms. */
+const PATIENCE = 5000
+function judge(now: boolean) {
+  if (now === reached) return
+  reached = now
+  for (const on of [...listeners]) on()
+}
+let again: ReturnType<typeof setTimeout> | undefined
+/** Ask the website itself, because `navigator.onLine` is also true on Wi-Fi without internet. The copy that is played offline never answers this. False if it can't be reached. */
+export async function check() {
+  clearTimeout(again)
+  const now = await fetch('/', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(PATIENCE) }).then(() => true, () => false)
+  if (sure) return true
+  clearTimeout(again)
+  if (!now) {
+    away = true
+    judge(false)
+    again = setTimeout(() => void check(), PATIENCE)
+  } else {
+    if (open) judge(true)
+    tell()
+  }
+  return now
+}
+/** After the website was away, whatever waits for a connection tries again at once when the browser says this, such as the database's client. */
+function tell() {
+  if (!away) return
+  away = false
+  dispatchEvent(new Event('online'))
+}
 const listeners = new Set<() => void>()
 /** Call `on` whenever that changes. Returns how to stop. */
 export function followReach(on: () => void) {

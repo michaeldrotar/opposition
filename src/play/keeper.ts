@@ -1,3 +1,4 @@
+import { madeOf } from '../core/custom'
 import { blank, change, changesFrom, sane, whole, type Changes, type Saved } from '../core/saved'
 import { waitAfter } from '../net/waits'
 import { shelfOf } from './shelf'
@@ -48,16 +49,20 @@ export function given(account: string, guest: string): string {
 const isSave = (it: unknown) => !!it && typeof it === 'object'
 /** What was saved, in the way it is kept now. */
 function readSaved(kept: { custom?: unknown } | null, usual?: Saved): Saved {
-  const saved = whole(kept, usual)
-  return { ...saved, ...shelfOf({ ...saved, custom: kept?.custom }) }
+  const { unread: before, ...saved } = whole(kept, usual)
+  const favorites = [...new Set([...saved.favorites, ...(Array.isArray(before) ? before : [])])]
+  const unread = favorites.filter((text) => madeOf(text) !== text)
+  return { ...saved, ...shelfOf({ ...saved, favorites, custom: kept?.custom }), ...(unread.length && { unread }) }
 }
 /** The same for a player with an account. What can't be read on one side is as on the other, so that it isn't news to the database. */
 function readKept(text: string | null): Kept {
   const { saved: now, base: then, queue } = parse(text) ?? {}
-  const saved = readSaved(now ?? null, then && whole(then))
+  const { unread = [], ...saved } = readSaved(now ?? null, then && whole(then))
+  const { unread: known = [], ...base } = readSaved(then ?? null, structuredClone(saved))
+  const news = unread.filter((text) => !known.includes(text))
   return {
-    saved,
-    base: whole(then, structuredClone(saved)),
+    saved: { ...saved, ...(news.length && { unread: news }) },
+    base,
     queue: (Array.isArray(queue) ? queue : []).filter((batch) => typeof batch?.id === 'string')
       .map(({ id, changes, guest }) => ({ id, changes: sane(changes), ...(guest === true && { guest }) })),
   }
@@ -120,6 +125,8 @@ export class Keeper {
     this.hold(this.user ? readKept(text) : { saved: readSaved(parse(text)), base: null, queue: [] })
   }
   private hold({ saved, base, queue }: Omit<Kept, 'base'> & { base: Saved | null }) {
+    // The last player may have had something that this one hasn't.
+    for (const key of Object.keys(this.saved)) Reflect.deleteProperty(this.saved, key)
     Object.assign(this.saved, saved)
     // Whatever they change from here on is news to the database.
     this.base = base
@@ -191,7 +198,7 @@ export class Keeper {
   private brought(user: string): Kept {
     const own = structuredClone(this.saved)
     const text = this.box.getItem(keyOf(user))
-    const known: Kept = text ? readKept(text) : { saved: own, base: structuredClone(own), queue: [] }
+    const known: Kept = text ? readKept(text) : { saved: own, base: { ...structuredClone(own), unread: undefined }, queue: [] }
     return { ...known, queue: [...known.queue, guestBatch(own)] }
   }
 
