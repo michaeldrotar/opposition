@@ -29,26 +29,16 @@
     <main>
     <section class="band" id="hero">
       <script>
-        // While a holiday is on, it is here before anything is painted, as src/site/holiday.ts kept it, unless src/net/holidays.ts has heard that others are on now. A browser that has heard nothing yet waits a little.
+        // Whether a holiday is on is only known once the schedule has answered. Until then the first screen stays empty for a moment, unless src/net/holidays.ts has heard that none is on now, or there is no connection.
         {
           const hero = document.getElementById('hero')
-          const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
           const now = Date.now()
-          const known = new URLSearchParams(location.search).has('on') ? null : read('opposition-holidays')
-          let limit = 2500
+          let known = null
+          try { known = new URLSearchParams(location.search).has('on') ? null : JSON.parse(localStorage.getItem('opposition-holidays')) } catch { /* It has heard nothing. */ }
           hero.style.setProperty('--top', `${hero.offsetTop}px`)
-          if (!(now < known?.until)) hero.classList.add('wait')
-          else {
-            const on = known.events.filter(({ starts, ends }) => starts <= now && now < ends).sort((a, b) => b.starts - a.starts)
-            if (on.length) {
-              const feast = read('opposition-feast')
-              hero.classList.add('party')
-              if (feast?.key === on.map(({ id, day }) => `${id} ${day}`).join()) hero.insertAdjacentHTML('afterbegin', feast.html)
-              else { hero.classList.add('wait'); limit = 10000 }
-            }
-          }
+          if (navigator.onLine && (!(now < known?.until) || known.events.some(({ starts, ends }) => starts <= now && now < ends))) hero.classList.add('wait')
           // The script takes `wait` away once it knows more.
-          setTimeout(() => { if (hero.classList.contains('wait')) hero.classList.remove('wait', 'party') }, limit - performance.now())
+          setTimeout(() => hero.classList.remove('wait'), 2500 - performance.now())
         }
       </script>
       <div class="in">

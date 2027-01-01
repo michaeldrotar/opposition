@@ -31,11 +31,19 @@ export function joined(here: string, there: string): string {
   const queue = [...ours.queue, ...theirs.queue, ...(Object.keys(news).length ? [batchOf(news)] : [])]
   return JSON.stringify({ ...ours, queue } satisfies Kept)
 }
-/** What a guest had at two addresses of the game, as one save. For what can't be combined, whatever was set `here` counts. */
-export function combined(here: string, there: string): string {
+/** What a guest had at two addresses of the game, as one save. For what can't be combined, whatever was set `here` counts. Nobody chose the name that was `given` here. */
+export function combined(here: string, there: string, given: string | null = null): string {
   if (!isSave(parse(here)) || !isSave(parse(there))) return isSave(parse(there)) ? there : here
   const own = changesFrom({ ...blank(), name: '' }, readSaved(parse(here)))
+  if (own.name === given) delete own.name
   return JSON.stringify(change(readSaved(parse(there)), own))
+}
+/** What somebody had as a guest, to add to their account. */
+const guestBatch = (saved: Saved): Batch => ({ ...batchOf(changesFrom({ ...blank(), name: '' }, saved)), guest: true })
+/** What is kept for an `account`, with what its player had as a `guest` to go along. */
+export function given(account: string, guest: string): string {
+  const kept = readKept(account)
+  return isSave(parse(guest)) ? JSON.stringify({ ...kept, queue: [...kept.queue, guestBatch(readSaved(parse(guest)))] } satisfies Kept) : account
 }
 const isSave = (it: unknown) => !!it && typeof it === 'object'
 /** What was saved, in the way it is kept now. */
@@ -184,8 +192,7 @@ export class Keeper {
     const own = structuredClone(this.saved)
     const text = this.box.getItem(keyOf(user))
     const known: Kept = text ? readKept(text) : { saved: own, base: structuredClone(own), queue: [] }
-    const guest: Batch = { ...batchOf(changesFrom({ ...blank(), name: '' }, own)), guest: true }
-    return { ...known, queue: [...known.queue, guest] }
+    return { ...known, queue: [...known.queue, guestBatch(own)] }
   }
 
   /** The database can be asked from now on, or no longer. */

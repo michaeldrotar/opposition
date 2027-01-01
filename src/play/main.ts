@@ -15,15 +15,15 @@ import { COSMETICS, HOLIDAYS, holidayOf, titleOf, type Cosmetic } from '../core/
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
 import { account, followAccount, signIn } from '../net/account'
-import { followHolidays, holidaysOn, holidaysPending } from '../net/holidays'
-import { canMeet, dropCode, findGame, followGames, followInvitation, syncSaves } from '../net/lobby'
+import { catchUp, followHolidays, holidaysOn, holidaysPending } from '../net/holidays'
+import { canMeet, dropCode, findGame, followGames, followInvitation, followReach, reached, syncSaves } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
 import { star } from '../star'
 import { CODE_LETTERS, toCode, type GameMode, type Invitation, type Kind, type OpenGame, type Way } from '../net/room'
 import { Session, type Ending } from '../net/session'
 import { ACCOUNT_PAGE, mayDevelop } from '../net/studio'
 import { dayOf, followWeeks, isPast, pastWeeks, thisWeek, weekOf } from '../net/weeks'
-import { button, card, row } from './cards'
+import { button, card, NEEDS, off, row, stopped } from './cards'
 import { Court, YOU } from './court'
 import { light } from '../scenes/fx'
 import { Hands, type Means } from './hands'
@@ -45,7 +45,7 @@ import { icons, namesOf, rowsOf } from './tags'
 import { about, teaser, weeklyScreen } from './weekly'
 import './style.css'
 
-// Not in the page itself, because arrive.ts may leave at once, and that isn't a visit.
+// Not in the page itself, because arrive.ts may bring somebody's wish not to be counted.
 document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.stayputgames.com/count.js' }))
 
 /** `home` leads to `versus`, the standard game, to the `weekly` challenges, to a `holiday` while it is on and to `online`, the custom games to join. `custom` is the screen to make one on. `bots` picks an AI for any of them. `code` is for typing in a friend's. `invite` is where a friend's link leads. `account` asks to sign in. `wait` is the lobby, where a player waits for another. `found` counts down to an online match. `lost` is an online game that has come to an end. */
@@ -79,6 +79,7 @@ const ICON = {
   here: icon('<circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4.500 4-6 7.500-6s6.500 1.500 7.500 6"/>'),
   connecting: icon('<path d="M12 4a8 8 0 1 1-8 8"/>'),
   ended: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
+  offline: icon('<path d="M12 5v8M12 18v.500"/>'),
   gear: icon('<path d="M18.4 10.3L21.2 10.5L21.2 13.5L18.4 13.7L17.7 15.3L19.5 17.5L17.5 19.5L15.3 17.7L13.7 18.4L13.5 21.2L10.5 21.2L10.3 18.4L8.7 17.7L6.5 19.5L4.5 17.5L6.3 15.3L5.6 13.7L2.8 13.5L2.8 10.5L5.6 10.3L6.3 8.7L4.5 6.5L6.5 4.5L8.7 6.3L10.3 5.6L10.5 2.8L13.5 2.8L13.7 5.6L15.3 6.3L17.5 4.5L19.5 6.5L17.7 8.7z"/><circle cx="12" cy="12" r="2.800"/>'),
   sound: icon('<path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/>'),
   mute: icon('<path d="M4 9.500v5h3.500L12 18.500V5.500L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'),
@@ -203,7 +204,7 @@ function start() {
   let why: Ending = 'left'
   /** Who is hosting, as far as is known. */
   let games: OpenGame[] | null = null
-  let reached = true
+  let listed = true
 
   const hands = new Hands($('view'), (x, y) => court.across(x, y), () => mode === 'play')
   hands.onChange = () => { shape(); hint(); legend() }
@@ -270,6 +271,7 @@ function start() {
     if (to !== 'online' && to !== 'invite' && to !== 'weekly' && to !== 'holiday') unfollow()
     if (mode === 'invite') tidy()
     mode = to
+    if (to === 'home') catchUp()
     held &&= to === 'wait'
     inSettings = false
     leaving = null
@@ -315,7 +317,7 @@ function start() {
     indicate()
     showTime()
     const sheet = $('sheet')
-    const screens: Partial<Record<Mode, () => string>> = { home, versus, code: entering, bots: rivals, custom: rules, weekly: () => weeklyScreen(weekOf(past), canMeet && reached ? (began) => takers((g) => g.week === began).length : null), holiday: celebrating, online: joining, invite: invited, account: joinUp, wait: lobby, found: arrival, lost, pause, over: result }
+    const screens: Partial<Record<Mode, () => string>> = { home, versus, code: entering, bots: rivals, custom: rules, weekly: () => weeklyScreen(weekOf(past), games ? (began) => takers((g) => g.week === began).length : null), holiday: celebrating, online: joining, invite: invited, account: joinUp, wait: lobby, found: arrival, lost, pause, over: result }
     const html = (leaving ? parting : inSettings ? settings : screens[mode])?.() ?? ''
     if (!fresh && html === painted) return
     painted = html
@@ -354,7 +356,7 @@ function start() {
   function indicate() {
     const link = online?.link
     const starts = mode === 'found'
-    const stage: Stage | '' = starts ? 'starting' : !waiting() && !joins() ? (missed ? 'ended' : '') : link!.open ? 'starting' : joins() ? 'connecting' : !link!.foe ? 'waiting' : performance.now() - met < 1000 ? 'here' : 'connecting'
+    const stage: Stage | '' = starts ? 'starting' : !waiting() && !joins() ? (missed ? 'ended' : '') : link!.open ? 'starting' : joins() ? 'connecting' : !link!.foe ? (reached ? 'waiting' : 'offline') : performance.now() - met < 1000 ? 'here' : 'connecting'
     const [title, text] = stage ? stands(stage, current(), link?.foe?.name ?? wanted) : ['', '']
     // On the lobby itself it has nowhere to lead, nor where the reason for the end is on the screen.
     const leads = stage === 'ended' ? mode === 'play' || (inMenu() && mode !== 'lost') : waiting() && (mode !== 'wait' || inSettings)
@@ -381,7 +383,7 @@ function start() {
   }
   /** On the screens of a match against a bot: what has become of the search that goes on meanwhile. */
   const still = () => waiting() ? `
-      <div class="line"><i class="pulse"></i><p><b>${waits(current())}</b> <time></time><br>Your match starts by itself.</p>${button('lobby', 'Show lobby')}</div>` : missed ? `
+      <div class="line"><i class="pulse"></i><p><b>${waits(current())}</b> <time></time><br>${reached ? 'Your match starts by itself.' : 'You’re not connected. It goes on once you are.'}</p>${button('lobby', 'Show lobby')}</div>` : missed ? `
       <div class="line"><p><b>The search has ended.</b> ${missed === 'failed' ? 'Other players can’t be reached right now.' : missed === 'unstarted' ? ENDS[missed].join('. ') : ENDS[missed][1]}</p>${button('research', 'Look again')}</div>` : ''
   const rank = (league?: string) => (league ? `<span class="rank">${star(league)}<span>${league} rank</span></span>` : '')
   const dot = (name: string) => `<i class="dot" style="--c:${colorOf(name)}"></i>`
@@ -453,6 +455,9 @@ function start() {
     if (on && key === 'rumble') pad.rumble()
     if (on && key === 'firework') court.celebrate()
   }
+  /** The links below the start screen. All of them leave the game or take a connection, so without one that is said in their place. */
+  const links = () => canMeet && !reached ? 'You’re not connected. You can still play against AIs, and online play comes back by itself.'
+    : `${canMeet ? '<a href="/leaderboard" data-goal="open the leaderboard">Leaderboard</a><button data-do="code" class="link">Enter a code</button>' : ''}${account === 'in' ? `<a href="${ACCOUNT_PAGE}" data-goal="open your account">Account</a>` : ''}<a href="/" data-goal="open the front page">About</a>`
   /** It waits for the holidays, so that no button jumps. */
   const home = () => holidaysPending() ? '' : `
     <section class="card menu">
@@ -463,7 +468,7 @@ function start() {
         <button data-do="weekly">${ICON.week}<b>Weekly challenge</b><small>${teaser()}</small></button>
         <button data-do="online">${ICON.custom}<b>Custom</b><small>${canMeet ? 'Join an open game or make your own rules' : 'Make your own rules'}</small></button>
       </div>
-      <p class="more">${canMeet ? '<a href="/leaderboard" data-goal="open the leaderboard">Leaderboard</a><button data-do="code" class="link">Enter a code</button>' : ''}${account === 'in' ? `<a href="${ACCOUNT_PAGE}" data-goal="open your account">Account</a>` : ''}<a href="/" data-goal="open the front page">About</a></p>
+      <p class="more" role="status">${links()}</p>
     </section>`
   const SEEN = 'Anybody can see ranked matches. Your name, results and replays can be watched and featured.'
   /** The standard game. */
@@ -472,7 +477,7 @@ function start() {
     return card('Versus', `
       <p>First to 7, by the standard rules.</p>
       <div class="ways plain">
-        <button data-do="rank"${known ? ' data-first class="main"' : ''}><b>Ranked</b><small>Climb the leaderboard${known ? '' : '. Needs an account'}</small></button>${opponents(true, ['Unranked', 'Meet the next player online'], !known)}
+        <button data-do="rank"${known && reached ? ' data-first class="main"' : ''}${off('rank')}><b>Ranked</b><small>${reached ? `Climb the leaderboard${known ? '' : '. Needs an account'}` : NEEDS}</small></button>${opponents(['Unranked', 'Meet the next player online'], !known)}
       </div>${known ? `
       <p class="note">${SEEN}</p>` : ''}`, { kind: 'menu' })
   }
@@ -497,7 +502,7 @@ function start() {
       ${intro('The match you see plays by these rules.', 'reset:', 'Reset all', !!form)}
       ${kept('Favorites', shelf.favorites, 'fill', form, !!shelf.recent.length, true)}${kept('Recent', shelf.recent, 'fill', form, !!shelf.favorites.length, true)}${rulesForm(form)}
       <div class="go">
-        ${row(canMeet ? button('anybody', 'Create lobby', true) : button('bots', 'Play against AI', true))}
+        ${row(canMeet ? button('anybody', 'Create lobby', reached) : '', canMeet && reached ? '' : button('bots', 'Play against AI', true))}${canMeet && !reached ? `<p class="note" role="status">A lobby needs an internet connection.</p>` : ''}
       </div>`, { kind: 'menu rules' })
   /** One line of saved settings, or two if there is no `other` list. */
   const kept = (title: string, texts: string[], does: string, on: string, other: boolean, stars = false) =>
@@ -524,7 +529,7 @@ function start() {
   }
   const celebrating = () => {
     const event = onNow(game.custom)
-    return event ? holidayScreen(event, canMeet && reached ? takers((g) => g.mode === 'holiday' && g.custom === game.custom).length : null, saved.cosmetics) : ''
+    return event ? holidayScreen(event, games ? takers((g) => g.mode === 'holiday' && g.custom === game.custom).length : null, saved.cosmetics) : ''
   }
   const linkTo = (code: string) => `${location.origin}/play?join=${code}`
   const canShare = !!navigator.share && matchMedia('(pointer: coarse)').matches
@@ -532,10 +537,12 @@ function start() {
   let copied: boolean | null = null
   /** Sign-in could not be reached. */
   let shut = false
+  /** The connection was lost on the way to a ranked match, so that one doesn’t start by itself any more. */
+  let stranded = false
   const joinUp = () => account === 'wait' ? card('Signing you in', '<div class="pulse"></div>') : card('Climb the leaderboard', `
       <p>Find a match against somebody at your level, win points and earn your star. You need a Stay Put Games account for that. Everything else works without one.</p>
       <p class="note">${SEEN}</p>
-      <p class="ask" role="status">${shut ? 'Sign-in can’t be reached right now. Try again in a minute.' : ''}</p>
+      <p class="ask" role="status">${!reached ? `${NEEDS}.` : shut ? 'Sign-in can’t be reached right now. Try again in a minute.' : ''}</p>
       ${row(button('signIn', 'Sign in or create an account', true), button('unranked', 'Play unranked instead'))}`)
   /** Asks before the lobby closes. */
   const parting = () => `
@@ -552,7 +559,7 @@ function start() {
     const own = hosted.custom && !hosted.mode
     const code = room?.code
     const awaited = foe ? `${dot(foe.name)}<b>${foe.name}</b><small>Connecting…</small>`
-      : `<i class="pulse"></i><b>${ranked ? (widened ? 'Any ranked player' : 'Somebody at your level') : anybody ? 'Any player' : 'Your friend'}</b><small>${ranked || anybody ? 'Looking' : 'Waiting'} <time></time></small>`
+      : `<i class="pulse"></i><b>${ranked ? (widened ? 'Any ranked player' : 'Somebody at your level') : anybody ? 'Any player' : 'Your friend'}</b><small>${!reached ? 'Not connected' : `${ranked || anybody ? 'Looking' : 'Waiting'} <time></time>`}</small>`
     const invite = `
       <div class="choice admit" role="group" aria-labelledby="admit"><span id="admit"><b>Anybody can join</b>${anybody ? (own ? 'Your game is on the list of custom games.' : 'You play whoever is online next.') : 'Only somebody with your link or code can.'}</span>
         <div>${button('admit', 'On', false, ` aria-pressed="${anybody}"`)}${button('only', 'Off', false, ` aria-pressed="${!anybody}"`)}</div></div>
@@ -563,6 +570,7 @@ function start() {
     return card(title, `
       ${own ? '' : `<p>${hosted.mode ? about(ruleOf(hosted)) : 'First to 7, by the standard rules.'}</p>`}${icons(changesOf(hosted.custom))}
       <div class="seats"><p>${dot(saved.name)}<b>${saved.name}</b><small>You</small></p><p${foe ? '' : ' class="empty"'}>${awaited}</p></div>
+      ${foe || reached ? '' : '<p class="ask" role="status">You’re not connected, so nobody can join right now. Your lobby goes on by itself once you are.</p>'}
       ${foe ? '' : ranked ? `<p class="note">${widened ? 'Nobody at your level is looking right now, so you’ll play whoever turns up. Losing to somebody much better costs very little.' : SEEN}</p>` : invite}
       ${row(held ? button('resume', 'Back to the match', true) : foe ? '' : button('practice', 'Play an AI while you wait', false, ' class="main"'), button('home', 'Main menu'), button('stop', 'Leave lobby'))}`, { stuck: true })
   }
@@ -582,7 +590,7 @@ function start() {
       ${intro('See only the open games that have all of this.', 'clear', 'Clear all', !!filter)}
       ${kept('Favorites', saved.favorites, 'like', filter, false)}${filterForm(filter)}
       <div class="go">${row(button('sifted', games ? `Show ${list.length} game${list.length === 1 ? '' : 's'}` : 'Show games', true))}</div>`, { kind: 'menu rules' })
-    const none = !reached ? 'The open games can’t be reached. Trying again…' : !games ? 'Looking for open games…' : list.length || filter ? '' : own ? 'Nobody else has a custom game open right now.' : 'Nobody has a custom game open right now. Yours would be the first.'
+    const none = !reached ? 'You’re not connected. Open games show up here once you are.' : !listed ? 'The open games can’t be reached. Trying again…' : !games ? 'Looking for open games…' : list.length || filter ? '' : own ? 'Nobody else has a custom game open right now.' : 'Nobody has a custom game open right now. Yours would be the first.'
     const nothing = !none && !list.length
     return card('Custom', `
       <div class="ways">${button('custom', `${ICON.add}<b>Create a game</b><small>Choose the rules, then open it to anybody or a friend</small>`, true)}</div>
@@ -603,7 +611,7 @@ function start() {
     const found = code ? await findGame(code).catch(() => undefined) : null
     if (mode !== 'code') return
     if (found?.open) return joinGame(found, 'code')
-    wrong = !code ? 'A code has five letters.' : found === undefined ? 'The game can’t be looked up. Try again in a minute.' : found ? 'That game already has two players.' : 'No game has that code right now.'
+    wrong = !code ? 'A code has five letters.' : found === undefined ? (reached ? 'The game can’t be looked up. Try again in a minute.' : `${NEEDS}. Try again once you have one.`) : found ? 'That game already has two players.' : 'No game has that code right now.'
     paint()
     document.querySelector('.ask')?.scrollIntoView({ block: 'nearest' })
   }
@@ -611,13 +619,13 @@ function start() {
   let invitation: Invitation | null | undefined
   const invited = () => {
     if (!invitation?.open) {
-      const [title, text] = invitation ? ['Somebody was faster', `${invitation.name}’s game already has two players.`] : invitation === null ? ['That game is over', 'Your friend has left it. Ask them for a new link.'] : ['Looking for your game', 'This takes a moment.']
+      const [title, text] = invitation ? ['Somebody was faster', `${invitation.name}’s game already has two players.`] : invitation === null ? ['That game is over', 'Your friend has left it. Ask them for a new link.'] : ['Looking for your game', reached ? 'This takes a moment.' : `${NEEDS}. It goes on by itself once you have one.`]
       return card(title, `<p role="status">${text}</p>${row(button('home', 'Main menu', false, ' data-first'))}`, { stuck: true })
     }
     const { name, mode, custom, week } = invitation
     return card('You’re invited', `
       <p class="big">${dot(name)}${name}</p><p role="status">wants to play Parallax Duel with you: a paddle duel${mode === 'holiday' ? ` for ${holidayOf(custom)?.season}` : mode ? ` by the rules of ${isPast(week) ? 'a past' : 'the'} weekly challenge` : custom ? ' with custom rules' : ', first to 7'}.</p>${chips(invitation)}
-      ${row(button('accept', 'Join the match', true), button('home', 'Main menu'))}
+      ${row(button('accept', 'Join the match', true), button('home', 'Main menu'))}${reached ? '' : `<p class="ask" role="status">${NEEDS}.</p>`}
       <h3>Controls</h3><dl class="keys">${controls()}</dl>`, { stuck: true })
   }
   const ENDS: Record<Ending, [string, string]> = {
@@ -657,7 +665,8 @@ function start() {
     const known = rival?.session.ranked?.verdict
     // The other player could show that it did start.
     const end = ENDS[why === 'unstarted' && known && !known.void ? 'lost' : why]
-    return card(why === 'left' && rival ? `${rival.name} left` : end[0], `<p>${end[1]}</p>${verdict()}${row(more(), menu())}`)
+    const [title, text] = reached || (why !== 'lost' && why !== 'failed') ? end : ['No connection', 'You’re not connected to the internet right now.']
+    return card(why === 'left' && rival ? `${rival.name} left` : title, `<p>${text}</p>${verdict()}${row(more(), menu())}`)
   }
   const STILL = 'Are you still there?'
   const warning = () => (online?.ranked?.counts ? ' Leaving counts as a defeat.' : '')
@@ -862,8 +871,8 @@ function start() {
   function look() {
     unfollow()
     unfollow = followGames((found) => {
-      reached = !!found
-      if (found) games = found.filter((g) => isName(g.name))
+      listed = !!found
+      games = found && found.filter((g) => isName(g.name))
       paint()
     })
   }
@@ -1118,6 +1127,7 @@ function start() {
     online: () => { if (!canMeet) return does.custom(); filtering = false; visit('online') },
     rank: () => {
       shut = false
+      stranded = !reached
       visit(account === 'in' ? 'versus' : 'account')
       if (account === 'in') gather('rank')
     },
@@ -1125,7 +1135,7 @@ function start() {
       quit()
       // The page may load again on the way, and then goes on from here.
       history.replaceState(history.state, '', '?ranked')
-      shut = false
+      shut = stranded = false
       paint(true)
       signIn().catch(() => { shut = true }).then(() => paint())
     }),
@@ -1170,6 +1180,7 @@ function start() {
     const link = (e.target as Element).closest('a')
     const b = (e.target as Element).closest('button')
     pressed = spotOf(link ?? b)
+    if (stopped(b?.dataset.do)) return
     if (link && waiting() && !(e.ctrlKey || e.metaKey || e.shiftKey)) {
       e.preventDefault()
       part(link.dataset.goal!, () => { quit(); location.assign(link.href) })
@@ -1452,9 +1463,13 @@ function start() {
     news.left = () => { if (mode === 'custom') adopt(''); else remember('') }
     addEventListener('storage', ({ key }) => keeper.changed(key))
     addEventListener('online', () => keeper.back())
+    followReach(() => {
+      stranded ||= !reached
+      paint()
+    })
     void followAccount(() => {
       keeper.ready(account === 'in')
-      if (mode === 'account' && account === 'in') does.rank()
+      if (mode === 'account' && account === 'in') does[stranded ? 'versus' : 'rank']()
       else paint()
     }, (user) => keeper.as(user))
     // From the leaderboard, or back from signing in.

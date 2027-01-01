@@ -38,7 +38,7 @@ html, body { font: 400 16px/1.45 'Outfit Variable', system-ui, sans-serif; color
 #search[data-stage='connecting'] svg { width: 24px; }
 #search[data-stage='starting'] { --c: #fff; }
 #search[data-stage='starting'] svg { fill: currentColor; stroke-width: 1; }
-#search[data-stage='ended'] { --c: #ffc08a; }
+#search:is([data-stage='ended'], [data-stage='offline']) { --c: #ffc08a; }
 #search:is(:not([data-stage]), [data-stage='']) { width: 0; margin: 0; padding: 0; border: 0; overflow: hidden; }
 @keyframes spin { to { rotate: 1turn; } }
 /* What doesn’t fit wraps out of sight. */
@@ -215,6 +215,10 @@ body[data-mode='play'] #sheet, body[data-mode='replay']:not(.settings) #sheet { 
 .ways b { font-weight: 500; font-size: 18px; }
 .ways small { color: var(--dim); font-size: 14px; }
 .ways button:hover, .ways button:focus-visible { border-color: var(--tint); }
+/* What can’t be pressed for now says why at full strength. */
+.ways [aria-disabled='true'] { opacity: 1; border-style: dashed; background: none; }
+.ways [aria-disabled='true'] b { opacity: 0.6; }
+.ways [aria-disabled='true']:hover { border-color: var(--line); }
 .plain button { display: block; padding-inline: 16px; }
 .plain :is(b, small) { display: block; }
 #enter { display: flex; gap: 8px; margin-top: 16px; }
@@ -319,7 +323,7 @@ body[data-mode='play'] #sheet, body[data-mode='replay']:not(.settings) #sheet { 
 .choice small + div { margin-top: 4px; }
 .choice button { flex: 0 1 150px; }
 .choice [aria-pressed='true'] { color: var(--ink); border-color: var(--tint); background: color-mix(in srgb, var(--tint) 24%, transparent); }
-.more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 18px; margin-top: 14px; }
+.more { min-height: 44px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 18px; margin-top: 14px; }
 a { color: var(--tint); }
 /* Bigger than usual and with a glow, to find on a dark court. */
 body:not(.lobby) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M5 4v21l5.500-5l3.600 8l4-1.800l-3.500-7.800h7.400z' stroke-linejoin='round' fill='none' stroke='%23fff' stroke-opacity='.3' stroke-width='6'/%3E%3Cpath d='M5 4v21l5.500-5l3.600 8l4-1.800l-3.500-7.800h7.400z' stroke-linejoin='round' fill='%23fff' stroke='%23101c38' stroke-width='2'/%3E%3C/svg%3E") 5 4, default; }

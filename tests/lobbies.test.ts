@@ -27,6 +27,7 @@ it.each<[Stage, Lobby, string, string]>([
   ['waiting', ranked, 'Ranked lobby', 'Looking for a player'],
   ['waiting', custom, 'Custom lobby', 'Looking for a player'],
   ['waiting', weekly, 'Midnight lobby', 'Looking for a player'],
+  ['offline', friend, 'Unranked lobby', 'Not connected'],
   ['here', weekly, 'Red Otter', 'Is here'],
   ['connecting', weekly, 'Red Otter', 'Connecting'],
   ['starting', weekly, 'Red Otter', 'Match starting'],

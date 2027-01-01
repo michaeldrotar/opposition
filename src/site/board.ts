@@ -65,7 +65,7 @@ if (canMeet) {
   void followAccount(() => {})
   followBoard(season, (board) => {
     if (!board) {
-      $('state').textContent = unreachable
+      if (!stars.length) $('state').textContent = `${unreachable} It shows up here once you’re connected.`
       return
     }
     const { top, you } = board

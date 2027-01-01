@@ -415,3 +415,60 @@ describe('somebody with an account', () => {
     expect(second.saved.favorites).toEqual([])
   })
 })
+
+describe('two devices without a connection', () => {
+  /** What each has done as a guest, or with an account since the connection was lost. */
+  const did = {
+    phone: (page: ReturnType<typeof open>) => { page.win(3); page.set({ name: 'Red Otter', sound: false, favorites: ['ball:60'], recent: ['ball:135'], cosmetics: { rose: true } }) },
+    desk: (page: ReturnType<typeof open>) => { page.win(3); page.win(1); page.set({ name: 'Blue Panda', rumble: false, favorites: ['ball:80'], recent: ['ball:165'], cosmetics: { corona: true } }) },
+  }
+  const everything = { won: [0, 1, 0, 2, 0, 0, 0], cosmetics: { corona: true, rose: true } }
+  const lists = ({ favorites, recent }: { favorites: string[]; recent: string[] }) => [[...favorites].sort(), [...recent].sort()]
+
+  it.each([['phone', 'desk', { name: 'Red Otter', sound: false, rumble: true }], ['desk', 'phone', { name: 'Blue Panda', sound: true, rumble: false }]] as const)('have the results, rewards and games of both guests once they sign in, and the settings of the %s, which was first', async (first, second, settings) => {
+    const pages = { phone: open(), desk: open() }
+    for (const which of ['phone', 'desk'] as const) did[which](pages[which])
+    await pages[first].signIn('ada')
+    await pages[second].signIn('ada')
+    await pages[first].sync()
+    for (const { saved } of Object.values(pages)) {
+      expect(saved).toMatchObject({ ...everything, ...settings })
+      expect(lists(saved)).toEqual([['ball:60', 'ball:80'], ['ball:135', 'ball:165']])
+    }
+    expect((await stored()).ada).toEqual(pages.phone.saved)
+  })
+  it.each([['phone', 'desk', 'Blue Panda'], ['desk', 'phone', 'Red Otter']] as const)('have everything of both once they are back, closed in between, the %s first', async (first, second, name) => {
+    const pages = { phone: open(), desk: open() }
+    for (const which of ['phone', 'desk'] as const) {
+      await pages[which].signIn('ada')
+      pages[which].net.up = false
+      did[which](pages[which])
+      await pages[which].sync()
+      pages[which].win(6)
+      pages[which] = open(pages[which].browser)
+      expect(pages[which].saved.won[6]).toBe(1)
+    }
+    for (const page of [pages[first], pages[second], pages[first]]) {
+      await page.signIn('ada')
+      // What came after the save that failed goes on its own.
+      await page.sync()
+    }
+    for (const { saved } of Object.values(pages)) {
+      expect(saved).toMatchObject({ ...everything, won: [0, 1, 0, 2, 0, 0, 2], sound: false, rumble: false, name })
+      expect(lists(saved)).toEqual([['ball:60', 'ball:80'], ['ball:135', 'ball:165']])
+    }
+    expect((await stored()).ada).toEqual(pages.phone.saved)
+  })
+  it('count a match once if the page was closed after it was saved but before the answer', async () => {
+    const page = open()
+    await page.signIn('ada')
+    page.net.deaf = true
+    page.win(0)
+    await page.sync()
+    page.win(0)
+    const back = open(page.browser)
+    await back.signIn('ada')
+    await back.sync()
+    for (const saved of [back.saved, (await stored()).ada]) expect(saved.won).toEqual(wins(0, 2))
+  })
+})

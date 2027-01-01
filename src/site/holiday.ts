@@ -38,19 +38,6 @@ function also(celebrated: Event) {
   return other ? `<a class="also" href="/play?holiday=${other.id}" style="--c:${other.color}">Also on: <b>${other.name}</b>, until ${endOf(other.ends)}</a>` : ''
 }
 
-/** The first screen as it begins, for the next visit while the same holidays are on. index.html puts it in place before anything is painted. */
-const KEPT = 'opposition-feast'
-function keep(feast: HTMLElement, canvas: HTMLCanvasElement) {
-  if (new URLSearchParams(location.search).has('on')) return
-  const copy = feast.cloneNode(true) as HTMLElement
-  const { width, height } = feast.getBoundingClientRect()
-  const small = Object.assign(document.createElement('canvas'), { width, height })
-  small.getContext('2d')!.drawImage(canvas, 0, 0, small.width, small.height)
-  copy.style.animation = 'none'
-  copy.style.background = `url(${small.toDataURL('image/jpeg', 0.6)}) center / cover`
-  try { localStorage.setItem(KEPT, JSON.stringify({ key: holidaysOn().map(({ id, day }) => `${id} ${day}`).join(), html: copy.outerHTML })) } catch { /* A private window forgets. */ }
-}
-
 /** Only the one that is on is loaded. */
 const scenes: Record<string, () => Promise<Scene>> = {
   perseids: async () => (await import('./scenes/perseids')).perseids,
@@ -77,26 +64,15 @@ async function celebrate(event: Event) {
     <div class="bill">${bills[event.id](event)}</div>
     <div class="foot">${also(event)}</div>`
   const loaded = Promise.all([import('./scenes'), scenes[event.id]()])
-  const early = hero.querySelector<HTMLElement>('.feast')
-  if (early) {
-    feast.style.animation = 'none'
-    feast.style.background = early.style.background
-    early.replaceWith(feast)
-  } else {
-    // The words come with their picture, unless that takes long.
-    await Promise.race([loaded, new Promise((done) => setTimeout(done, PATIENCE - performance.now()))])
-    if (shown !== mine) return
-    hero.append(feast)
-  }
+  // The words come with their picture, unless that takes long.
+  await Promise.race([loaded, new Promise((done) => setTimeout(done, PATIENCE - performance.now()))])
+  if (shown !== mine) return
+  hero.append(feast)
   const [{ draw }, scene] = await loaded
   if (!feast.isConnected) return
   const canvas = feast.querySelector('canvas')!
   const picture = draw(feast, canvas, event, scene)
   stop = picture.stop
-  await document.fonts.ready
-  if (!feast.isConnected) return
-  keep(feast, canvas)
-  feast.style.background = ''
   moving(feast, 'scene', picture.play, feast.querySelector<HTMLElement>('.year, .dance, .field, .st-patricks .sign') ?? feast)
 }
 function update() {

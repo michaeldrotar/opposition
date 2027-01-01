@@ -1,34 +1,25 @@
 /**
  * Takes in the saves that a link from the game's old address brings. Every page loads it first.
- * The first time a browser opens the game itself, it goes to the old address and straight back.
+ * The game itself also asks the old address for them, in a hidden frame, until that has answered once.
  */
-import { detour, SECOND, take } from './moved'
+import { collect, SECOND, take } from './moved'
 
 const { hash, hostname, pathname, search } = location
-const { referrer } = document
-const FROM = 'opposition.from'
 let rest = hash
-let leaving = false
+/** What the old address keeps. `leave.ts` tells before its page has loaded, so without a word by then it can't be reached. */
+const ask = () => new Promise<string | null>((done) => {
+  const frame = Object.assign(document.createElement('iframe'), { src: `${SECOND.from}/moved`, hidden: true })
+  addEventListener('message', ({ source, origin, data }) => {
+    if (source === frame.contentWindow && origin === SECOND.from && typeof data === 'string') done(data)
+  })
+  frame.onload = () => setTimeout(() => { done(null); frame.remove() }, 250)
+  document.body.append(frame)
+})
 try {
-  rest = take(SECOND, hash, referrer, localStorage, (q) => confirm(q))
-  // Search engines have no saves, and would only see a page that sends them away.
-  if (hostname === 'parallaxduel.stayputgames.com' && /^\/play\b/.test(pathname) && !/bot|crawl|spider/i.test(navigator.userAgent)) {
-    leaving = detour(hash, referrer, localStorage)
-    // Visits are counted by where they came from, which isn't the old address.
-    const from = sessionStorage.getItem(FROM)
-    if (leaving) sessionStorage.setItem(FROM, referrer)
-    else if (from !== null) {
-      sessionStorage.removeItem(FROM)
-      Object.defineProperty(document, 'referrer', { value: from })
-    }
-  }
+  rest = take(SECOND, hash, document.referrer, localStorage, (q) => confirm(q))
+  if (hostname === 'parallaxduel.stayputgames.com' && /^\/play\b/.test(pathname)) await collect(localStorage, navigator.onLine, ask)
 } catch { /* Without storage there is nothing to keep. */ }
 
-if (leaving) {
-  location.replace(`${SECOND.from}/moved${pathname}${search}${rest}`)
-  // Nothing after this may start.
-  await new Promise(() => {})
-}
 if (rest !== hash) {
   history.replaceState(null, '', pathname + search)
   if (rest) location.replace(rest)

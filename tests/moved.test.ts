@@ -1,6 +1,6 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { blank, whole, type Saved } from '../src/core/saved'
-import { detour, FIRST, pack, SECOND, take } from '../src/moved'
+import { collect, FIRST, pack, SECOND, take } from '../src/moved'
 import { Keeper } from '../src/play/keeper'
 
 function box(start: Record<string, string> = {}) {
@@ -154,23 +154,108 @@ it('gives what somebody had as a guest to the account that is signed in here', (
   expect(queue).toMatchObject([{ guest: true, changes: { taught: ['curl'] } }])
 })
 
-it('fetches the save of a player who comes straight to the new address, once', () => {
-  const now = box()
-  expect(detour('', 'https://www.stayputgames.com/', now)).toBe(true)
-  expect(detour('', '', now)).toBe(false)
-  take(SECOND, pack(box(save('old'))), `${SECOND.from}/`, now, never)
-  expect(now.getItem('opposition')).toBe('old')
-  expect(detour('', '', now)).toBe(false)
+it('takes everything or nothing when the browser is full, so that nothing counts twice', () => {
+  const here = { ...guest({ won: [1, 0, 0] }), 'opposition:bo': JSON.stringify({ saved: blank(), base: blank(), queue: [] }) }
+  const link = pack(box({ ...guest({ won: [2, 0, 0] }), 'opposition:ada': '{}', 'opposition-device': '{}' }))
+  for (let room = 0; room < 4; room++) {
+    const now = box(here)
+    const { setItem } = now
+    let left = room
+    now.setItem = (key, value) => { if (left-- <= 0) throw new Error('Full'); setItem(key, value) }
+    // Putting back what was there takes no more room than it had.
+    const { removeItem } = now
+    now.removeItem = (key) => { left = Infinity; removeItem(key) }
+    expect(() => take(SECOND, link, `${SECOND.from}/`, now, never)).toThrow()
+    expect(now.all()).toEqual(here)
+    now.setItem = setItem
+    take(SECOND, link, `${SECOND.from}/`, now, never)
+    expect(JSON.parse(now.getItem('opposition')!).won[0]).toBe(3)
+  }
 })
 
-it('fetches nothing for a player who has played here or just came from there', () => {
-  expect(detour('', '', box(save('here')))).toBe(false)
-  expect(detour('', '', box({ 'opposition-player': 'ada' }))).toBe(false)
-  expect(detour('', '', box({ 'opposition.renamed': '1' }))).toBe(false)
-  expect(detour('', `${SECOND.from}/`, box())).toBe(false)
-  expect(detour('#moved=x', '', box())).toBe(false)
+it('leaves somebody signed in who had played as a guest at the old address', () => {
+  const b = browser({}, guest({ won: [2, 0, 0] }), { 'opposition-player': 'ada', 'opposition:ada': JSON.stringify({ saved: whole({ won: [5] }), base: whole({ won: [5] }), queue: [] }) })
+  b.fromStudio()
+  const { user, saved } = new Keeper(b.now, async () => null)
+  expect([user, saved.won[0], b.now.getItem('opposition')]).toEqual(['ada', 5, null])
 })
 
-it('stays when the browser forgets what it is told', () => {
-  expect(detour('', '', { getItem: () => null, setItem: () => {} } as unknown as Storage)).toBe(false)
+describe('a player who comes straight to the new address', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const old = (more: Partial<Saved> = {}) => pack(box(guest({ name: 'Red Falcon', won: [2, 0, 0], sound: false, ...more })))
+  const says = (text: string | null) => async () => text
+  const savedIn = (now: Storage): Saved => { const saved = JSON.parse(now.getItem('opposition')!); return { ...saved, won: saved.won.slice(0, 3) } }
+  /** Somebody plays a little by what is there. */
+  function play(now: Storage, more: Partial<Saved> = {}) {
+    const keeper = new Keeper(now, async () => null)
+    keeper.saved.won[0]++
+    Object.assign(keeper.saved, more)
+    keeper.save()
+  }
+
+  it('has the save from the old address before the first game, and is never asked for it again', async () => {
+    const now = box()
+    await collect(now, true, says(old()))
+    expect(savedIn(now)).toMatchObject({ name: 'Red Falcon', won: [2, 0, 0] })
+    play(now)
+    const ask = vi.fn(says(old()))
+    await collect(now, true, ask)
+    expect(ask).not.toHaveBeenCalled()
+    expect(savedIn(now).won[0]).toBe(3)
+  })
+  it('is never asked again either if the old address keeps nothing', async () => {
+    const now = box()
+    await collect(now, true, says(''))
+    const ask = vi.fn(says(old()))
+    await collect(now, true, ask)
+    expect(ask).not.toHaveBeenCalled()
+  })
+  it.each([['can’t be reached', true], ['isn’t asked, without a connection', false]])('plays at once if the old address %s, and has both together on a later visit', async (_, online) => {
+    const now = box()
+    await collect(now, online, says(null))
+    play(now)
+    await collect(now, online, says(null))
+    play(now, { rumble: false })
+    await collect(now, true, says(old()))
+    expect(savedIn(now)).toMatchObject({ name: 'Red Falcon', won: [4, 0, 0], sound: false, rumble: false })
+  })
+  it('keeps a name that they picked here in the meantime', async () => {
+    const now = box()
+    await collect(now, true, says(null))
+    play(now, { name: 'Blue Cheetah' })
+    await collect(now, true, says(old()))
+    expect(savedIn(now).name).toBe('Blue Cheetah')
+  })
+  it('plays after a moment if the old address is slow, and has what it said on the next visit with a connection', async () => {
+    vi.useFakeTimers()
+    const now = box()
+    let answer = (_: string) => {}
+    const opened = collect(now, true, () => new Promise((done) => { answer = done }))
+    await vi.advanceTimersByTimeAsync(2500)
+    await opened
+    play(now)
+    answer(old())
+    await vi.advanceTimersByTimeAsync(0)
+    // What the game keeps is left alone while it is open.
+    expect(savedIn(now).won[0]).toBe(1)
+    play(now)
+    const ask = vi.fn(says(null))
+    await collect(now, false, ask)
+    expect(savedIn(now).won[0]).toBe(2)
+    await collect(now, true, ask)
+    await collect(now, true, ask)
+    expect(savedIn(now)).toMatchObject({ name: 'Red Falcon', won: [4, 0, 0] })
+    expect(ask).not.toHaveBeenCalled()
+  })
+  it.each([['as a guest', save('{"won":[1]}')], ['with an account', { 'opposition-player': 'ada' }]])('who has played here %s doesn’t wait for it', async (_, kept) => {
+    const now = box(kept)
+    await collect(now, true, () => new Promise(() => {}))
+    expect(now.all()).toEqual(kept)
+  })
+  it('isn’t asked for it after coming by an old link', async () => {
+    const now = box({ 'opposition.renamed': '1' })
+    const ask = vi.fn(says(old()))
+    await collect(now, true, ask)
+    expect(ask).not.toHaveBeenCalled()
+  })
 })

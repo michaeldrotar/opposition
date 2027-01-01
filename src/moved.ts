@@ -5,7 +5,8 @@
  * Links go one address at a time, because the older an address is, the older the save it
  * still holds.
  */
-import { combined, joined } from './play/keeper'
+import { blank } from './core/saved'
+import { combined, given, joined } from './play/keeper'
 
 export interface Move {
   from: string
@@ -32,7 +33,14 @@ const GUEST = 'opposition'
 const ACCOUNT = `${GUEST}:`
 /** Which account is signed in. */
 const WHO = `${GUEST}-player`
-const ASKED = `${GUEST}.asked`
+/** The old address has said what it keeps, even if that is nothing. */
+const ANSWERED = `${GUEST}.answered`
+/** What it said too late for that visit. */
+const LATE = `${GUEST}.late`
+/** The name that somebody got here while the old address may still know them by another. */
+const NAMED = `${GUEST}.named`
+/** How long a new player waits for the old address before the game opens without it, in ms. */
+const PATIENCE = 2500
 /** A guest's things, those of each account, what is set for this device, and count.js's note that somebody doesn't want to be counted. The rest can be loaded again. */
 const goes = (key: string) => /^(opposition(:.+|-device)?|uncounted)$/.test(key)
 
@@ -63,25 +71,60 @@ export function take({ from, done, trust }: Move, hash: string, referrer: string
   if (box.getItem(done) || !(referrer ? referrer.startsWith(`${from}/`) : ask(trust))) return rest
   const saves = unpack(text)
   if (!saves) return rest
-  for (const [key, value] of Object.entries(saves)) {
-    const kept = box.getItem(key)
-    if (kept === null) box.setItem(key, value)
-    else if (key.startsWith(ACCOUNT)) box.setItem(key, joined(kept, value))
-    else if (key === GUEST && kept !== value) box.setItem(key, combined(kept, value))
+  // All of it or nothing, because what is taken twice counts twice. The browser may be full.
+  const before = new Map<string, string | null>()
+  const put = (key: string, value: string) => {
+    if (!before.has(key)) before.set(key, box.getItem(key))
+    box.setItem(key, value)
   }
-  // If somebody is signed in here, the game now adds what they had as a guest to their account, as after any sign-in.
-  if (GUEST in saves) box.removeItem(WHO)
-  box.setItem(done, '1')
+  try {
+    put(done, '1')
+    for (const [key, value] of Object.entries(saves)) {
+      const kept = box.getItem(key)
+      const own = ACCOUNT + box.getItem(WHO)
+      const account = box.getItem(own)
+      // What somebody had as a guest goes to the account that is signed in here, as after any sign-in.
+      if (key === GUEST && account !== null) put(own, given(account, value))
+      else if (kept === null) put(key, value)
+      else if (key.startsWith(ACCOUNT)) put(key, joined(kept, value))
+      else if (key === GUEST && kept !== value) put(key, combined(kept, value, box.getItem(NAMED)))
+    }
+  } catch (e) {
+    for (const key of before.keys()) box.removeItem(key)
+    for (const [key, value] of before) if (value !== null) box.setItem(key, value)
+    throw e
+  }
   return rest
 }
 
 /**
- * Whether to fetch the saves from the old address before the first game here, for a player who
- * didn't come by an old link. Says yes once, and never if it can't remember that it has.
+ * Fetch the saves from the old address before the game reads what is here, for players who didn't come by an old link.
+ * `ask` gets what `pack` makes of them there, or `null` if that can't be reached. Until there has been an answer,
+ * every visit asks again. Only somebody who may be new waits for it. What comes later than that is taken in on the
+ * next visit, because by then the game is playing with what is here.
  */
-export function detour(hash: string, referrer: string, box: Storage): boolean {
-  const back = referrer ? referrer.startsWith(`${SECOND.from}/`) : hash.startsWith(HEAD)
-  if (back || [ASKED, SECOND.done, GUEST, WHO].some((k) => box.getItem(k) !== null)) return false
-  box.setItem(ASKED, '1')
-  return box.getItem(ASKED) === '1'
+export async function collect(box: Storage, online: boolean, ask: () => Promise<string | null>) {
+  const has = (key: string) => box.getItem(key) !== null
+  if (has(SECOND.done) || has(ANSWERED)) return
+  const bring = (text: string) => {
+    take(SECOND, text, `${SECOND.from}/`, box, () => false)
+    box.setItem(ANSWERED, '1')
+    box.removeItem(LATE)
+    box.removeItem(NAMED)
+  }
+  const late = box.getItem(LATE)
+  if (online && late !== null) return bring(late)
+  const fresh = !has(GUEST) && !has(WHO)
+  let open = false
+  if (online) {
+    const answer = ask().then((text) => {
+      if (text !== null) open ? box.setItem(LATE, text) : bring(text)
+    }).catch(() => { /* The browser is full, so a later visit asks again. */ })
+    if (fresh || has(NAMED)) await Promise.race([answer, new Promise((done) => setTimeout(done, PATIENCE))])
+  }
+  open = true
+  if (!fresh || has(GUEST) || has(ANSWERED)) return
+  const usual = blank()
+  box.setItem(NAMED, usual.name)
+  box.setItem(GUEST, JSON.stringify(usual))
 }

@@ -1,5 +1,5 @@
 import { connectRelay } from './relay'
-import { Seat } from './lobby'
+import { reached, Seat, unlessLost } from './lobby'
 import { isName } from './names'
 import type { Proof } from './witness'
 import { beatMs, pickyMs, type Kind, type Room, type RoomResponse, type Way } from './room'
@@ -101,7 +101,8 @@ export class Link {
       this.pingAt = now + (this.open ? 1000 : 300)
       this.send({ type: 'ping', time: now })
     }
-    if (this.room && now >= this.beatAt) {
+    // Without a connection they would pile up, and all arrive later.
+    if (this.room && reached && now >= this.beatAt) {
       this.beatAt = now + beatMs
       void this.seat.beat().catch(() => {})
     }
@@ -163,12 +164,12 @@ export class Link {
     const seat = (this.seat = new Seat(this.name, this.kind))
     this.admits = this.way
     this.stale = false
-    const room = await seat.take(this.way).catch(() => null)
-    if (this.ended) {
-      // It was given up while the request was on its way.
-      if (room && 'id' in room) void seat.leave().catch(() => {})
-      return
-    }
+    const taken = seat.take(this.way)
+    // It was given up while the request was on its way.
+    void taken.then((room) => { if (this.ended && 'id' in room) void seat.leave().catch(() => {}) }, () => {})
+    // A lobby comes about once there is a connection. A game that was picked may be over by then.
+    const room = await (typeof this.way === 'object' ? unlessLost(taken) : taken).catch(() => null)
+    if (this.ended) return
     if (!room || 'status' in room) return this.end(room?.status ?? 'failed')
     this.beatAt = performance.now() + beatMs
     this.widenAt = performance.now() + pickyMs

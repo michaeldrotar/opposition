@@ -1,5 +1,5 @@
 import { signAs } from './lobby'
-import { ACCOUNT_PAGE } from './studio'
+import { ACCOUNT_PAGE, reach } from './studio'
 import { waitAfter } from './waits'
 
 /** The part of the studio's shared script that knows who is signed in: https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account */
@@ -20,7 +20,8 @@ function set(to: typeof account) {
   account = to
   on()
 }
-const load = () => (shared ??= import(/* @vite-ignore */ `${ACCOUNT_PAGE}/session.js`).catch((e) => {
+const SCRIPT = `${ACCOUNT_PAGE}/session.js`
+const load = () => (shared ??= reach(SCRIPT).then(() => import(/* @vite-ignore */ SCRIPT)).catch((e) => {
   shared = undefined
   throw e
 }))
