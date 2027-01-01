@@ -87,7 +87,7 @@ async function record(name: string, { size, fps, crf, shots }: Film) {
   const picture = ['-frames:v', '1', '-vf', `scale=${film ? 'in_color_matrix=bt709:' : ''}out_color_matrix=bt601:out_range=pc`, '-q:v', '2', `${OUT}${name}.jpg`]
   const server = await createServer({ logLevel: 'error', server: { port: 5392, hmr: false, watch: null } })
   await server.listen()
-  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] })
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] })
   try {
     const video = run([
       '-f', 'image2pipe', '-framerate', `${fps}`, '-c:v', 'png', '-i', '-',
@@ -133,12 +133,18 @@ async function record(name: string, { size, fps, crf, shots }: Film) {
         while (op.match.score[0] + op.match.score[1] < points) press('skip')
         while (op.match.tick < from) frame()
         const out = Object.assign(document.createElement('canvas'), size)
+        const scale = size.width / innerWidth
         const g = out.getContext('2d')!
         g.imageSmoothingQuality = 'high'
         ;(window as any).shoot = () => {
           // The canvas can only be read in the task that drew it.
           frame()
-          for (const id of ['view', 'over']) g.drawImage(document.getElementById(id) as HTMLCanvasElement, 0, 0, out.width, out.height)
+          for (const id of ['view', 'over']) {
+            const layer = document.getElementById(id) as HTMLCanvasElement
+            // The layer of words is only as large as they are, and has no size without any.
+            const { x, y, width, height } = layer.getBoundingClientRect()
+            if (width && height) g.drawImage(layer, x * scale, y * scale, width * scale, height * scale)
+          }
           const png = out.toDataURL('image/png')
           if (fps === 30) frame()
           return png
