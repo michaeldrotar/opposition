@@ -2,6 +2,7 @@ import { changesOf, readOptions } from '../core/custom'
 import { endOf } from '../core/ends'
 import { WEEK, type Rule, type Week } from '../core/weekly'
 import { away, datesOf, pastWeeks, thisWeek } from '../net/weeks'
+import { BACK } from './cards'
 import { opponents } from './opponents'
 import { icons } from './tags'
 
@@ -17,10 +18,10 @@ export const teaser = () => { const week = thisWeek(); return week ? `${week.nam
 /** How many players wait for somebody to play a week’s challenge with. `null`: nobody can be met. */
 type Waiting = ((began: number) => number) | null
 /** This week, with the past ones below it, or only the `past` one that was chosen. */
-export function weeklyScreen(back: string, past: Week | undefined, waiting: Waiting) {
+export function weeklyScreen(past: Week | undefined, waiting: Waiting) {
   const week = past ?? thisWeek()
   return `
-    <section class="card menu">${back}${week ? challenge(week, !!past, waiting) : `
+    <section class="card menu">${BACK}${week ? challenge(week, !!past, waiting) : `
       <h2>Weekly challenge</h2>
       <p role="status">${unknown()}</p>`}${past ? '' : earlier(waiting)}
     </section>`

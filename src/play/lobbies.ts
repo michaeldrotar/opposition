@@ -1,11 +1,11 @@
 import type { Kind, Way } from '../net/room'
 
-/** What a lobby is for: how to meet somebody, what a custom game changes and whether that is a holiday’s match or a weekly challenge, of which `week`. Its `name` may be known. */
-export interface Lobby extends Pick<Kind, 'mode' | 'week'> { way: Way; rules: string; name?: string }
+/** What a lobby is for: how to meet somebody, what it changes about the rules and whether that is a holiday’s match or a weekly challenge, of which `week`. Its `name` may be known. */
+export interface Lobby extends Kind { way: Way; name?: string }
 
-const isCustom = ({ rules, mode }: Lobby) => !!rules && !mode
+const isCustom = ({ custom, mode }: Lobby) => !!custom && !mode
 /** The kind of game. */
-export const named = (lobby: Lobby) => (lobby.mode ? lobby.name ?? 'Weekly' : lobby.rules ? 'Custom game' : lobby.way === 'rank' ? 'Ranked' : 'Unranked')
+export const named = (lobby: Lobby) => (lobby.mode ? lobby.name ?? 'Weekly' : lobby.custom ? 'Custom game' : lobby.way === 'rank' ? 'Ranked' : 'Unranked')
 const some = (lobby: Lobby) => {
   const what = lobby.mode ? named(lobby) : named(lobby).toLowerCase()
   return `${/^[aeiou]/i.test(what) ? 'an' : 'a'} ${what} match`
@@ -26,7 +26,7 @@ export function stands(stage: Stage, lobby: Lobby, foe: string): [title: string,
 const solid = (text: string) => text.replaceAll(' ', '\u00a0')
 
 /** Both are the same lobby. Whether anybody can join can change without another one. */
-export const alike = (a: Lobby, b: Lobby) => a.rules === b.rules && a.mode === b.mode && a.week === b.week && (a.way === 'rank') === (b.way === 'rank')
+export const alike = (a: Lobby, b: Lobby) => a.custom === b.custom && a.mode === b.mode && a.week === b.week && (a.way === 'rank') === (b.way === 'rank')
 /** Before it is left. */
 export const leaves = (lobby: Lobby) => `Leave your ${isCustom(lobby) ? 'custom' : lobby.mode ? named(lobby) : named(lobby).toLowerCase()} lobby?`
 /** What somebody who opens it does next, after “Leave and”. */
