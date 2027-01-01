@@ -2,10 +2,12 @@
 .thanksgiving {
   --go: #14505a;
   --on: #fff;
+  --over: #7c1531;
+  --on-over: #fff;
+  --strong: #a01838;
 }
 .thanksgiving .bill {
   align-self: end;
-  display: grid;
   justify-items: center;
   color: #3b1a1c;
 }
@@ -60,9 +62,6 @@
   max-width: 370px;
   font-weight: 450;
 }
-.thanksgiving .win b {
-  color: #a01838;
-}
 .thanksgiving .gift {
   box-sizing: border-box;
   width: 64px;
@@ -70,15 +69,6 @@
   padding: 7px;
   border-radius: 50%;
   background: #14404a;
-}
-.thanksgiving .act {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-}
-.thanksgiving .play:hover {
-  background: #7c1531;
-  color: #fff;
 }
 /* The icon that plays is in the sky, because the words reach down to the end. */
 .feast.thanksgiving.moving > .mark {
