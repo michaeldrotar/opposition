@@ -2,9 +2,10 @@
 .valentines {
   --go: #b30f45;
   --on: #fff;
+  --over: #4a0a2e;
+  --strong: #a30f42;
 }
 .valentines .bill {
-  display: grid;
   grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr);
   min-height: 0;
   color: #4a0a2e;
@@ -34,18 +35,6 @@
 .valentines .twist {
   margin-top: 0.6em;
   font-weight: 500;
-}
-.valentines .win b {
-  color: #a30f42;
-}
-.valentines .act {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 22px;
-  align-items: center;
-}
-.valentines .play:hover {
-  background: #4a0a2e;
 }
 .valentines .dance {
   position: relative;

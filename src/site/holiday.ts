@@ -3,7 +3,7 @@ import { endOf } from '../core/ends'
 import { COSMETICS, type Event } from '../core/holidays'
 import { followHolidays, holidaysOn, PATIENCE } from '../net/holidays'
 import { moving } from './moving'
-import type { Scene } from './scenes'
+import type { Scene } from './scenes/pen'
 import './scenes/valentines.css'
 import './scenes/thanksgiving.css'
 import './scenes/easter.css'
@@ -20,7 +20,7 @@ const twist = ({ about }: Event) => `<p class="twist">${about}</p>`
 const win = ({ cosmetic }: Event) => `<p class="win">${giftOf(cosmetic)}<span>Finish one match, win or lose, and keep the <b>${COSMETICS[cosmetic].name.toLowerCase()}</b>. ${COSMETICS[cosmetic].about}</span></p>`
 const act = (event: Event) => `<div class="act">${play(event)}${until(event)}</div>`
 
-/** The words of each, in its own order. Any other holiday has them like the first. */
+/** The words of each, in its own order. */
 const bills: Record<string, (event: Event) => string> = {
   halloween: (e) => `${hail(e)}<h2>${e.name}</h2>${twist(e)}${win(e)}${play(e)}${until(e)}`,
   christmas: (e) => `<div class="field"></div><div class="lights"></div><div class="words"><div>${hail(e)}<h2>${e.name}</h2></div><div class="say">${twist(e)}${win(e)}${act(e)}</div></div>`,
@@ -51,8 +51,11 @@ function keep(feast: HTMLElement, canvas: HTMLCanvasElement) {
   try { localStorage.setItem(KEPT, JSON.stringify({ key: holidaysOn().map(({ id, day }) => `${id} ${day}`).join(), html: copy.outerHTML })) } catch { /* A private window forgets. */ }
 }
 
-/** The scenes with files of their own. Only the one that is on is loaded. */
-const own: Record<string, () => Promise<Scene>> = {
+/** Only the one that is on is loaded. */
+const scenes: Record<string, () => Promise<Scene>> = {
+  perseids: async () => (await import('./scenes/perseids')).perseids,
+  halloween: async () => (await import('./scenes/eclipse')).eclipse,
+  'new-year': async () => (await import('./scenes/midnight')).midnight,
   christmas: async () => (await import('./scenes/first-snow')).firstSnow,
   valentines: async () => (await import('./scenes/valentines')).valentines,
   'st-patricks': async () => (await import('./scenes/st-patricks')).moonbow,
@@ -71,9 +74,9 @@ async function celebrate(event: Event) {
   feast.style.setProperty('--c', event.color)
   feast.innerHTML = `<canvas aria-hidden="true"></canvas>
     <div class="game"><h1>Parallax Duel</h1><p>A paddle duel with a friend, anybody online or an AI. Free in your browser.</p><a href="/play">Play the usual game</a></div>
-    <div class="bill">${(bills[event.id] ?? bills.halloween)(event)}</div>
+    <div class="bill">${bills[event.id](event)}</div>
     <div class="foot">${also(event)}</div>`
-  const scenes = Promise.all([import('./scenes'), own[event.id]?.()])
+  const loaded = Promise.all([import('./scenes'), scenes[event.id]()])
   const early = hero.querySelector<HTMLElement>('.feast')
   if (early) {
     feast.style.animation = 'none'
@@ -81,20 +84,20 @@ async function celebrate(event: Event) {
     early.replaceWith(feast)
   } else {
     // The words come with their picture, unless that takes long.
-    await Promise.race([scenes, new Promise((done) => setTimeout(done, PATIENCE - performance.now()))])
+    await Promise.race([loaded, new Promise((done) => setTimeout(done, PATIENCE - performance.now()))])
     if (shown !== mine) return
     hero.append(feast)
   }
-  const [{ draw }, picture] = await scenes
+  const [{ draw }, scene] = await loaded
   if (!feast.isConnected) return
   const canvas = feast.querySelector('canvas')!
-  const scene = draw(feast, canvas, event, picture)
-  stop = scene.stop
+  const picture = draw(feast, canvas, event, scene)
+  stop = picture.stop
   await document.fonts.ready
   if (!feast.isConnected) return
   keep(feast, canvas)
   feast.style.background = ''
-  moving(feast, 'scene', scene.play, feast.querySelector<HTMLElement>('.year, .dance, .field, .st-patricks .sign') ?? feast)
+  moving(feast, 'scene', picture.play, feast.querySelector<HTMLElement>('.year, .dance, .field, .st-patricks .sign') ?? feast)
 }
 function update() {
   const [event] = holidaysOn()

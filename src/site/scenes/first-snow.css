@@ -2,10 +2,12 @@
 .feast.christmas {
   --go: #b80f2c;
   --on: #fff;
+  --over: #0c2148;
+  --on-over: #fff;
+  --strong: #a30d28;
 }
 /* The words take what they need, the string of lights has a strip of its own above them, and the court gets the rest. */
 .feast.christmas > .bill {
-  display: grid;
   grid-template: minmax(130px, 1fr) clamp(84px, 15.5svh, 140px) auto / minmax(0, 1fr);
 }
 .christmas .field {
@@ -20,9 +22,6 @@
   align-items: center;
   padding: 0 max(5vw, 26px) clamp(0px, 3svh, 44px) max(4vw, 22px);
   color: #0c2148;
-}
-.christmas .hail {
-  color: #a30d28;
 }
 .christmas h2 {
   margin: 0 0 0 -0.04em;
@@ -49,9 +48,6 @@
 .christmas .twist {
   font-weight: 500;
 }
-.christmas .win b {
-  color: #a30d28;
-}
 .christmas .gift {
   padding: 7px;
   border-radius: 16px;
@@ -60,14 +56,7 @@
   height: 60px;
 }
 .christmas .act {
-  display: flex;
-  flex-wrap: wrap;
   gap: 8px 20px;
-  align-items: center;
-}
-.christmas .play:hover {
-  background: #0c2148;
-  color: #fff;
 }
 @media (max-width: 1100px) and (orientation: portrait) {
   .christmas .words {

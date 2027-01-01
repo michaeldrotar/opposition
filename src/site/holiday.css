@@ -1,4 +1,5 @@
-/* While a holiday is on, the first screen is its. The picture is drawn behind all of it, and each holiday puts its words elsewhere. */
+/* While a holiday is on, the first screen is its. The picture is drawn behind all of it, and each holiday puts its words elsewhere.
+   `--c` is its colour. It can have others for words that stand out, `--strong`, and for its button, `--go` with `--on` on it and `--over` with `--on-over` below the mouse. */
 #hero.party {
   position: relative;
   isolation: isolate;
@@ -75,8 +76,11 @@
   line-height: 0.95;
   letter-spacing: -0.03em;
 }
+.feast .bill {
+  display: grid;
+}
 .feast .hail {
-  color: var(--c);
+  color: var(--strong, var(--c));
   font: 500 clamp(22px, 2.3vw, 32px) / 1.15 var(--serif);
 }
 .feast .twist {
@@ -92,8 +96,19 @@
   line-height: 1.35;
 }
 .feast .win b {
-  color: var(--c);
+  color: var(--strong, var(--c));
   font-weight: 600;
+}
+.feast .act {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+:is(.perseids, .christmas, .valentines, .easter) .act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
 }
 .gift {
   flex: none;
@@ -110,8 +125,8 @@
   white-space: nowrap;
 }
 .feast .play:hover {
-  background: #fff;
-  color: #1a0d02;
+  background: var(--over, #fff);
+  color: var(--on-over, #1a0d02);
 }
 .feast .until {
   font-weight: 500;
@@ -163,7 +178,6 @@
 /* Eclipse: everything is on the moon. */
 .halloween .bill {
   place-self: center;
-  display: grid;
   justify-items: center;
   gap: clamp(10px, 1.7vh, 18px);
   width: min(560px, 78vw);
@@ -184,7 +198,6 @@
 
 /* Midnight: the new year, as large as it gets. */
 .new-year .bill {
-  display: grid;
   grid-template-rows: 1fr auto;
   min-height: 0;
   color: #fff;
@@ -212,15 +225,11 @@
   display: grid;
   gap: 10px;
 }
-.new-year .act {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-}
 
 /* Perseids: the name comes down with them. */
 .perseids {
   --go: #ffd98a;
+  --strong: #ffd98a;
 }
 .perseids .bill {
   align-self: center;
@@ -245,9 +254,6 @@
     -24px 17px 0 rgba(130, 80, 220, 0.35),
     -38px 27px 0 rgba(110, 80, 230, 0.2);
 }
-.perseids .hail {
-  color: #ffd98a;
-}
 .perseids .words {
   display: grid;
   gap: 16px;
@@ -257,14 +263,8 @@
 .perseids .win {
   max-width: 520px;
 }
-.perseids .win b {
-  color: #ffd98a;
-}
 .perseids .act {
-  display: flex;
-  flex-wrap: wrap;
   gap: 12px 24px;
-  align-items: center;
 }
 
 /* Next to the link to another holiday. */

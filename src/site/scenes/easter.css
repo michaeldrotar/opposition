@@ -3,10 +3,12 @@
   --hole: 92px 3.5% 34px 47.5%;
   --go: #ffd23f;
   --on: #0d2f3d;
+  --over: #0d2f3d;
+  --on-over: #fff;
+  --strong: #a3123f;
 }
 .feast.easter > .bill {
   position: static;
-  display: grid;
 }
 .easter .hole {
   position: absolute;
@@ -22,9 +24,6 @@
   width: 50%;
   padding: 0 0 clamp(0px, 3vh, 30px) max(4vw, 20px);
   color: #0d2f3d;
-}
-.easter .hail {
-  color: #a3123f;
 }
 .easter h2 {
   margin: -0.02em 0 0.02em -0.04em;
@@ -52,9 +51,6 @@
 .easter :is(.twist, .win) {
   max-width: min(460px, 36vw);
 }
-.easter .win b {
-  color: #a3123f;
-}
 .easter .gift {
   padding: 6px;
   width: 64px;
@@ -63,15 +59,7 @@
   background: #35166e;
 }
 .easter .act {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 22px;
-  align-items: center;
   max-width: 36vw;
-}
-.easter .play:hover {
-  background: #0d2f3d;
-  color: #fff;
 }
 /* The icon is in the middle of the hole. */
 .feast.easter:has(.hole) > .mark {

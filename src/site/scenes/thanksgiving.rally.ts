@@ -1,4 +1,4 @@
-import { chance, clamp, ease, lerp } from '../scenes'
+import { chance, clamp, ease, lerp } from './pen'
 
 /* The rally of Harvest, by the rules of the match: fruit is ripe two hits after it began to grow, a ball takes along what it flies through, and whoever wins the point gets all of it. It opens with a point that shows this to somebody who has never seen it. */
 
