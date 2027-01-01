@@ -1,7 +1,7 @@
 import type { Gfx, RGB } from '../gfx/gfx'
-import { clamp, ease, light, mix, near, Particles, scale, STARS, TAU, Trail } from '../scenes/fx'
+import { aged, between, clamp, ease, lerp, light, links, mix, near, Particles, polar, scale, spread, STARS, TAU, Trail, WHITE, type Point } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
-import { FACE, lightOn, SUN, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, type Terms, SHOTS, TICK } from '../core/sim'
+import { FACE, lightOn, SUN, W, type Ball, type Match, type MatchEvent, type Player, type ShotKind, type Star, SHOTS, TICK } from '../core/sim'
 import { gapOf } from '../core/pair'
 import { BOW, END } from '../core/moonbow'
 import { KINDS, POWERUPS, type MoteKind } from '../core/powerups'
@@ -18,7 +18,6 @@ import { Starlings } from './starlings'
 import { aurora, corona, sparks } from './wear'
 
 export const YOU: RGB = [0.42, 0.66, 1]
-const WHITE: RGB = [1, 1, 1]
 const WALL: RGB = [0.34, 0.55, 0.95]
 const SHOT: Record<ShotKind, RGB> = { set: [0.8, 0.87, 1], curl: [0.12, 1, 0.6], cut: [0.5, 0.3, 1], comet: [1, 0.46, 0.08], stall: [1, 0.24, 0.55] }
 const MOTE = Object.fromEntries(KINDS.map((kind) => [kind, light(POWERUPS[kind].color)])) as Record<MoteKind, RGB>
@@ -45,9 +44,32 @@ const NEBULA = `void main(){
   o = vec4(c, 1.);
 }`
 
+/** What is on a court besides the match itself. Every match begins with none of it. */
+const effects = () => ({
+  fireworks: new Fireworks(),
+  skies: new Skies(),
+  snowball: new Snowball(),
+  hazards: new Hazards(),
+  roses: new Roses(),
+  harvest: new Harvest(),
+  leaves: new Leaves(),
+  starlings: new Starlings(),
+  moonbow: new Moonbow(),
+  bounces: new Bounces(),
+  dust: new Particles(700),
+  trails: new Map<number, Trail>(),
+  /** What is left of trails that went out of the court. */
+  ends: [] as { trail: Trail; c: RGB }[],
+  says: [] as { text: string; x: number; y: number; c: RGB; t: number; size: number }[],
+  /** How dark it has become, from 0 to 1. Chaos can turn the light off and on between two points. */
+  dusk: null as number | null,
+})
+/** How big a ball looks. */
+const radius = (b: Ball) => 0.0135 + b.r
+const strong = (kind: ShotKind) => kind === 'comet' || kind === 'stall'
+
 /** Draws a match and plays its sounds. It only reads the match, so a replay looks exactly like the game did. */
 export class Court {
-  tall = false
   /** Show where balls coming at the player look as if they will land. */
   marker = true
   /** Where the pointer is, if it is what steers. */
@@ -59,31 +81,15 @@ export class Court {
   private marked = false
   /** What the player has earned on holidays and turned on. */
   wears: Partial<Record<Cosmetic, boolean>> = {}
-  private fireworks = new Fireworks()
-  private skies = new Skies()
-  private snowball = new Snowball()
-  private hazards = new Hazards()
-  private roses = new Roses()
-  private harvest = new Harvest()
-  private leaves = new Leaves()
-  private starlings = new Starlings()
-  private moonbow = new Moonbow()
-  private bounces = new Bounces()
-  /** How dark it has become, from 0 to 1. Chaos can turn the light off and on between two points. */
-  private dusk: number | null = null
-  private dust = new Particles(700)
-  private trails = new Map<number, Trail>()
-  /** What is left of trails that went out of the court. */
-  private ends: { trail: Trail; c: RGB }[] = []
+  private fx = effects()
   private ripples: { x: number; side: number; t: number }[] = []
-  private says: { text: string; x: number; y: number; c: RGB; t: number; size: number }[] = []
   private flash = [0, 0]
   private cheer = [0, 0]
   private heat = 0.1
   /** Ticks since the match ended, so that its last fireworks still fade. */
   private late = 0
 
-  constructor(private sound: Sound) {}
+  constructor(private g: Gfx, private sound: Sound) {}
 
   /** What the paddles look like in the next match. */
   dress(you: RGB, foe: RGB, marked = false) {
@@ -91,35 +97,19 @@ export class Court {
     this.foe = foe
     this.marked = marked
   }
+  private colorOf(who: number) { return who ? this.foe : this.you }
 
-  X(x: number, y: number) { return this.tall ? y : x }
-  Y(x: number, y: number) { return this.tall ? -x : y }
+  get tall() { return this.g.tall }
   /** Across the court, from a point on the screen. */
-  across(g: Gfx, px: number, py: number) {
-    const p = g.toWorld(px, py)
+  across(px: number, py: number) {
+    const p = this.g.toWorld(px, py)
     return this.tall ? p.x : p.y
   }
 
-  clear() {
-    this.trails.clear()
-    this.ends = []
-    this.says = []
-    this.dust.list = []
-    this.fireworks.clear()
-    this.skies.clear()
-    this.snowball.clear()
-    this.hazards.clear()
-    this.roses.clear()
-    this.harvest.clear()
-    this.leaves.clear()
-    this.starlings.clear()
-    this.moonbow.clear()
-    this.bounces.clear()
-    this.dusk = null
-  }
+  clear() { this.fx = effects() }
 
   private say(text: string, x: number, y: number, c: RGB, size = 16) {
-    this.says.push({ text, x: clamp(x, -0.8, 0.8), y: clamp(y, -0.5, 0.5), c, t: 0, size })
+    this.fx.says.push({ text, x: clamp(x, -0.8, 0.8), y: clamp(y, -0.5, 0.5), c, t: 0, size })
   }
 
   /** No words in front of the moon: they stand below the sun instead. */
@@ -127,155 +117,148 @@ export class Court {
 
   /** React to what happened in the last ticks. */
   hear(m: Match, events: MatchEvent[], quiet = false) {
-    const s = this.sound
+    const { g, sound: s, tall, wears } = this
+    const { bounces, dust, fireworks, harvest, hazards, moonbow, roses, skies, snowball, starlings } = this.fx
     for (const e of events) {
       if (e.type === 'serve' || e.type === 'over') continue
       const x = 'x' in e ? e.x : e.who ? FACE : -FACE
-      const wx = this.X(x, e.y)
-      const wy = this.Y(x, e.y)
-      const pan = (this.tall ? e.y : x) * 0.7
+      const [wx, wy] = g.at(x, e.y)
+      const pan = (tall ? e.y : x) * 0.7
       if (e.type === 'hit') {
-        const c = e.kind === 'set' ? (e.who ? this.foe : this.you) : SHOT[e.kind]
-        const strong = e.kind === 'comet' || e.kind === 'stall'
-        const away = (this.tall ? -Math.PI / 2 : 0) + (e.who ? Math.PI : 0)
-        this.dust.burst(wx, wy, strong ? 46 : 16, strong ? 0.9 : 0.5, 0.004, c, 0.9, away - 1.1, 2.2)
-        this.flash[e.who] = strong ? 1.8 : 1
-        this.say(SHOTS[e.kind].name, x * 0.84, e.y - 0.05, mix(SHOT[e.kind], WHITE, 0.25), strong ? 22 : 16)
-        if (e.shed) this.snowball.burst(wx, wy, e.shed / BIG, away, quiet ? null : s, pan)
-        if (this.wears.rose && !e.who) this.roses.open(e.x * 0.97, e.y)
+        const c = e.kind === 'set' ? this.colorOf(e.who) : SHOT[e.kind]
+        const away = (tall ? -Math.PI / 2 : 0) + (e.who ? Math.PI : 0)
+        const [n, speed, flash, size] = strong(e.kind) ? [46, 0.9, 1.8, 22] : [16, 0.5, 1, 16]
+        dust.burst(wx, wy, n, speed, 0.004, c, 0.9, away - 1.1, 2.2)
+        this.flash[e.who] = flash
+        this.say(SHOTS[e.kind].name, x * 0.84, e.y - 0.05, mix(SHOT[e.kind], WHITE, 0.25), size)
+        if (e.shed) snowball.burst(wx, wy, e.shed / BIG, away, quiet ? null : s, pan)
+        if (wears.rose && !e.who) roses.open(e.x * 0.97, e.y)
         if (quiet) continue
-        if (m.terms.snow && !e.shed) this.snowball.crunch(s, m.balls.at(-1), pan)
+        if (m.terms.snow && !e.shed) snowball.crunch(s, m.balls.at(-1), pan)
         if (m.terms.pair && m.balls.some((b) => b.turn !== undefined)) harmony(s, pan)
-        if (m.terms.fireworks) this.fireworks.boom(s, e.rally, pan)
+        if (m.terms.fireworks) fireworks.boom(s, e.rally, pan)
         s.reply(e.who === 0, Math.min(4, Math.floor(e.rally / 6)), { vol: e.who ? 0.32 : 0.5, pan })
-        if (strong) {
+        if (strong(e.kind)) {
           s.thud(0.35)
           s.note(e.kind === 'comet' ? 9 : 6, { vol: 0.3, pan, dur: 0.9, type: 'triangle' })
         }
       } else if (e.type === 'wall') {
         this.ripples.push({ x: e.x, side: Math.sign(e.y), t: 0 })
-        if (this.wears.rainbow && m.rally && m.balls.some((b) => b.dir > 0 && !b.loose && Math.abs(b.x - e.x) < 0.08)) this.bounces.add(e.x, e.y)
+        if (wears.rainbow && m.rally && m.balls.some((b) => b.dir > 0 && !b.loose && Math.abs(b.x - e.x) < 0.08)) bounces.add(e.x, e.y)
         if (!quiet) s.note(-3, { vol: 0.16, pan, dur: 0.7 })
-        if (!quiet && m.terms.snow) this.snowball.crunch(s, m.balls[0], pan, 0.2)
+        if (!quiet && m.terms.snow) snowball.crunch(s, m.balls[0], pan, 0.2)
       } else if (e.type === 'mote') {
-        this.dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
-        if (m.hides(e)) this.skies.flare(e.x, e.y, MOTE[e.kind])
+        dust.burst(wx, wy, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
+        if (m.hides(e)) skies.flare(e.x, e.y, MOTE[e.kind])
         const { name } = POWERUPS[e.kind]
         const told = (m.balls.some((b) => b.load) && LADEN[e.kind]) || POWERUPS[e.kind].told
         this.say(`${name} · ${e.kind === 'charge' && !m.terms.boosts ? 'stamina full' : told}`, ...this.beside(m, e.x, e.y - 0.08), MOTE[e.kind])
         if (!quiet) s.chime(7, 3, 0.35)
       } else if (e.type === 'gather') {
-        this.dust.burst(wx, wy, 26, 0.5, 0.004, WHEAT, 0.8)
+        dust.burst(wx, wy, 26, 0.5, 0.004, WHEAT, 0.8)
         if (!quiet) s.chime(4 + e.load * 2, 2, 0.28)
       } else if (e.type === 'ride') {
         const c = laneOf(e.lane)
-        this.moonbow.board(e.x, e.lane)
-        this.dust.burst(wx, wy, 26, 0.5, 0.004, c, 0.9)
+        moonbow.board(e.x, e.lane)
+        dust.burst(wx, wy, 26, 0.5, 0.004, c, 0.9)
         if (e.back) this.say('Sent back', e.x, e.y - 0.13, mix(c, WHITE, 0.4), 20)
         if (!quiet) for (let i = 0; i < 5; i++) s.note(e.back ? 9 - i * 2 : 3 + i * 2, { vol: 0.16, pan: pan * (1 - i / 2), dur: 0.35, delay: i * 0.065, type: 'triangle' })
       } else if (e.type === 'boost') {
-        this.dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
+        dust.burst(wx, wy, 18, 0.35, 0.004, [1, 0.55, 0.15], 0.6)
         if (!quiet) s.note(-5, { vol: 0.3, dur: 0.5, type: 'triangle' })
       } else if (e.type === 'part') {
-        for (const c of [ROSE, GOLD]) this.dust.burst(wx, wy, 16, 0.6, 0.004, c, 0.9)
+        for (const c of [ROSE, GOLD]) dust.burst(wx, wy, 16, 0.6, 0.004, c, 0.9)
         if (!quiet) farewell(s, pan)
       } else if (e.type === 'shield') {
-        const c = e.who ? this.foe : this.you
-        this.hazards.shatter(Math.sign(e.x), e.y, c)
-        this.dust.burst(wx, wy, 40, 0.8, 0.004, c, 0.9)
+        const c = this.colorOf(e.who)
+        hazards.shatter(Math.sign(e.x), e.y, c)
+        dust.burst(wx, wy, 40, 0.8, 0.004, c, 0.9)
         this.say('Shield', x * 0.8, e.y - 0.05, mix(c, WHITE, 0.3), 20)
         if (!quiet) {
           s.thud(0.25)
           s.chime(3, 2, 0.3)
         }
       } else if (e.type === 'egg') {
-        this.starlings.hear(e, (x, y) => this.X(x, y), (x, y) => this.Y(x, y), quiet ? null : s, pan)
-        if (e.open) this.say('Starling · longer paddle', e.x, e.y - 0.1, mix(e.who ? this.foe : this.you, WHITE, 0.4))
+        starlings.hear(g, e, quiet ? null : s, pan)
+        if (e.open) this.say('Starling · longer paddle', e.x, e.y - 0.1, mix(this.colorOf(e.who), WHITE, 0.4))
       } else {
         this.cheer[e.who] = 1
-        this.harvest.win(m, e.who)
+        harvest.win(m, e.who)
         if (e.worth > 1) this.say(`+${e.worth}`, e.who ? 0.3 : -0.3, -W + 0.12, WHEAT, 34)
-        this.dust.burst(this.X(Math.sign(e.x), e.y), this.Y(Math.sign(e.x), e.y), 60, 1.1, 0.005, e.who ? this.foe : this.you, 1.2)
-        if (this.wears.firework && !e.who) this.celebrate(e.x, e.y)
-        if (!e.who) this.starlings.dance()
+        dust.burst(...g.at(Math.sign(e.x), e.y), 60, 1.1, 0.005, this.colorOf(e.who), 1.2)
+        if (wears.firework && !e.who) this.celebrate(e.x, e.y)
+        if (!e.who) starlings.dance()
         if (!quiet) e.who ? s.thud(0.3) : s.chime(5, 3, 0.35)
       }
     }
     s.heat = quiet ? 0.2 : 0.3 + 0.6 * clamp(m.rally / 14)
   }
 
-  celebrate(x = 1, y = 0) { this.fireworks.score(x, y, this.you) }
+  celebrate(x = 1, y = 0) { this.fx.fireworks.score(x, y, this.you) }
 
   update(m: Match, k: number, dt: number) {
-    this.dust.update(dt)
-    this.fireworks.update(dt)
+    const { g, fx } = this
+    for (const each of [fx.dust, fx.fireworks, fx.hazards, fx.roses, fx.moonbow, fx.bounces]) each.update(dt)
+    fx.skies.update(m, dt)
+    fx.snowball.update(g, m, dt)
+    fx.harvest.update(m, k, dt)
+    fx.leaves.update(m, dt, !!this.wears.leaves)
+    fx.starlings.update(m, dt)
     this.late = m.winner === null ? 0 : this.late + dt / TICK
-    this.skies.update(m, dt)
-    this.snowball.update(m, (x, y) => this.X(x, y), (x, y) => this.Y(x, y), dt)
-    this.hazards.update(dt)
-    this.roses.update(dt)
-    const balls = m.balls.flatMap(apart)
-    this.harvest.update(m, k, dt)
-    this.leaves.update(m, dt, !!this.wears.leaves)
-    this.starlings.update(m, dt)
-    this.moonbow.update(dt)
-    this.bounces.update(dt)
     const night = m.terms.night ? 1 : 0
-    this.dusk = near(this.dusk ?? night, night, 4, dt)
-    for (const r of this.ripples) r.t += dt
-    this.ripples = this.ripples.filter((r) => r.t < 1.2)
-    for (const s of this.says) s.t += dt
-    this.says = this.says.filter((s) => s.t < 1.1)
-    for (const i of [0, 1]) {
-      this.flash[i] = near(this.flash[i], 0, 4, dt)
-      this.cheer[i] = near(this.cheer[i], 0, 1.5, dt)
-    }
+    fx.dusk = near(fx.dusk ?? night, night, 4, dt)
+    fx.says = aged(fx.says, dt, 1.1)
+    this.ripples = aged(this.ripples, dt, 1.2)
+    this.flash = this.flash.map((v) => near(v, 0, 4, dt))
+    this.cheer = this.cheer.map((v) => near(v, 0, 1.5, dt))
     this.heat = near(this.heat, 0.16 + 0.75 * clamp(m.rally / 16), 1.2, dt)
-    for (const id of this.trails.keys()) if (!balls.some((b) => b.id === id)) this.trails.delete(id)
+    const { trails } = fx
+    const balls = m.balls.flatMap(apart)
+    for (const id of trails.keys()) if (!balls.some((b) => b.id === id)) trails.delete(id)
     if (!dt) return
-    for (const { trail } of this.ends) trail.pts.shift()
-    this.ends = this.ends.filter(({ trail }) => trail.pts.length)
+    for (const { trail } of fx.ends) trail.pts.shift()
+    fx.ends = fx.ends.filter(({ trail }) => trail.pts.length)
     if (m.wait > 0) return
     for (const b of balls) {
-      const x = b.px + (b.x - b.px) * k
-      const y = b.py + (b.y - b.py) * k
-      let t = this.trails.get(b.id)
+      const { x, y } = between(b, k)
+      let t = trails.get(b.id)
       const last = t?.pts.at(-1)
       // It came in on the other side.
-      if (t && last && m.terms.open && Math.abs((this.tall ? last.x : last.y) - y) > W) {
-        this.ends.push({ trail: t, c: b.loose ? METEOR : SHOT[b.kind] })
+      if (t && last && m.terms.open && Math.abs((g.tall ? last.x : last.y) - y) > W) {
+        fx.ends.push({ trail: t, c: b.loose ? METEOR : SHOT[b.kind] })
         t = undefined
       }
-      if (!t) this.trails.set(b.id, (t = new Trail(26)))
-      t.push(this.X(x, y), this.Y(x, y), dt)
+      if (!t) trails.set(b.id, (t = new Trail(26)))
+      t.push(...g.at(x, y), dt)
     }
   }
 
   /** A star that gives no light, only bends what passes. */
-  private star(g: Gfx, { x, y }: Star, c: RGB, a: number) {
-    const [u, v] = [this.X(x, y), this.Y(x, y)]
+  private star({ x, y }: Star, c: RGB, a: number) {
+    const { g } = this
+    const at = g.at(x, y)
     // The halo first, so that the star itself stays dark.
-    g.ring(u, v, 0.04, 0.003, c, a, 0.14, 0.7)
-    g.disc(u, v, 0.038, [0, 0, 0], a, 0, 0, 1)
+    g.ring(...at, 0.04, 0.003, c, a, 0.14, 0.7)
+    g.disc(...at, 0.038, [0, 0, 0], a, 0, 0, 1)
     // Light on its way in.
     for (const n of [0, 1, 2]) {
       const q = 1 - ((g.t * 0.5 + n / 3) % 1)
-      g.arc(u, v, 0.045 + 0.1 * q, 0.0014, g.t * 1.5 + n * 2.1, 2.4, c, a * 0.7 * (1 - q))
+      g.arc(...at, 0.045 + 0.1 * q, 0.0014, g.t * 1.5 + n * 2.1, 2.4, c, a * 0.7 * (1 - q))
     }
   }
 
   /** `k` is how far between the last two ticks to draw. */
-  draw(g: Gfx, m: Match, k: number, dim = 1) {
-    const X = (x: number, y: number) => this.X(x, y)
-    const Y = (x: number, y: number) => this.Y(x, y)
-    const f = g.free
-    this.tall = f.bottom - f.top > (f.right - f.left) * 0.95
-    if (this.tall) g.fit(0.66, 1.14)
+  draw(m: Match, k: number, dim = 1) {
+    const { g, wears } = this
+    const { bounces, dust, ends, fireworks, harvest, hazards, leaves, moonbow, roses, says, skies, snowball, starlings, trails } = this.fx
+    const wide = g.free.right - g.free.left
+    g.tall = g.free.bottom - g.free.top > wide * 0.95
+    if (g.tall) g.fit(0.66, 1.14)
     else g.fit(1.14, 0.66)
     g.bloom = 0.6
     g.alpha = dim
-    const { open } = m.terms
-    const dusk = this.dusk ?? (m.terms.night ? 1 : 0)
+    const { open, snow } = m.terms
+    const dusk = this.fx.dusk ?? (m.terms.night ? 1 : 0)
     const night = dusk > 0.01
     const lit = m.p[0].lantern > 0
     /** Whoever watches a match without playing sees every ball. */
@@ -283,94 +266,77 @@ export class Court {
     const lamps = night ? m.lamps(who, k + this.late) : []
     const light = (x: number, y: number) => 1 - dusk + dusk * (night ? lightOn(lamps, x, y) : 0)
     // Between the flakes, only what matters should move, so the clouds are dark there and hardly show.
-    const [clouds, sides] = m.terms.snow ? [[0.05, 0.1, 0.24, 0.3 * dim], 0.08] : [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], 0.25]
-    g.shade(STARS, [clouds, [this.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], [...this.you, (sides + this.flash[0]) * dim], [...this.foe, (sides + this.flash[1]) * dim], [dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])], [NEBULA])
-    this.fireworks.draw(g, X, Y, m, k + this.late)
-    this.skies.snow(g, X, Y)
-    this.roses.draw(g, X, Y)
-    this.hazards.draw(g, X, Y, m, k, light)
-    this.leaves.draw(g, X, Y)
-    this.harvest.draw(g, X, Y, m, who)
-    this.moonbow.draw(g, X, Y, m, k)
-    this.bounces.draw(g, X, Y)
+    const [clouds, sides] = snow ? [[0.05, 0.1, 0.24, 0.3 * dim], 0.08] : [[0.08, 0.62, 0.62, (0.35 + this.heat) * dim], 0.25]
+    g.shade(STARS, [clouds, [g.tall ? 1 : 0, dusk, open ? 1 : 0, lamps.length], ...[0, 1].map((i) => [...this.colorOf(i), (sides + this.flash[i]) * dim]), [dim], ...lamps.map((l) => [l.x, l.y, l.a, l.near])], [NEBULA])
+    fireworks.draw(g, m, k + this.late)
+    skies.snow(g)
+    roses.draw(g)
+    hazards.draw(g, m, k, light)
+    leaves.draw(g)
+    harvest.draw(g, m, who)
+    moonbow.draw(g, m, k)
+    bounces.draw(g)
 
     const N = 56
-    for (const s of [-1, 1])
-      for (let i = 0, px = 0, py = 0; i <= N; i++) {
+    for (const s of [-1, 1]) {
+      const wall = Array.from({ length: N + 1 }, (_, i) => {
         const x = -1 + (2 * i) / N
-        let lift = 0
-        for (const r of this.ripples) if (r.side === s) lift += Math.exp(-r.t * 3.5) * Math.exp(-((Math.abs(x - r.x) - r.t * 0.7) ** 2) * 90)
-        const y = s * (W + lift * 0.022)
-        const wx = X(x, y)
-        const wy = Y(x, y)
-        if (open) { if (i % 2) g.line(px, py, wx, wy, 0.0012, WALL, 0.22 * light(x, y)) }
-        else if (i) g.strip(px, py, wx, wy, 0.002 + lift * 0.002, WALL, (0.8 + lift * 2) * light(x, y), 0.035, 0.3 + lift)
-        px = wx
-        py = wy
-      }
+        const lift = this.ripples.reduce((sum, r) => (r.side === s ? sum + Math.exp(-r.t * 3.5) * Math.exp(-((Math.abs(x - r.x) - r.t * 0.7) ** 2) * 90) : sum), 0)
+        return { x, y: s * (W + lift * 0.022), lift }
+      })
+      links(wall, (p, { x, y, lift }, i) => {
+        if (!open) g.court.strip(p.x, p.y, x, y, 0.002 + lift * 0.002, WALL, (0.8 + lift * 2) * light(x, y), 0.035, 0.3 + lift)
+        else if (i % 2) g.court.line(p.x, p.y, x, y, 0.0012, WALL, 0.22 * light(x, y))
+      })
+    }
     for (let i = 0; i < 15; i++) {
       const y = -W + ((i + 0.5) * 2 * W) / 15
-      g.line(X(m.net, y - 0.016), Y(m.net, y - 0.016), X(m.net, y + 0.016), Y(m.net, y + 0.016), 0.0025, WALL, 0.45 * light(m.net, y))
+      g.court.line(m.net, y - 0.016, m.net, y + 0.016, 0.0025, WALL, 0.45 * light(m.net, y))
     }
     // Dust shows which way everything falls.
     if (m.sky.fall) for (let i = 0; i < 44; i++) {
-      const x = ((i * 0.618034) % 1) * 1.9 - 0.95
+      const x = spread(i) * 1.9 - 0.95
       const q = (i * 0.381966 + g.t * (0.05 + (i % 5) * 0.012)) % 1
       const y = q * q * 1.16 - 0.58
-      g.line(X(x, y), Y(x, y), X(x, y + 0.012 + q * 0.03), Y(x, y + 0.012 + q * 0.03), 0.0012, WALL, 0.5 * Math.sin(q * Math.PI))
+      g.court.line(x, y, x, y + 0.012 + q * 0.03, 0.0012, WALL, 0.5 * Math.sin(q * Math.PI))
     }
-    const big = this.tall ? 44 : 44 * clamp((f.right - f.left) / 700, 0.6)
+    const big = g.tall ? 44 : 44 * clamp(wide / 700, 0.6)
     for (const i of [0, 1]) {
       const side = i ? 0.13 : -0.13
       const c = this.cheer[i]
-      const [x, y] = this.tall ? [-W + 0.1, -side * 0.75] : [side, -W + 0.12]
-      g.text(`${m.score[i]}`, x, y, big * (1 + 0.3 * c), mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200, big)
+      const at = g.tall ? g.at(side * 0.75, -W + 0.1) : g.at(side, -W + 0.12)
+      g.text(`${m.score[i]}`, ...at, big * (1 + 0.3 * c), mix(WALL, i ? this.foe : [1, 0.95, 0.75], c), 0.6 + 0.4 * c, 'center', 200, big)
     }
 
-    for (const star of m.sky.stars) this.star(g, star, MOTE.charge, Math.max(0.35, light(star.x, star.y)))
-    if (m.well) this.star(g, m.well, MOTE.well, ease(clamp(m.well.left / 60)) * Math.max(0.35, light(m.well.x, m.well.y)))
+    for (const star of m.sky.stars) this.star(star, MOTE.charge, Math.max(0.35, light(star.x, star.y)))
+    if (m.well) this.star(m.well, MOTE.well, ease(clamp(m.well.left / 60)) * Math.max(0.35, light(m.well.x, m.well.y)))
 
     for (const o of m.motes) {
       const early = o.age < 0
-      const a = (early ? 0.22 : ease(clamp(o.age * 3)) * clamp((14 - o.age) / 2) * 0.78 + 0.22 * clamp((14 - o.age) / 2)) * light(o.x, o.y)
+      const a = (early ? 0.22 : (0.22 + 0.78 * ease(clamp(o.age * 3))) * clamp((14 - o.age) / 2)) * light(o.x, o.y)
       const c = MOTE[o.kind]
-      const x = X(o.x, o.y)
-      const y = Y(o.x, o.y) + Math.sin(g.t * 1.3 + o.y * 9) * 0.004
-      g.ring(x, y, 0.042 + 0.003 * Math.sin(g.t * 2.4), 0.0022, c, a, early ? 0 : 0.05, 0.5)
-      if (o.kind === 'quicken') for (const d of [-0.012, 0.008]) { g.line(x + d - 0.006, y - 0.014, x + d + 0.008, y, 0.0024, c, a); g.line(x + d + 0.008, y, x + d - 0.006, y + 0.014, 0.0024, c, a) }
-      if (o.kind === 'split') for (const d of [-1, 1]) g.disc(x + d * 0.013, y, 0.008, c, a, 0.03)
-      if (o.kind === 'charge') g.poly(x, y, 0.018, 4, g.t * 0.8, scale(c, 1.4), a, 0, 0.04)
-      if (o.kind === 'lantern') {
-        g.disc(x, y, 0.007, c, a, 0.04)
-        for (let i = 0; i < 4; i++) { const [u, v] = [Math.cos((i * TAU) / 4), Math.sin((i * TAU) / 4)]; g.line(x + u * 0.014, y + v * 0.014, x + u * 0.021, y + v * 0.021, 0.002, c, a) }
-      }
-      if (o.kind === 'well') {
-        g.disc(x, y, 0.006, c, a, 0.03)
-        for (const from of [0, Math.PI]) g.arc(x, y, 0.019, 0.002, from + g.t, TAU / 4, c, a)
-      }
-      if (o.kind === 'veil') {
-        g.arc(x - 0.002, y, 0.016, 0.002, TAU / 6, (TAU * 2) / 3, c, a)
-        g.arc(x + 0.0129, y, 0.0155, 0.002, 2.035, 2.213, c, a)
-      }
+      const at = g.at(o.x, o.y)
+      this.mote(o.kind, at[0], at[1] + Math.sin(g.t * 1.3 + o.y * 9) * 0.004, c, a, early)
     }
 
-    this.starlings.eggs(g, X, Y, m)
+    starlings.eggs(g, m)
 
-    const guided = this.marker && (dusk <= 0.01 || lit) && m.wait <= 0
+    const guided = this.marker && (!night || lit) && m.wait <= 0
     // A Lantern shines through the moon.
     const through = lit && !!m.moon
-    if (guided && !through) this.guides(g, m)
+    if (guided && !through) this.guides(m)
 
-    if (m.terms.pair) bond(g, X, Y, m, k)
+    if (m.terms.pair) bond(g, m, k)
     for (const b of m.balls.flatMap(apart)) {
-      const x = b.px + (b.x - b.px) * k
-      const y = b.py + (b.y - b.py) * k
+      const { x, y } = between(b, k)
+      const at = g.at(x, y)
+      const r = radius(b)
       const c = tint(b, b.loose ? METEOR : SHOT[b.kind])
-      if (m.wait > 0 && b.turn === undefined && !m.moon) this.waits(g, m, b)
+      if (m.wait > 0 && b.turn === undefined && !m.moon) this.waits(m, b)
       const a = m.shown(b, who)
-      const strong = b.kind === 'comet' || b.kind === 'stall'
-      const trail = this.trails.get(b.id)
-      const spot = (p: { x: number; y: number }) => (this.tall ? { x: -p.y, y: p.x } : p)
+      const hard = strong(b.kind)
+      const trail = trails.get(b.id)
+      const spot = (p: Point) => (g.tall ? { x: -p.y, y: p.x } : p)
       // The moon itself hides what is behind it of a trail, but not what reaches past its edge.
       const clear = m.moon ? trail?.pts.filter((p) => !m.hides(spot(p))) : trail?.pts
       // What is left outside doesn't tell when a veiled ball passes the net behind the moon.
@@ -378,56 +344,86 @@ export class Court {
       const seen = m.unveiled(into ? { ...b, x: spot(into).x } : b, who)
       // The player's own shots.
       if (clear && !m.hitter(b) && !b.loose && m.rally) {
-        if (this.wears.aurora) aurora(g, clear, this.tall, seen)
-        if (this.wears.meteor) sparks(g, clear, 0.0135 + b.r, seen, a)
+        if (wears.aurora) aurora(g, clear, seen)
+        if (wears.meteor) sparks(g, clear, r, seen, a)
       }
-      if (trail && m.terms.runaway && !b.loose) this.hazards.heat(g, trail.pts, 0.0135 + b.r, clamp((b.quick / m.terms.pace - 1) / m.terms.cap), a)
-      trail?.draw(g, ((strong ? 0.015 : 0.011) + (m.terms.snow ? 0 : b.r * 0.8)) * (m.terms.perseids && b.loose ? 1.5 : 1), c, (strong ? 0.9 : 0.6) * seen)
+      if (trail && m.terms.runaway && !b.loose) hazards.heat(g, trail.pts, r, clamp((b.quick / m.terms.pace - 1) / m.terms.cap), a)
+      trail?.draw(g, ((hard ? 0.015 : 0.011) + (snow ? 0 : b.r * 0.8)) * (m.terms.perseids && b.loose ? 1.5 : 1), c, (hard ? 0.9 : 0.6) * seen)
       // Out on one side, it is already coming in on the other.
       const ys = open && Math.abs(y) > W - 0.03 ? [y, y - Math.sign(y) * 2 * W] : [y]
-      for (const v of ys) g.disc(X(x, v), Y(x, v), 0.0135 + b.r, scale(mix(c, WHITE, b.loose ? 0.2 : 0.55), 1.5), a, strong ? 0.15 : 0.1, m.terms.snow ? 0.5 * (1 - 0.7 * clamp(b.r / BIG)) : 0.5)
-      if (m.terms.snow) this.snowball.ball(g, b, X(x, y), Y(x, y), X(b.dx, b.dy), Y(b.dx, b.dy), a)
-      if (b.ride && m.rally) ridden(g, (trail?.pts ?? []).filter((p) => (this.tall ? -p.y : p.x) * b.dir > -END - BOW), X(x, y), Y(x, y), 0.0135 + b.r, laneOf(b.ride.lane), a)
+      for (const v of ys) g.court.disc(x, v, r, scale(mix(c, WHITE, b.loose ? 0.2 : 0.55), 1.5), a, hard ? 0.15 : 0.1, snow ? 0.5 * (1 - 0.7 * clamp(b.r / BIG)) : 0.5)
+      if (snow) snowball.ball(g, b, ...at, a)
+      if (b.ride && m.rally) ridden(g, (trail?.pts ?? []).filter((p) => spot(p).x * b.dir > -END - BOW), ...at, r, laneOf(b.ride.lane), a)
     }
-    for (const { trail, c } of this.ends) trail.draw(g, 0.011, c, 0.6)
+    for (const { trail, c } of ends) trail.draw(g, 0.011, c, 0.6)
     if (m.moon) {
-      this.dust.draw(g)
-      this.skies.eclipse(g, X, Y, m.moon.py + (m.moon.y - m.moon.py) * k)
-      if (guided && through) this.guides(g, m)
+      dust.draw(g)
+      skies.eclipse(g, lerp(m.moon.py, m.moon.y, k))
+      if (guided && through) this.guides(m)
       for (const b of m.balls) {
-        if (m.wait > 0) this.waits(g, m, b)
+        if (m.wait > 0) this.waits(m, b)
         const a = m.hides(b) ? m.shown(b, who) : 0
-        const [x, y] = [b.px + (b.x - b.px) * k, b.py + (b.y - b.py) * k]
+        const { x, y } = between(b, k)
         const serve = !m.rally && !b.loose
-        if (a) g.disc(X(x, y), Y(x, y), 0.0135 + b.r, scale(serve ? mix(SHOT.set, WHITE, 0.55) : MOTE.lantern, 1.5), a, serve ? 0.1 : 0.05, 0.5)
+        if (a) g.court.disc(x, y, radius(b), scale(serve ? mix(SHOT.set, WHITE, 0.55) : MOTE.lantern, 1.5), a, serve ? 0.1 : 0.05, 0.5)
       }
     }
 
-    this.hazards.shields(g, X, Y, m, [this.you, this.foe], light)
-    if (this.wears.corona) corona(g, X, Y, m.p[0].py + (m.p[0].y - m.p[0].py) * k, this.starlings.half(m, 0), this.you)
+    hazards.shields(g, m, [this.you, this.foe], light)
+    const at = m.p.map((p) => lerp(p.py, p.y, k))
+    const half = starlings.half(m, 0)
+    if (wears.corona) corona(g, at[0], half, this.you)
     m.p.forEach((p, i) => {
       // This player can always feel where their own paddle is.
       g.alpha = dim * Math.max(light(i ? FACE : -FACE, p.y), i ? 0 : 0.3)
-      this.paddle(g, p, i, k, { ...m.terms, half: this.starlings.half(m, i as 0 | 1) })
+      this.paddle(p, i, at[i], starlings.half(m, i as 0 | 1), m.terms.boosts)
     })
     g.alpha = dim
-    this.starlings.birds(g, X, Y, m, m.p.map((p) => p.py + (p.y - p.py) * k) as [number, number], !!this.wears.starling)
-    if (this.marked) this.mark(g, m, k)
+    starlings.birds(g, m, at, !!wears.starling)
+    // A white line behind the player's own paddle, and before every serve the word.
+    if (this.marked) {
+      const u = -FACE - 0.062
+      g.court.line(u, at[0] - half, u, at[0] + half, 0.0022, WHITE, 0.95)
+      if (m.wait > 0) g.text('You', ...g.at(-0.84, at[0]), 18, WHITE, 1, 'center', 500)
+    }
     if (this.cursor !== null) {
       const t = clamp(this.cursor, -W, W)
-      g.line(X(-FACE - 0.05, t - 0.012), Y(-FACE - 0.05, t - 0.012), X(-FACE - 0.05, t + 0.012), Y(-FACE - 0.05, t + 0.012), 0.002, this.you, 0.7)
+      g.court.line(-FACE - 0.05, t - 0.012, -FACE - 0.05, t + 0.012, 0.002, this.you, 0.7)
     }
-    if (!m.moon) this.dust.draw(g)
-    this.snowball.dust(g)
-    if (m.twist && m.wait > 0) this.announce(g, m)
-    for (const s of this.says) g.text(s.text, X(s.x, s.y), Y(s.x, s.y) - s.t * 0.05, s.size, s.c, 1 - ease(clamp((s.t - 0.6) / 0.5)), 'center', 500)
+    if (!m.moon) dust.draw(g)
+    snowball.dust(g)
+    if (m.twist && m.wait > 0) this.announce(m)
+    for (const s of says) {
+      const [x, y] = g.at(s.x, s.y)
+      g.text(s.text, x, y - s.t * 0.05, s.size, s.c, 1 - ease(clamp((s.t - 0.6) / 0.5)), 'center', 500)
+    }
     g.alpha = 1
   }
 
+  /** A power-up. `early`: only its place for now. */
+  private mote(kind: MoteKind, x: number, y: number, c: RGB, a: number, early: boolean) {
+    const { g } = this
+    g.ring(x, y, 0.042 + 0.003 * Math.sin(g.t * 2.4), 0.0022, c, a, early ? 0 : 0.05, 0.5)
+    if (kind === 'quicken') for (const d of [-0.012, 0.008]) for (const v of [-0.014, 0.014]) g.line(x + d - 0.006, y + v, x + d + 0.008, y, 0.0024, c, a)
+    if (kind === 'split') for (const d of [-1, 1]) g.disc(x + d * 0.013, y, 0.008, c, a, 0.03)
+    if (kind === 'charge') g.poly(x, y, 0.018, 4, g.t * 0.8, scale(c, 1.4), a, 0, 0.04)
+    if (kind === 'lantern') {
+      g.disc(x, y, 0.007, c, a, 0.04)
+      for (let i = 0; i < 4; i++) g.line(...polar(x, y, (i * TAU) / 4, 0.014), ...polar(x, y, (i * TAU) / 4, 0.021), 0.002, c, a)
+    }
+    if (kind === 'well') {
+      g.disc(x, y, 0.006, c, a, 0.03)
+      for (const from of [0, Math.PI]) g.arc(x, y, 0.019, 0.002, from + g.t, TAU / 4, c, a)
+    }
+    if (kind === 'veil') {
+      g.arc(x - 0.002, y, 0.016, 0.002, TAU / 6, (TAU * 2) / 3, c, a)
+      g.arc(x + 0.0129, y, 0.0155, 0.002, 2.035, 2.213, c, a)
+    }
+  }
+
   /** Where a ball looks as if it will land. Spin and a Well are what make this wrong, and it corrects itself only as the ball comes in. A lantern shows where it really will. */
-  private guides(g: Gfx, m: Match) {
-    const X = (x: number, y: number) => this.X(x, y)
-    const Y = (x: number, y: number) => this.Y(x, y)
+  private guides(m: Match) {
+    const { g } = this
     const lit = m.p[0].lantern > 0
     // In a ranked match it is always blue, because some stars look like a lantern.
     const guide = lit ? MOTE.lantern : this.marked ? YOU : this.you
@@ -439,77 +435,67 @@ export class Court {
       if (b.dir > 0 && l.dir > 0) continue
       // Whoever has no time for a meteor can leave it.
       if (b.loose) {
-        g.ring(X(-FACE, l.y), Y(-FACE, l.y), 0.016, 0.0014, METEOR, 0.6)
+        g.court.ring(-FACE, l.y, 0.016, 0.0014, METEOR, 0.6)
         continue
       }
       // Bolder where it shines through the moon.
-      path.forEach(([x, y], i) => { if (i % 5 === 4) g.disc(X(x, y), Y(x, y), m.hides({ x, y }) ? 0.0042 : 0.0024, guide, (m.hides({ x, y }) ? 0.4 : 0.14) + 0.36 * (i / path.length)) })
+      path.forEach(([x, y], i) => {
+        if (i % 5 !== 4) return
+        const [r, a] = m.hides({ x, y }) ? [0.0042, 0.4] : [0.0024, 0.14]
+        g.court.disc(x, y, r, guide, a + 0.36 * (i / path.length))
+      })
       // One for each of two that circle each other.
-      if (l.dir < 0) for (const gap of l.turn === undefined ? [0] : [gapOf(l.turn), -gapOf(l.turn)]) g.ring(X(-FACE, l.y + gap), Y(-FACE, l.y + gap), 0.026 + Math.max(0, l.r), 0.0016, guide, 0.75)
+      if (l.dir < 0) for (const gap of l.turn === undefined ? [0] : [gapOf(l.turn), -gapOf(l.turn)]) g.court.ring(-FACE, l.y + gap, 0.026 + Math.max(0, l.r), 0.0016, guide, 0.75)
     }
   }
 
   /** A ball that is about to be served, and which way it will go: all the way to the edge of the sun if it will vanish on the way. */
-  private waits(g: Gfx, { wait, moon }: Match, b: Ball) {
-    g.ring(this.X(b.x, b.y), this.Y(b.x, b.y), 0.02 + 0.07 * clamp(wait), 0.0016, WALL, 0.8 * (1 - clamp(wait)))
+  private waits({ wait, moon }: Match, b: Ball) {
+    const { court } = this.g
+    court.ring(b.x, b.y, 0.02 + 0.07 * clamp(wait), 0.0016, WALL, 0.8 * (1 - clamp(wait)))
     const [n, slope] = moon ? [12, b.dy / Math.abs(b.dx)] : [3, 0]
     for (let i = 1; i <= n; i++) {
       const far = 0.03 + i * 0.03
-      g.disc(this.X(b.dir * far, far * slope), this.Y(b.dir * far, far * slope), 0.004, WALL, 0.7 - (i * 0.45) / n)
+      court.disc(b.dir * far, far * slope, 0.004, WALL, 0.7 - (i * 0.45) / n)
     }
   }
 
   /** What Chaos has picked for the next point. */
-  private announce(g: Gfx, { twist, wait }: Match) {
+  private announce({ twist, wait }: Match) {
+    const { g } = this
     const a = ease(clamp(wait / 0.3))
     const { name, about } = twist!
-    const top = this.tall ? -0.6 : -0.29
+    const top = g.tall ? -0.6 : -0.29
     // The small court above a menu only has room for the name.
-    const wide = 2 * g.cam.s
-    const small = !this.tall && wide < 560
+    const small = !g.tall && 2 * g.cam.s < 560
     g.text(name, 0, top, small ? 22 : 34, [1, 0.95, 0.8], a, 'center', 500)
     if (small) return
-    const lines = about.match(this.tall ? /.{1,34}(?= |$)/g : /.{1,60}(?= |$)/g) ?? []
+    const lines = about.match(g.tall ? /.{1,34}(?= |$)/g : /.{1,60}(?= |$)/g) ?? []
     lines.forEach((line, i) => g.text(line.trim(), 0, top + (32 + i * 22) / g.cam.s, 17, [0.62, 0.74, 1], a, 'center', 400))
   }
 
-  /** A white line behind the player's own paddle, and before every serve the word. */
-  private mark(g: Gfx, m: Match, k: number) {
-    const [p] = m.p
-    const y = p.py + (p.y - p.py) * k
-    const half = this.starlings.half(m, 0)
-    const u = -FACE - 0.062
-    g.line(this.X(u, y - half), this.Y(u, y - half), this.X(u, y + half), this.Y(u, y + half), 0.0022, WHITE, 0.95)
-    if (m.wait > 0) g.text('You', this.X(-0.84, y), this.Y(-0.84, y), 18, WHITE, 1, 'center', 500)
-  }
-
   /** Lit from within by the stamina it has left, with its boosts in a small ring behind it: a part of the ring and a dot for each in store. */
-  private paddle(g: Gfx, p: Player, i: number, k: number, { half, boosts }: Terms) {
+  private paddle(p: Player, i: number, y: number, half: number, boosts: number) {
+    const { g } = this
     const u = (i ? 1 : -1) * (FACE + 0.018)
-    const y = p.py + (p.y - p.py) * k
-    const c = i ? this.foe : this.you
     const flash = this.flash[i]
-    const body = p.tired ? ([0.7, 0.16, 0.12] as RGB) : c
+    const body: RGB = p.tired ? [0.7, 0.16, 0.12] : this.colorOf(i)
     const a = p.tired ? 0.55 + 0.25 * Math.sin(g.t * 5) : 1
-    const bar = (v: number, half: number, r: number, c: RGB, a: number, glow: number, gs: number) => g.line(this.X(u, v - half), this.Y(u, v - half), this.X(u, v + half), this.Y(u, v + half), r, c, a, glow, gs)
+    const bar = (v: number, half: number, r: number, c: RGB, a: number, glow: number, gs: number) => g.court.line(u, v - half, u, v + half, r, c, a, glow, gs)
     if (p.dash > 0) for (const n of [1, 2, 3]) bar(y - p.lean * n * 0.05, half, 0.01, [1, 0.5, 0.12], 0.3 / n, 0.05, 0.4)
     const len = half - 0.0125
     bar(y, len, 0.0125, scale(body, 0.34), 1, 0.05 + flash * 0.08, (0.3 + flash) * a)
     if (p.stamina > 0.02) bar(y, len * p.stamina, 0.0075, scale(mix(p.hot > 0 ? [1, 0.6, 0.2] : body, WHITE, 0.35 + flash * 0.3), 1.1 + flash), a, 0.05, 0.5)
     if (!boosts) return
-    const at = u * (boosts > 1 ? 1.082 : 1.075)
-    const x = this.X(at, y)
-    const z = this.Y(at, y)
+    const at = g.at(u * (boosts > 1 ? 1.082 : 1.075), y)
     const stored = Math.floor(p.charge)
     // With more than one, there has to be room to count them.
     const [r, gap] = boosts > 1 ? [0.024, 0.5] : [0.018, 0]
-    g.ring(x, z, r, 0.0014, [1, 0.6, 0.2], 0.25)
+    g.ring(...at, r, 0.0014, [1, 0.6, 0.2], 0.25)
     for (let n = 0; n < boosts; n++) {
       const full = n < stored
-      g.arc(x, z, r, 0.003, -Math.PI / 2 + (n * TAU) / boosts + gap / 2, (TAU / boosts - gap) * clamp(p.charge - n), [1, 0.6, 0.2], full ? 1 : 0.6, full ? 0.03 / boosts : 0)
-      const turn = (n * TAU) / stored - Math.PI / 2
-      const out = stored > 1 ? 0.0105 : 0
-      if (full) g.disc(x + out * Math.cos(turn), z + out * Math.sin(turn), (boosts > 1 ? 0.0045 : 0.0075) + 0.001 * Math.sin(g.t * 4), [1.6, 0.95, 0.35], 1, boosts > 1 ? 0 : 0.03)
+      g.arc(...at, r, 0.003, -Math.PI / 2 + (n * TAU) / boosts + gap / 2, (TAU / boosts - gap) * clamp(p.charge - n), [1, 0.6, 0.2], full ? 1 : 0.6, full ? 0.03 / boosts : 0)
+      if (full) g.disc(...polar(...at, (n * TAU) / stored - Math.PI / 2, stored > 1 ? 0.0105 : 0), (boosts > 1 ? 0.0045 : 0.0075) + 0.001 * Math.sin(g.t * 4), [1.6, 0.95, 0.35], 1, boosts > 1 ? 0 : 0.03)
     }
   }
 }

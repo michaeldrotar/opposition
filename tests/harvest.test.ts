@@ -71,6 +71,9 @@ describe('a bot', () => {
   })
 })
 
+/** Something to draw on, which only takes note of this. */
+const picture = (notes: object) => new Proxy({ time: 0, court: { line() {}, disc() {} }, at: (x: number, y: number) => [x, y], ...notes } as object, { get: (o, key) => (o as Record<PropertyKey, unknown>)[key] ?? (() => {}) }) as unknown as Gfx
+
 it('the court hides the fruit of a veiled ball only where it hides the ball', () => {
   const seen = (dark: boolean, who: 0 | 1, x: number) => {
     const m = new Match(1, { custom })
@@ -78,9 +81,9 @@ it('the court hides the fruit of a veiled ball only where it hides the ball', ()
     m.balls = [{ ...shoot(x, 0, 1, 0, 'set', 0), load: 2, dark }]
     const court = new Harvest()
     let most = 0
-    const g = new Proxy({ t: 0, disc: (...a: number[]) => { most = Math.max(most, a[4]) } } as object, { get: (o, key) => (o as Record<PropertyKey, unknown>)[key] ?? (() => {}) }) as unknown as Gfx
+    const g = picture({ disc: (...a: number[]) => { most = Math.max(most, a[4]) } })
     for (const at of [x - 0.2, x]) { Object.assign(m.balls[0], { x: at, px: at }); court.update(m, 1, 1 / 60) }
-    court.draw(g, (x) => x, (_, y) => y, m, who)
+    court.draw(g, m, who)
     return most
   }
   const usual = seen(false, 0, -0.4)
@@ -93,8 +96,8 @@ it('the court hides the fruit of a veiled ball only where it hides the ball', ()
 it('the court shows what the point is worth while the ball carries something', () => {
   const court = new Harvest()
   const written: string[] = []
-  const g = new Proxy({ t: 0, text: (s: string) => written.push(s) } as object, { get: (o, key) => (o as Record<PropertyKey, unknown>)[key] ?? (() => {}) }) as unknown as Gfx
-  const show = (m: Match) => { if (m.balls[0] && !m.score[0]) { court.update(m, 1, 1 / 60); court.draw(g, (x) => x, (_, y) => y, m) } }
+  const g = picture({ text: (s: string) => written.push(s) })
+  const show = (m: Match) => { if (m.balls[0] && !m.score[0]) { court.update(m, 1, 1 / 60); court.draw(g, m) } }
   across([fruit(-0.4), fruit(0.3)], { watch: show })
   expect([...new Set(written)]).toEqual(['+2', '+3'])
 })

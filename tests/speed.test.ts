@@ -25,7 +25,7 @@ function work({ custom = '', bots = [6, 6], dim = 1, paused = false } = {}) {
   const canvas = (context: unknown) => ({ clientWidth: 1728, clientHeight: 1117, style: {}, getContext: () => context }) as unknown as HTMLCanvasElement
   const gfx = new Gfx(canvas(gl), canvas(text))
   gfx.free = { left: 0, top: 52, right: 1728, bottom: 1073 }
-  const court = new Court(counts({}) as unknown as Sound)
+  const court = new Court(gfx, counts({}) as unknown as Sound)
   const match = new Match(2027, { custom })
   const players = bots.map((level, side) => new Bot(LEVELS[level], side as 0 | 1, side))
   const SECONDS = 40
@@ -36,7 +36,7 @@ function work({ custom = '', bots = [6, 6], dim = 1, paused = false } = {}) {
     }
     court.update(match, 1, paused && frame > 60 ? 0 : 1 / 60)
     gfx.begin(frame / 60)
-    court.draw(gfx, match, 1, dim)
+    court.draw(match, 1, dim)
     gfx.end()
   }
   vi.restoreAllMocks()

@@ -109,7 +109,7 @@ function start() {
     return
   }
   const sound = new Sound(() => device.heard)
-  const court = new Court(sound)
+  const court = new Court(gfx, sound)
   let mode: Mode = 'home'
   let match = new Match(1)
   let tape = new Tape(1)
@@ -210,7 +210,7 @@ function start() {
   let games: OpenGame[] | null = null
   let reached = true
 
-  const hands = new Hands($('view'), (x, y) => court.across(gfx, x, y), () => mode === 'play')
+  const hands = new Hands($('view'), (x, y) => court.across(x, y), () => mode === 'play')
   hands.onChange = () => { shape(); hint(); legend() }
   const pad = new Pad(hands, {
     playing: () => mode === 'play',
@@ -1464,7 +1464,7 @@ function start() {
     shape()
     court.cursor = mode === 'play' && hands.means === 'mouse' ? hands.target : null
     gfx.begin(now / 1000)
-    court.draw(gfx, before ?? match, k, held || ['over', 'pause', 'found'].includes(mode) ? 0.35 : inMenu() ? 0.85 : 1)
+    court.draw(before ?? match, k, held || ['over', 'pause', 'found'].includes(mode) ? 0.35 : inMenu() ? 0.85 : 1)
     gfx.end()
   }, { full: () => !inMenu(), limit: () => device.limit })
 

@@ -1,5 +1,5 @@
 import type { Gfx, RGB } from '../gfx/gfx'
-import { clamp, ease, mix, TAU } from '../scenes/fx'
+import { aged, clamp, ease, lerp, mix, polar, still, TAU, WHITE } from '../scenes/fx'
 import type { Sound } from '../audio/sound'
 import { TICK, type Match } from '../core/sim'
 
@@ -8,14 +8,12 @@ interface Firework { x: number; y: number; r: number; c: RGB; a: number; rays: n
 
 const COLORS: RGB[] = [[1, 0.36, 0.62], [1, 0.72, 0.26], [0.55, 0.5, 1], [0.9, 0.92, 1]]
 const GOLD: RGB = [1, 0.8, 0.4]
-/** Set while the player wants less motion. */
-export const calm = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)')
+/** How a burst of this size looks. */
+const burst = (r: number) => ({ r, rays: Math.round(12 + r * 36) })
 
 /** Lights in the sky behind the court: those that hits set off, and the score burst. They are drawn before the ball, and dimmer than it. */
 export class Fireworks {
   private list: Firework[] = []
-
-  clear() { this.list = [] }
 
   /** The sound of one that a hit sets off. */
   boom(s: Sound, rally: number, pan: number) {
@@ -27,44 +25,32 @@ export class Fireworks {
   score(x: number, y: number, c: RGB) {
     const side = Math.sign(x)
     const up = y > 0 ? -1 : 1
-    const add = (x: number, y: number, r: number, c: RGB, a: number, delay = 0) => this.list.push({ x, y, r, c, a, rays: Math.round(12 + r * 36), turn: Math.random() * TAU, t: -delay, life: 0.8 + r })
-    add(side * 0.68, y * 0.7, 0.34, mix(c, [1, 1, 1], 0.15), 0.95)
+    const add = (x: number, y: number, r: number, c: RGB, a: number, delay = 0) => this.list.push({ ...burst(r), x, y, c, a, turn: Math.random() * TAU, t: -delay, life: 0.8 + r })
+    add(side * 0.68, y * 0.7, 0.34, mix(c, WHITE, 0.15), 0.95)
     add(side * 0.4, y * 0.7 + up * 0.26, 0.2, GOLD, 0.8, 0.14)
     add(side * 0.82, y * 0.7 + up * 0.42, 0.24, GOLD, 0.8, 0.28)
     this.list = this.list.slice(-6)
   }
 
-  update(dt: number) {
-    for (const f of this.list) f.t += dt
-    this.list = this.list.filter((f) => f.t < f.life)
-  }
+  update(dt: number) { this.list = aged(this.list, dt) }
 
-  /** `X` and `Y` turn a place on the court into one on the screen. `k`: how far between the last two ticks. With reduced motion they only light up and fade. */
-  draw(g: Gfx, X: (x: number, y: number) => number, Y: (x: number, y: number) => number, m: Match, k: number) {
+  /** `k`: how far between the last two ticks. With reduced motion they only light up and fade. */
+  draw(g: Gfx, m: Match, k: number) {
     const color = (rally: number) => COLORS[rally % COLORS.length]
     // The light has their colour.
-    m.lamps(null, k).forEach(({ x, y, a, near, rally }) => { if (rally !== undefined) g.disc(X(x, y), Y(x, y), 0.001, color(rally), 0.2 * a, 1.1 / Math.sqrt(near), 0.8) })
-    const hits = m.shells.map(({ x, y, r, rally, at }): Firework => ({ x, y, r, c: color(rally), a: 1.1, rays: Math.round(12 + r * 36), turn: rally * 1.9, t: (m.tick + k - 1 - at) * TICK, life: 1.1 + r, heart: true }))
+    m.lamps(null, k).forEach(({ x, y, a, near, rally }) => { if (rally !== undefined) g.court.disc(x, y, 0.001, color(rally), 0.2 * a, 1.1 / Math.sqrt(near), 0.8) })
+    const hits = m.shells.map(({ x, y, r, rally, at }): Firework => ({ ...burst(r), x, y, c: color(rally), a: 1.1, turn: rally * 1.9, t: (m.tick + k - 1 - at) * TICK, life: 1.1 + r, heart: true }))
     for (const f of [...hits, ...this.list]) {
       if (f.t < 0 || f.t > f.life) continue
       const k = f.t / f.life
-      const still = !!calm?.matches
-      const open = still ? 0.85 : 1 - (1 - k) ** 3
-      const a = f.a * (still ? ease(clamp(k * 4)) : 1) * (1 - k) ** 1.3
-      const tail = still ? 0.5 : 0.75 * k
-      const fall = still ? 0 : 0.09 * k * k
-      const x = X(f.x, f.y)
-      const y = Y(f.x, f.y)
+      const [open, tail, fall] = still() ? [0.85, 0.5, 0] : [1 - (1 - k) ** 3, 0.75 * k, 0.09 * k * k]
+      const a = f.a * (still() ? ease(clamp(k * 4)) : 1) * (1 - k) ** 1.3
+      const [x, y] = g.at(f.x, f.y)
       for (let i = 0; i < f.rays; i++) {
-        const angle = f.turn + (i * TAU) / f.rays
-        const r = f.r * open * (i % 2 ? 1 : 0.72)
-        const u = Math.cos(angle) * r
-        const v = Math.sin(angle) * r
-        const x1 = x + u
-        const y1 = y + v + fall
-        g.line(x + u * tail, y + v * tail + fall * tail, x1, y1, f.heart ? 0.0024 : 0.0016, f.c, a * 0.7)
-        if (f.heart && i % 3 === 0) g.disc(x + u * 0.45, y + v * 0.45 + fall * 0.5, 0.0034, GOLD, a, 0.02, 0.6)
-        g.disc(x1, y1, 0.0032, mix(f.c, [1, 1, 1], 0.4), a, 0.018, 0.5)
+        const [u, v] = polar(x, y, f.turn + (i * TAU) / f.rays, f.r * open * (i % 2 ? 1 : 0.72))
+        g.line(lerp(x, u, tail), lerp(y, v + fall, tail), u, v + fall, f.heart ? 0.0024 : 0.0016, f.c, a * 0.7)
+        if (f.heart && i % 3 === 0) g.disc(lerp(x, u, 0.45), lerp(y, v, 0.45) + fall * 0.5, 0.0034, GOLD, a, 0.02, 0.6)
+        g.disc(u, v + fall, 0.0032, mix(f.c, WHITE, 0.4), a, 0.018, 0.5)
       }
     }
   }

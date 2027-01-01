@@ -24,8 +24,8 @@ function after(rally: number, { hits = 1, ticks = 18, flip = false, y = 0 } = {}
 function seen(m: Match, f = new Fireworks()) {
   const xs: number[] = []
   let shapes = 0
-  const g = { line: (x: number) => { shapes++; xs.push(x) }, disc: (x: number) => { shapes++; xs.push(x) } }
-  f.draw(g as unknown as Gfx, (x) => x, (_, y) => y, m, 1)
+  const see = (x: number) => { shapes++; xs.push(x) }
+  f.draw({ line: see, disc: see, court: { disc: see }, at: (x: number, y: number) => [x, y] } as unknown as Gfx, m, 1)
   return { shapes, width: xs.length ? Math.max(...xs) - Math.min(...xs) : 0 }
 }
 const middle = (m: Match) => lightOn(m.lamps(), 0, 0)
