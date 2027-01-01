@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest'
 import { alike, leaves, opens, stands, waits, type Lobby, type Stage } from '../src/play/lobbies'
 
-const unranked: Lobby = { way: 'host', rules: '' }
-const friend: Lobby = { way: 'private', rules: '' }
-const ranked: Lobby = { way: 'rank', rules: '' }
-const custom: Lobby = { way: 'host', rules: 'points:3' }
-const weekly: Lobby = { way: 'host', rules: 'light:ball', mode: 'weekly', week: 1, name: 'Midnight' }
+const unranked: Lobby = { way: 'host', custom: '' }
+const friend: Lobby = { way: 'private', custom: '' }
+const ranked: Lobby = { way: 'rank', custom: '' }
+const custom: Lobby = { way: 'host', custom: 'points:3' }
+const weekly: Lobby = { way: 'host', custom: 'light:ball', mode: 'weekly', week: 1, name: 'Midnight' }
 const holiday: Lobby = { ...weekly, mode: 'holiday', week: undefined }
 
 it.each([
@@ -38,6 +38,6 @@ it.each<[Stage, Lobby, string, string]>([
 it('takes another lobby for another kind of game, but not to invite a friend', () => {
   expect(alike(unranked, friend)).toBe(true)
   for (const other of [ranked, custom, weekly]) expect(alike(unranked, other)).toBe(false)
-  expect(alike(custom, { ...custom, rules: 'points:5' })).toBe(false)
+  expect(alike(custom, { ...custom, custom: 'points:5' })).toBe(false)
   for (const other of [{ ...weekly, mode: undefined }, { ...weekly, week: 2 }, holiday]) expect(alike(weekly, other)).toBe(false)
 })
