@@ -6,6 +6,7 @@
  * still holds.
  */
 import { blank } from './core/saved'
+import { bothOf, DEVICE, deviceOf } from './play/device'
 import { combined, given, joined } from './play/keeper'
 
 export interface Move {
@@ -42,7 +43,7 @@ const NAMED = `${GUEST}.named`
 /** How long a new player waits for the old address before the game opens without it, in ms. */
 const PATIENCE = 2500
 /** A guest's things, those of each account, what is set for this device, and count.js's note that somebody doesn't want to be counted. The rest can be loaded again. */
-const goes = (key: string) => /^(opposition(:.+|-device)?|uncounted)$/.test(key)
+const goes = (key: string) => /^(opposition(:.+|-device|-settings)?|uncounted)$/.test(key)
 
 /** The end of a link that takes along what is kept here. `hash` is what the link ended with already. */
 export function pack(box: Storage, hash = ''): string {
@@ -79,7 +80,14 @@ export function take({ from, done, trust }: Move, hash: string, referrer: string
   }
   try {
     put(done, '1')
+    // Whoever is signed in here has settings here already.
+    if (box.getItem(WHO) === null && Object.keys(saves).length) {
+      const save = saves[GUEST] ?? Object.entries(saves).find(([key]) => key.startsWith(ACCOUNT))?.[1]
+      const there = deviceOf({ getItem: (key) => (key === GUEST ? save : saves[key]) ?? null })
+      put(DEVICE, JSON.stringify(bothOf(deviceOf(box), there)))
+    }
     for (const [key, value] of Object.entries(saves)) {
+      if (key === DEVICE) continue
       const kept = box.getItem(key)
       const own = ACCOUNT + box.getItem(WHO)
       const account = box.getItem(own)

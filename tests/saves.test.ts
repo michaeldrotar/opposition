@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import { LEVELS } from '../src/core/bots'
-import { blank, changesFrom, type Changes } from '../src/core/saved'
+import { blank, changesFrom, progressOf, SETTINGS, type Changes } from '../src/core/saved'
 import { given, Keeper, type Sync } from '../src/play/keeper'
 import { database } from './convex'
 
@@ -56,10 +56,11 @@ function open(browser = box()) {
 /** Wait until it has nothing left to send or can't. */
 const settled = (keeper: Keeper) => vi.waitFor(() => { if ((keeper as unknown as { busy: boolean }).busy) throw new Error('Busy') }, { timeout: 5000, interval: 5 })
 const wins = (level: number, n = 1) => LEVELS.map((_, i) => (i === level ? n : 0))
-const stored = async () => Object.fromEntries((await db.run((ctx) => ctx.db.query('saves').collect())).map(({ user, saved }) => [user, saved]))
+const stored = async () => Object.fromEntries((await db.run((ctx) => ctx.db.query('saves').collect())).map(({ user, saved }) => [user, progressOf(saved)]))
 
 describe('the database', () => {
-  const send = (changes: Changes, id = 'one') => db.withIdentity({ subject: 'ada' }).mutation(api.saves.sync, { user: 'ada', batch: { id, changes } })
+  const ask = (what: object = {}) => db.withIdentity({ subject: 'ada' }).mutation(api.saves.sync, { user: 'ada', ...what })
+  const send = async (changes: Changes, id = 'one') => progressOf((await ask({ batch: { id, changes } }))!)
   it('does nothing for somebody else, or for nobody', async () => {
     const what: Parameters<Sync>[0] = { user: 'ada', batch: { id: 'one', changes: { won: wins(1) } } }
     expect(await db.withIdentity({ subject: 'bo' }).mutation(api.saves.sync, what)).toBeNull()
@@ -78,7 +79,7 @@ describe('the database', () => {
   })
   it('takes the rest of a batch that has values of the wrong kind', async () => {
     await send({ name: 'Red Otter', won: wins(1) })
-    const odd = { sound: 'yes', level: '3', taught: 'all', star: ['ball:60', 7, null], won: [1, null, 'x'], lost: {}, cosmetics: { corona: 'on', rose: true }, crowns: 5 }
+    const odd = { level: '3', taught: 'all', star: ['ball:60', 7, null], won: [1, null, 'x'], lost: {}, cosmetics: { corona: 'on', rose: true }, crowns: 5 }
     expect(await send(odd as unknown as Changes, 'two')).toEqual({ ...blank(), name: 'Red Otter', favorites: ['ball:60'], won: LEVELS.map((_, i) => [1, 1][i] ?? 0), cosmetics: { rose: true } })
     expect(await send('nothing' as Changes, 'three')).toMatchObject({ won: LEVELS.map((_, i) => [1, 1][i] ?? 0) })
   })
@@ -140,15 +141,15 @@ describe('somebody without an account', () => {
   it('keeps everything in the browser and asks for nothing', () => {
     const guest = open()
     guest.win(2)
-    guest.set({ sound: false, cosmetics: { corona: true } })
+    guest.set({ level: 2, cosmetics: { corona: true } })
     vi.advanceTimersByTime(60_000)
     expect(guest.net.calls).toBe(0)
-    expect(open(guest.browser).saved).toMatchObject({ sound: false, won: wins(2), cosmetics: { corona: true } })
+    expect(open(guest.browser).saved).toMatchObject({ level: 2, won: wins(2), cosmetics: { corona: true } })
   })
   it('takes everything along to a new account', async () => {
     const guest = open()
     guest.win(2)
-    guest.set({ name: 'Red Otter', sound: false, level: 2, lost: wins(3, 4), taught: ['move'], favorites: ['ball:60'], recent: ['ball:80'], cosmetics: { corona: false } })
+    guest.set({ name: 'Red Otter', level: 2, lost: wins(3, 4), taught: ['move'], favorites: ['ball:60'], recent: ['ball:80'], cosmetics: { corona: false } })
     const all = structuredClone(guest.saved)
     await guest.signIn('ada')
     const other = open()
@@ -158,21 +159,35 @@ describe('somebody without an account', () => {
   it('adds to an account, which wins where only one can stay', async () => {
     const [first, second] = [open(), open()]
     const recent = (...points: number[]) => points.map((n) => `points:${n}`)
-    first.set({ name: 'Red Otter', sound: false, favorites: ['ball:60'], recent: recent(3, 4, 5, 6, 8, 9), won: wins(2), cosmetics: { corona: false } })
+    first.set({ name: 'Red Otter', level: 1, favorites: ['ball:60'], recent: recent(3, 4, 5, 6, 8, 9), won: wins(2), cosmetics: { corona: false } })
     await first.signIn('ada')
-    second.set({ name: 'Blue Panda', rumble: false, favorites: ['ball:80'], recent: recent(10, 11, 12, 13, 14, 15), taught: ['spin'], won: wins(2), cosmetics: { corona: true, aurora: true } })
+    second.set({ name: 'Blue Panda', level: 2, favorites: ['ball:80'], recent: recent(10, 11, 12, 13, 14, 15), taught: ['spin'], won: wins(2), cosmetics: { corona: true, aurora: true } })
     await second.signIn('ada')
-    expect(second.saved).toMatchObject({ name: 'Red Otter', sound: false, rumble: true, favorites: ['ball:60', 'ball:80'], taught: ['spin'], won: wins(2, 2), cosmetics: { corona: false, aurora: true } })
+    expect(second.saved).toMatchObject({ name: 'Red Otter', level: 1, favorites: ['ball:60', 'ball:80'], taught: ['spin'], won: wins(2, 2), cosmetics: { corona: false, aurora: true } })
     expect(second.saved.recent.slice(0, 6)).toEqual(first.saved.recent.slice(0, 6))
     expect(second.saved.recent).toHaveLength(10)
   })
+  it('has what they did after signing out added to the account the next time, as often as that happens', async () => {
+    const page = open()
+    await page.signIn('ada')
+    for (const [n, favorite, reward] of [[1, 'ball:60', 'corona'], [2, 'ball:80', 'rose'], [3, 'ball:135', 'aurora']] as const) {
+      page.signOut()
+      expect(page.saved).toMatchObject({ favorites: [], won: wins(-1), cosmetics: {} })
+      page.win(2)
+      page.set({ lost: wins(4), favorites: [favorite], cosmetics: { [reward]: true } })
+      await page.signIn('ada')
+      for (const saved of [page.saved, (await stored()).ada]) expect(saved).toMatchObject({ won: wins(2, n), lost: wins(4, n) })
+    }
+    expect(page.saved.favorites.toSorted()).toEqual(['ball:135', 'ball:60', 'ball:80'])
+    expect(page.saved.cosmetics).toEqual({ corona: true, rose: true, aurora: true })
+  })
   it('takes everything along from before the game had some AI, or with something of the wrong kind', async () => {
     const guest = open()
-    guest.browser.setItem('opposition', JSON.stringify({ ...blank(), sound: 'yes', rumble: false, won: [0, 3] }))
+    guest.browser.setItem('opposition', JSON.stringify({ ...blank(), level: 'high', taught: ['move'], won: [0, 3] }))
     const back = open(guest.browser)
     back.win(6)
     await back.signIn('ada')
-    expect((await stored()).ada).toMatchObject({ sound: true, rumble: false, won: [0, 3, 0, 0, 0, 0, 1] })
+    expect((await stored()).ada).toMatchObject({ level: 0, taught: ['move'], won: [0, 3, 0, 0, 0, 0, 1] })
   })
   it('loses nothing if the browser is full when they sign in', async () => {
     const guest = open()
@@ -211,13 +226,13 @@ describe('somebody with an account', () => {
     await desk.signIn('ada')
     phone.set({ name: 'Red Otter', favorites: ['ball:60'], cosmetics: { rose: true } })
     phone.win(3)
-    desk.set({ rumble: false, favorites: ['ball:80'], cosmetics: { corona: true } })
+    desk.set({ level: 3, favorites: ['ball:80'], cosmetics: { corona: true } })
     desk.win(3)
     await phone.sync()
     await desk.sync()
     await phone.sync()
     expect(desk.saved).toEqual(phone.saved)
-    expect(desk.saved).toMatchObject({ name: 'Red Otter', rumble: false, won: wins(3, 2), cosmetics: { corona: true, rose: true } })
+    expect(desk.saved).toMatchObject({ name: 'Red Otter', level: 3, won: wins(3, 2), cosmetics: { corona: true, rose: true } })
     expect([...desk.saved.favorites].sort()).toEqual(['ball:60', 'ball:80'])
     desk.set({ favorites: [], cosmetics: { corona: false, rose: true } })
     await desk.sync()
@@ -247,26 +262,29 @@ describe('somebody with an account', () => {
     player.signOut()
     expect(player.saved).not.toHaveProperty('trail')
   })
-  it('has the usual way of a setting that is newer than what was kept, without undoing it elsewhere', async () => {
-    const [old, desk] = [open(), open()]
-    await old.signIn('ada')
-    const [key, kept] = ['opposition:ada', JSON.parse(old.browser.getItem('opposition:ada')!)]
-    for (const saved of [kept.saved, kept.base]) delete saved.followMouse
-    old.browser.setItem(key, JSON.stringify(kept))
-    await db.run(async (ctx) => { const { _id, saved: { followMouse, ...saved } } = (await ctx.db.query('saves').first())!; await ctx.db.patch(_id, { saved }) })
-    await desk.signIn('ada')
-    expect(desk.saved.followMouse).toBe(true)
-    desk.set({ followMouse: false })
-    await desk.sync()
-    const back = open(old.browser)
-    expect(back.saved.followMouse).toBe(true)
-    await back.signIn('ada')
-    expect(back.saved.followMouse).toBe(false)
+  it('never hears of the settings of a device, while versions from before that still send them and get them back', async () => {
+    const before = { sound: false, rumble: false, followMouse: false }
+    const ask = (what: object = {}) => db.withIdentity({ subject: 'ada' }).mutation(api.saves.sync, { user: 'ada', ...what })
+    // A page that still has what the older version kept, and couldn't send all of.
+    const page = open(box({ 'opposition-player': 'ada', 'opposition:ada': JSON.stringify({ saved: { ...blank(), ...before }, base: { ...blank(), ...SETTINGS }, queue: [{ id: 'old', changes: { rumble: false } }] }) }))
+    await page.signIn('ada')
+    page.win(0)
+    await page.sync()
+    expect(await ask()).toMatchObject({ ...SETTINGS, rumble: false, won: wins(0) })
+    const other = { ...SETTINGS, stopOnLift: true, rumble: false }
+    expect(await ask({ batch: { id: 'two', changes: { stopOnLift: true, sound: 'loud', toString: true } } })).toMatchObject(other)
+    const [{ saved }] = await db.run((ctx) => ctx.db.query('saves').collect())
+    expect(Object.keys(saved).toSorted()).toEqual(Object.keys({ ...blank(), ...SETTINGS }).toSorted())
+    // What an older version brings from a guest gives way to the account.
+    expect(await ask({ batch: { id: 'three', guest: true, changes: { rumble: true, won: wins(0) } } })).toMatchObject({ ...other, won: wins(0, 2) })
+    await page.sync()
+    expect(page.saved).toMatchObject({ ...before, won: wins(0, 2) })
+    expect(page.net.calls).toBe(3)
   })
   it('saves everything else if something in the browser is of the wrong kind, and leaves that as it was', async () => {
     const page = open()
     await page.signIn('ada')
-    page.set({ name: 'Red Otter', sound: false, favorites: ['ball:60'] })
+    page.set({ name: 'Red Otter', level: 3, favorites: ['ball:60'] })
     page.win(1)
     await page.sync()
     page.net.up = false
@@ -274,24 +292,24 @@ describe('somebody with an account', () => {
     await page.sync()
     page.win(2)
     const [key, kept] = ['opposition:ada', JSON.parse(page.browser.getItem('opposition:ada')!)]
-    Object.assign(kept.saved, { name: 5, sound: 'yes', favorites: 'all', won: [null, 'x', 2], lost: null, cosmetics: 1 })
-    Object.assign(kept.queue[0].changes, { sound: 'yes', level: {} })
+    Object.assign(kept.saved, { name: 5, level: 'high', favorites: 'all', won: [null, 'x', 2], lost: null, cosmetics: 1 })
+    Object.assign(kept.queue[0].changes, { level: {} })
     page.browser.setItem(key, JSON.stringify(kept))
     const back = open(page.browser)
     await back.signIn('ada')
     await back.sync()
-    for (const saved of [back.saved, (await stored()).ada]) expect(saved).toMatchObject({ name: 'Red Otter', sound: false, favorites: ['ball:60'], won: [0, 1, 2, 0, 0, 0, 0], cosmetics: {} })
+    for (const saved of [back.saved, (await stored()).ada]) expect(saved).toMatchObject({ name: 'Red Otter', level: 3, favorites: ['ball:60'], won: [0, 1, 2, 0, 0, 0, 0], cosmetics: {} })
   })
   it('sends changes together after a pause', async () => {
     const page = open()
     await page.signIn('ada')
     const { calls } = page.net
     page.win(0)
-    for (const sound of [false, true, false]) { page.set({ sound }); vi.advanceTimersByTime(10_000) }
+    for (const level of [3, 1, 2]) { page.set({ level }); vi.advanceTimersByTime(10_000) }
     expect(page.net.calls).toBe(calls)
     vi.advanceTimersByTime(30_000)
     await settled(page.keeper)
-    expect((await stored()).ada).toMatchObject({ sound: false, won: wins(0) })
+    expect((await stored()).ada).toMatchObject({ level: 2, won: wins(0) })
     vi.advanceTimersByTime(600_000)
     await settled(page.keeper)
     expect(page.net.calls - calls).toBe(1)
@@ -341,15 +359,15 @@ describe('somebody with an account', () => {
     await desk.signIn('ada')
     phone.net.deaf = true
     phone.win(0)
-    phone.set({ sound: false })
+    phone.set({ level: 1 })
     await phone.sync()
     await desk.sync()
     desk.win(1)
-    desk.set({ sound: true })
+    desk.set({ level: 2 })
     await desk.sync()
     phone.net.deaf = false
     await phone.sync()
-    expect(phone.saved).toMatchObject({ sound: true, won: [1, 1, 0, 0, 0, 0, 0] })
+    expect(phone.saved).toMatchObject({ level: 2, won: [1, 1, 0, 0, 0, 0, 0] })
     expect(phone.saved).toEqual((await stored()).ada)
   })
   it('is told whether everything is saved', async () => {
@@ -416,15 +434,15 @@ describe('somebody with an account', () => {
   it('keeps what they change while an answer is on its way', async () => {
     const page = open()
     await page.signIn('ada')
-    page.set({ sound: false })
+    page.set({ level: 2 })
     page.win(0)
     const sent = page.keeper.sync()
-    page.set({ rumble: false })
+    page.set({ name: 'Red Otter' })
     page.win(0)
     await sent
-    expect(page.saved).toMatchObject({ sound: false, rumble: false, won: wins(0, 2) })
+    expect(page.saved).toMatchObject({ level: 2, name: 'Red Otter', won: wins(0, 2) })
     await page.sync()
-    expect((await stored()).ada).toMatchObject({ sound: false, rumble: false, won: wins(0, 2) })
+    expect((await stored()).ada).toMatchObject({ level: 2, name: 'Red Otter', won: wins(0, 2) })
   })
   it('signs out on every open page', async () => {
     const page = open()
@@ -442,20 +460,20 @@ describe('somebody with an account', () => {
 describe('two devices without a connection', () => {
   /** What each has done as a guest, or with an account since the connection was lost. */
   const did = {
-    phone: (page: ReturnType<typeof open>) => { page.win(3); page.set({ name: 'Red Otter', sound: false, favorites: ['ball:60'], recent: ['ball:135'], cosmetics: { rose: true } }) },
-    desk: (page: ReturnType<typeof open>) => { page.win(3); page.win(1); page.set({ name: 'Blue Panda', rumble: false, favorites: ['ball:80'], recent: ['ball:165'], cosmetics: { corona: true } }) },
+    phone: (page: ReturnType<typeof open>) => { page.win(3); page.set({ name: 'Red Otter', level: 1, favorites: ['ball:60'], recent: ['ball:135'], cosmetics: { rose: true } }) },
+    desk: (page: ReturnType<typeof open>) => { page.win(3); page.win(1); page.set({ name: 'Blue Panda', level: 2, favorites: ['ball:80'], recent: ['ball:165'], cosmetics: { corona: true } }) },
   }
   const everything = { won: [0, 1, 0, 2, 0, 0, 0], cosmetics: { corona: true, rose: true } }
   const lists = ({ favorites, recent }: { favorites: string[]; recent: string[] }) => [[...favorites].sort(), [...recent].sort()]
 
-  it.each([['phone', 'desk', { name: 'Red Otter', sound: false, rumble: true }], ['desk', 'phone', { name: 'Blue Panda', sound: true, rumble: false }]] as const)('have the results, rewards and games of both guests once they sign in, and the settings of the %s, which was first', async (first, second, settings) => {
+  it.each([['phone', 'desk', { name: 'Red Otter', level: 1 }], ['desk', 'phone', { name: 'Blue Panda', level: 2 }]] as const)('have the results, rewards and games of both guests once they sign in, and the name and AI of the %s, which was first', async (first, second, own) => {
     const pages = { phone: open(), desk: open() }
     for (const which of ['phone', 'desk'] as const) did[which](pages[which])
     await pages[first].signIn('ada')
     await pages[second].signIn('ada')
     await pages[first].sync()
     for (const { saved } of Object.values(pages)) {
-      expect(saved).toMatchObject({ ...everything, ...settings })
+      expect(saved).toMatchObject({ ...everything, ...own })
       expect(lists(saved)).toEqual([['ball:60', 'ball:80'], ['ball:135', 'ball:165']])
     }
     expect((await stored()).ada).toEqual(pages.phone.saved)
@@ -477,7 +495,7 @@ describe('two devices without a connection', () => {
       await page.sync()
     }
     for (const { saved } of Object.values(pages)) {
-      expect(saved).toMatchObject({ ...everything, won: [0, 1, 0, 2, 0, 0, 2], sound: false, rumble: false, name })
+      expect(saved).toMatchObject({ ...everything, won: [0, 1, 0, 2, 0, 0, 2], name })
       expect(lists(saved)).toEqual([['ball:60', 'ball:80'], ['ball:135', 'ball:165']])
     }
     expect((await stored()).ada).toEqual(pages.phone.saved)

@@ -14,7 +14,7 @@ import { Match, SHOTS, Tape, TICK, type MatchEvent, type ShotKind } from '../cor
 import { COSMETICS, HOLIDAYS, holidayOf, titleOf, type Cosmetic } from '../core/holidays'
 import { clock } from '../net/clock'
 import { PAUSES, type Ask, type Duel } from '../net/duel'
-import { account, followAccount, signIn } from '../net/account'
+import { account, followAccount, lookAgain, signIn } from '../net/account'
 import { catchUp, followHolidays, holidaysOn, holidaysPending } from '../net/holidays'
 import { canMeet, check, dropCode, findGame, followGames, followInvitation, followReach, reached, syncSaves } from '../net/lobby'
 import { colorOf, isName, randomName } from '../net/names'
@@ -31,7 +31,7 @@ import { earns, holidayButtons, holidayScreen, onNow, prize } from './holidays'
 import { icon, PAUSE, PLAY } from './icons'
 import { Keeper, storage } from './keeper'
 import { Details } from './details'
-import { deviceOf, keepDevice, type Device } from './device'
+import { DEVICE, deviceOf, keepDevice, type Device } from './device'
 import { filterForm, fits, sift, siftedBy } from './filter'
 import { alike, leaves, named, opens, stands, waits, type Lobby, type Stage } from './lobbies'
 import { opponents } from './opponents'
@@ -64,6 +64,8 @@ const say = (el: Element, text: string) => { if (el.textContent !== text) el.tex
 const news = { on: () => {}, left: () => {}, told: () => {} }
 const box = storage()
 const device = deviceOf(box)
+// From now on it stays as it is, whoever signs in.
+keepDevice(box, device)
 const keeper = new Keeper(box, syncSaves, () => news.on(), () => news.left(), () => news.told())
 const { saved } = keeper
 const save = () => keeper.save()
@@ -219,7 +221,7 @@ function start() {
     lost: () => { if (mode === 'play' && ending <= 0 && (online?.duel?.canPause ?? true)) hold() },
   })
   const details = new Details($('sheet'), $('details'))
-  const desk = () => (saved.followMouse ? CONTROLS.desk : [['Move', 'Arrow keys'], ...CONTROLS.desk.slice(1)]) as typeof CONTROLS.desk
+  const desk = () => (device.followMouse ? CONTROLS.desk : [['Move', 'Arrow keys'], ...CONTROLS.desk.slice(1)]) as typeof CONTROLS.desk
   /** The controls for what is in use, wherever they are listed. */
   const controls = (touch = hands.means === 'touch') => list(hands.means === 'pad' ? [...pad.controls().pad, ...pad.controls().menu] : touch ? CONTROLS.touch : [...desk(), ['Details', 'I']])
   /** Whether the focus is what the player goes by, instead of a pointer. */
@@ -403,14 +405,16 @@ function start() {
   }
   const settings = () => {
     const touch = touchy()
+    // Somebody who signed in elsewhere has an account here too, once it can be reached.
+    const where = account === 'away' && keeper.state === 'browser' ? 'late' : keeper.state
     return card('Settings', `${standing()}
-      <p class="note">${KEPT[box instanceof Storage || !['browser', 'late'].includes(keeper.state) ? keeper.state : 'nowhere']}</p>
-      ${touch ? choice('stopOnLift', 'When you lift your finger, the paddle', saved.stopOnLift, '', [['Keeps going', false], ['Stops', true]]) + choice('burstLeft', 'Boost button', saved.burstLeft, '', [['Left', true], ['Right', false]]) : ''}
-      ${mousy() ? choice('followMouse', 'Paddle follows the mouse', saved.followMouse) : ''}
-      ${choice('sound', 'Sound', saved.sound)}
+      <p class="note">${KEPT[box instanceof Storage || !['browser', 'late'].includes(where) ? where : 'nowhere']}</p>
+      ${touch ? choice('stopOnLift', 'When you lift your finger, the paddle', device.stopOnLift, '', [['Keeps going', false], ['Stops', true]]) + choice('burstLeft', 'Boost button', device.burstLeft, '', [['Left', true], ['Right', false]]) : ''}
+      ${mousy() ? choice('followMouse', 'Paddle follows the mouse', device.followMouse) : ''}
+      ${choice('sound', 'Sound', device.sound)}
       ${choice('heard', 'Play sound in background', device.heard, 'Keeps the sound on while you use another window.')}
       ${choice('limit', 'Limit frame rate in background', device.limit, 'Draws 30 frames a second while you use another window. Saves battery.')}
-      ${pad.rumbles ? choice('rumble', 'Controller vibration', saved.rumble) : ''}
+      ${pad.rumbles ? choice('rumble', 'Controller vibration', device.rumble) : ''}
       ${(Object.keys(COSMETICS) as Cosmetic[]).filter((c) => c in saved.cosmetics).map((c) => choice(c, `${COSMETICS[c].name}. ${COSMETICS[c].about}`, !!saved.cosmetics[c])).join('')}
       ${canMeet && !online ? `<h3>Your name online</h3><p class="name">${dot(saved.name)}<b>${saved.name}</b> ${button('rename', 'New name')}</p>` : ''}
       <h3>Controls</h3>
@@ -426,23 +430,25 @@ function start() {
   }
   const SPENT = `You’ve used your ${PAUSES} pauses for this match.`
   const pausesLeft = ({ pauses }: Duel) => `You have ${pauses || 'no'} ${pauses === 1 ? 'pause' : 'pauses'} left in this match.`
-  /** Change a setting, use it at once and keep it. */
+  /** Change something of the player's, use it at once and keep it. */
   function set(change: Partial<Saved>) {
     Object.assign(saved, change)
     save()
-    hands.follow(saved.followMouse)
-    hands.stopOnLift = saved.stopOnLift
     court.wears = saved.cosmetics
-    document.body.classList.toggle('lefty', saved.burstLeft)
-    document.body.classList.toggle('unfollowed', !saved.followMouse)
-    hush()
     paint()
   }
-  /** The same for what only this device keeps. */
+  /** The same for a setting, which only this device keeps. */
   function setDevice(change: Partial<Device>) {
     keepDevice(box, Object.assign(device, change))
-    sound.follow()
+    useDevice()
     paint()
+  }
+  function useDevice() {
+    hands.follow(device.followMouse)
+    hands.stopOnLift = device.stopOnLift
+    document.body.classList.toggle('lefty', device.burstLeft)
+    document.body.classList.toggle('unfollowed', !device.followMouse)
+    hush()
   }
   function wear(cosmetic: Cosmetic, on: boolean) {
     set({ cosmetics: { ...saved.cosmetics, [cosmetic]: on } })
@@ -450,11 +456,14 @@ function start() {
   /** A choice in the settings was made. */
   function flip(key: string, on: boolean) {
     if (key in COSMETICS) wear(key as Cosmetic, on)
-    else if (key in device) setDevice({ [key]: on })
-    else set({ [key]: on })
+    else setDevice({ [key]: on })
     if (on && key === 'rumble') pad.rumble()
     if (on && key === 'firework') court.celebrate()
   }
+  /** Whether somebody has an account that what they do doesn't get to right now. */
+  const apart = () => canMeet && (!!keeper.user || account === 'away') && (!reached || account === 'away' || keeper.stuck)
+  /** What becomes of their progress then. */
+  const trouble = () => box instanceof Storage && keeper.state !== 'nowhere' ? 'Can’t reach your account. Your progress is safe on this device and goes there by itself.' : 'Your progress can’t be saved right now. Keep this page open until your account can be reached.'
   /** The links below the start screen. All of them leave the game or take a connection, so without one that is said in their place. */
   const links = () => canMeet && !reached ? 'You’re not connected. You can still play against AIs, and online play comes back by itself.'
     : `${canMeet ? '<a href="/leaderboard" data-goal="open the leaderboard">Leaderboard</a><button data-do="code" class="link">Enter a code</button>' : ''}${account !== 'out' ? `<a href="${ACCOUNT_PAGE}" data-goal="open your account">Account</a>` : ''}<a href="/" data-goal="open the front page">About</a>`
@@ -462,7 +471,7 @@ function start() {
   const home = () => holidaysPending() ? '' : `
     <section class="card menu">
       <h1>Parallax Duel</h1>
-      <p>One ball, two paddles, first to 7.</p>
+      <p${keeper.user ? ' class="known"' : ''} role="status">${apart() ? `<small>${trouble()}</small>` : 'One ball, two paddles, first to 7.'}</p>
       <div class="ways">${holidayButtons()}
         <button data-do="versus" data-first>${ICON.versus}<b>Versus</b><small>${canMeet ? 'Ranked, unranked, a friend or an AI' : `${MANY[0].toUpperCase()}${MANY.slice(1)} AI rivals, from ${FIRST} to ${LAST}`}</small></button>
         <button data-do="weekly">${ICON.week}<b>Weekly challenge</b><small>${teaser()}</small></button>
@@ -1233,13 +1242,13 @@ function start() {
   $('stop').onclick = () => { if (mode === 'play') hold(); else if (mode === 'pause') does.resume(); $('stop').blur() }
   $('boost').addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'play') hands.boost() })
   const hush = () => {
-    sound.turn(saved.sound)
-    $('mute').innerHTML = saved.sound ? ICON.sound : ICON.mute
-    $('mute').setAttribute('aria-label', saved.sound ? 'Mute' : 'Unmute')
-    $('mute').title = `${saved.sound ? 'Mute' : 'Unmute'} (M)`
+    sound.turn(device.sound)
+    $('mute').innerHTML = device.sound ? ICON.sound : ICON.mute
+    $('mute').setAttribute('aria-label', device.sound ? 'Mute' : 'Unmute')
+    $('mute').title = `${device.sound ? 'Mute' : 'Unmute'} (M)`
   }
   $('gear').onclick = () => (inSettings ? goBack : does.settings)()
-  $('mute').onclick = () => { set({ sound: !saved.sound }); $('mute').blur() }
+  $('mute').onclick = () => { setDevice({ sound: !device.sound }); $('mute').blur() }
 
   const WAYS: Record<string, Step> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' }
   const escape = () => { if (mode === 'pause' && !inSettings) does.resume(); else goBack() }
@@ -1273,7 +1282,7 @@ function start() {
   let seen = false
   const total = () => Object.values(shots).reduce((a, b) => a + b, 0)
   function lesson() {
-    const means = hands.means === 'mouse' && !saved.followMouse ? 'keys' : hands.means
+    const means = hands.means === 'mouse' && !device.followMouse ? 'keys' : hands.means
     const words = ({ say }: (typeof LESSONS)[number]) => (typeof say === 'string' ? say : say[means])
     const tired = LESSONS[4]
     if (tired.when()) return words(tired)
@@ -1315,7 +1324,7 @@ function start() {
     }
     const upright = h > w
     const aside = touch && !upright ? 104 : 0
-    gfx.free = { left: saved.burstLeft ? aside : 0, top: 52, right: w - (saved.burstLeft ? 0 : aside), bottom: h - (touch && upright ? 128 : 44) }
+    gfx.free = { left: device.burstLeft ? aside : 0, top: 52, right: w - (device.burstLeft ? 0 : aside), bottom: h - (touch && upright ? 128 : 44) }
   }
 
   /** One tick of whatever is going on. */
@@ -1348,7 +1357,7 @@ function start() {
     for (const e of events) {
       if (e.type === 'hit' && !e.who) {
         shots[e.kind] = (shots[e.kind] ?? 0) + 1
-        if (mode === 'play' && saved.rumble) pad.rumble()
+        if (mode === 'play' && device.rumble) pad.rumble()
       }
       if (e.type === 'boost' && !e.who) boosts++
       if (e.type === 'mote') seen = true
@@ -1438,7 +1447,15 @@ function start() {
     gfx.end()
   }, { full: () => !inMenu(), limit: () => device.limit })
 
+  useDevice()
   set({})
+  // Another page of the game has changed a setting.
+  addEventListener('storage', ({ key }) => {
+    if (key !== DEVICE) return
+    Object.assign(device, deviceOf(box))
+    useDevice()
+    paint()
+  })
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true)
   const away = () => {
     // An online match stops only for a pause.
@@ -1471,9 +1488,12 @@ function start() {
       // The screen of a holiday goes on showing what it earns.
       if (mode === 'holiday') court.wears = wears
     }
-    news.told = () => { if (inSettings) paint() }
+    news.told = () => { if (inSettings || mode === 'home') paint() }
     news.left = () => { if (mode === 'custom') adopt(''); else remember('') }
-    addEventListener('storage', ({ key }) => keeper.changed(key))
+    addEventListener('storage', ({ key }) => {
+      keeper.changed(key)
+      if (keeper.user) lookAgain()
+    })
     addEventListener('online', () => keeper.back())
     followReach(() => {
       stranded ||= !reached
