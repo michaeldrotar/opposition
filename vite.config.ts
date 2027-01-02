@@ -1,3 +1,4 @@
+import { studio } from 'stay-put-games/local'
 import { offline } from 'stubworks/offline'
 import { defineConfig, type Plugin } from 'vite'
 import { fill } from './src/site/fill'
@@ -14,7 +15,7 @@ function rewrite(req: { url?: string }, _res: unknown, next: () => void) {
 }
 
 export default defineConfig({
-  plugins: [cleanUrls, { name: 'fill', transformIndexHtml: fill }, offline({ pages: { '/play': 'play/index.html' } })],
+  plugins: [studio(), cleanUrls, { name: 'fill', transformIndexHtml: fill }, offline({ pages: { '/play': 'play/index.html' } })],
   build: {
     target: 'es2022',
     rollupOptions: { input: ['index.html', 'play/index.html', 'leaderboard/index.html', 'privacy/index.html', 'admin/index.html', 'admin/weeks/index.html', 'admin/holidays/index.html', 'moved/index.html'] },
