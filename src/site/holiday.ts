@@ -8,6 +8,7 @@ import './scenes/valentines.css'
 import './scenes/thanksgiving.css'
 import './scenes/easter.css'
 import './scenes/first-snow.css'
+import './scenes/st-patricks.css'
 import { arched } from './scenes/st-patricks.words'
 
 /** While a holiday is on, the first screen celebrates it. */

@@ -43,6 +43,8 @@ import { intro, press, rulesForm, sameCourt, slide } from './rules'
 import { picks, starred, used, type Shelf } from './shelf'
 import { icons, namesOf, rowsOf } from './tags'
 import { about, teaser, weeklyScreen } from './weekly'
+import './icons.css'
+import './rules.css'
 import './style.css'
 
 // Not in the page itself, because arrive.ts may bring somebody's wish not to be counted.
