@@ -1,7 +1,6 @@
 import { BASICS, choicesOf, customOf, moot, OPTIONS, partOf, readOptions, writeOptions, type Option } from '../core/custom'
 import { ANOMALIES, type Anomaly } from '../core/anomalies'
 import { icon } from './icons'
-import './rules.css'
 
 /** The screen that sets the rules of a custom game. It turns one text, such as `points:9, stars:twin`, into the next. */
 

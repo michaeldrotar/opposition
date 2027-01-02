@@ -2,6 +2,7 @@ import { changesOf } from '../core/custom'
 import { WEEK, type Week } from '../core/weekly'
 import { away, dayOf, datesOf, followWeeks, pastWeeks, thisWeek, weekOf } from '../net/weeks'
 import { fit, rowsOf } from '../play/tags'
+import '../play/icons.css'
 import { glow } from './glow'
 import { calm } from './moving'
 

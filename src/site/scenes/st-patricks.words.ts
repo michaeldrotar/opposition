@@ -1,4 +1,3 @@
-import './st-patricks.css'
 
 /** The name along the top of the rainbow, once for a wide screen and once for a phone. The scene draws the rainbow below it: its feet are at the bottom of the picture that is shown, `a` to both sides of its middle and `b` high, in parts of its width. */
 export const ARCHES = {

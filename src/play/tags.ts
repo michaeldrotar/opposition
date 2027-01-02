@@ -1,5 +1,4 @@
 import type { Change } from '../core/custom'
-import './icons.css'
 
 const said = ({ name, about }: Change) => (about ? `${name}. ${about}` : `${name}.`)
 const sign = ({ icon: { draw, width = 24, odd } }: Change, label = '') =>
